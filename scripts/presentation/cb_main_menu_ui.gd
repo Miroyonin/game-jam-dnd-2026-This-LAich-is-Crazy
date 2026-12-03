@@ -1,0 +1,172 @@
+class_name CBMainMenuUi
+extends CanvasLayer
+
+## Minimalist Start Menu overlay above the live 3D arena and below F5 debug overlay (layer = 5).
+
+signal start_story_requested()
+signal start_tutorial_requested()
+signal quit_requested()
+
+var _root: Control = null
+var _vbox: VBoxContainer = null
+var _buttons: Array[Button] = []
+var _action_ids: Array[String] = []
+var _selected_idx: int = 0
+var _active: bool = false
+var _fade_tween: Tween = null
+
+
+func _ready() -> void:
+	layer = 5
+	ensure_ui()
+	hide_menu(false)
+
+
+func _exit_tree() -> void:
+	if _fade_tween != null and is_instance_valid(_fade_tween):
+		_fade_tween.kill()
+		_fade_tween = null
+
+
+func ensure_ui() -> void:
+	if _root != null:
+		return
+	_root = Control.new()
+	_root.name = "MainMenuRoot"
+	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.mouse_filter = Control.MOUSE_FILTER_PASS
+	add_child(_root)
+
+	var panel := PanelContainer.new()
+	panel.name = "MenuPanel"
+	panel.anchor_left = 0.34
+	panel.anchor_right = 0.66
+	panel.anchor_top = 0.24
+	panel.anchor_bottom = 0.84
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.06, 0.05, 0.09, 0.88)
+	style.border_color = Color("#a25ddc")
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(8)
+	style.content_margin_left = 24
+	style.content_margin_right = 24
+	style.content_margin_top = 20
+	style.content_margin_bottom = 20
+	panel.add_theme_stylebox_override("panel", style)
+	_root.add_child(panel)
+
+	_vbox = VBoxContainer.new()
+	_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	_vbox.add_theme_constant_override("separation", 12)
+	panel.add_child(_vbox)
+
+	var title := Label.new()
+	title.text = "ЖЕЛЕЗНЫЙ КОНТРАКТ"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 26)
+	title.add_theme_color_override("font_color", Color("#f4b41b"))
+	_vbox.add_child(title)
+
+	var sub := Label.new()
+	sub.text = "v1.9 · Дуэль у доски"
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.add_theme_font_size_override("font_size", 13)
+	sub.add_theme_color_override("font_color", Color("#cfc6b8"))
+	_vbox.add_child(sub)
+
+	var sep := HSeparator.new()
+	_vbox.add_child(sep)
+
+	_add_menu_button("НАЧАТЬ", "STORY", false)
+	_add_menu_button("ОБУЧЕНИЕ", "TUTORIAL", false)
+	_add_menu_button("АРКАДА  (скоро в v2.0)", "ARCADE", true)
+	_add_menu_button("РИТМ  (скоро в v2.1)", "RHYTHM", true)
+	_add_menu_button("ВЫХОД", "QUIT", false)
+
+	var hint := Label.new()
+	hint.text = "W / S + Enter или Клик"
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.add_theme_font_size_override("font_size", 12)
+	hint.add_theme_color_override("font_color", Color("#948c84"))
+	_vbox.add_child(hint)
+
+
+func _add_menu_button(label_text: String, action_id: String, is_disabled: bool) -> void:
+	var btn := Button.new()
+	btn.text = label_text
+	btn.disabled = is_disabled
+	btn.custom_minimum_size = Vector2(0.0, 38.0)
+	btn.add_theme_font_size_override("font_size", 16)
+	if not is_disabled:
+		var idx: int = _buttons.size()
+		btn.pressed.connect(func() -> void:
+			_trigger_action(action_id)
+		)
+		btn.mouse_entered.connect(func() -> void:
+			_selected_idx = idx
+			_refresh_selection()
+		)
+		_buttons.append(btn)
+		_action_ids.append(action_id)
+	_vbox.add_child(btn)
+
+
+func show_menu() -> void:
+	ensure_ui()
+	if _fade_tween != null and is_instance_valid(_fade_tween):
+		_fade_tween.kill()
+		_fade_tween = null
+	_active = true
+	_selected_idx = 0
+	_root.visible = true
+	_root.modulate.a = 1.0
+	_refresh_selection()
+
+
+func hide_menu(fade: bool = true) -> void:
+	ensure_ui()
+	_active = false
+	if _fade_tween != null and is_instance_valid(_fade_tween):
+		_fade_tween.kill()
+		_fade_tween = null
+	if not fade or not is_inside_tree():
+		_root.visible = false
+		return
+	_fade_tween = create_tween()
+	_fade_tween.tween_property(_root, "modulate:a", 0.0, 0.25)
+	_fade_tween.tween_callback(func() -> void:
+		if is_instance_valid(_root) and not _active:
+			_root.visible = false
+	)
+
+
+func navigate(delta: int) -> void:
+	if not _active or _buttons.is_empty():
+		return
+	_selected_idx = posmod(_selected_idx + delta, _buttons.size())
+	_refresh_selection()
+
+
+func confirm_selected() -> void:
+	if not _active or _buttons.is_empty():
+		return
+	_trigger_action(_action_ids[_selected_idx])
+
+
+func _refresh_selection() -> void:
+	for i: int in range(_buttons.size()):
+		var b: Button = _buttons[i]
+		b.modulate = Color("#f4b41b") if i == _selected_idx else Color("#cfc6b8")
+
+
+func _trigger_action(action_id: String) -> void:
+	if not _active:
+		return
+	match action_id:
+		"STORY":
+			start_story_requested.emit()
+		"TUTORIAL":
+			start_tutorial_requested.emit()
+		"QUIT":
+			quit_requested.emit()

@@ -1,0 +1,71 @@
+[gd_scene load_steps=14 format=3]
+
+[ext_resource type="Script" path="res://scripts/presentation/cb_master_controller.gd" id="1_master"]
+[ext_resource type="Script" path="res://scripts/presentation/cb_input_gateway.gd" id="2_input"]
+[ext_resource type="Script" path="res://scripts/presentation/cb_arena_view_3d.gd" id="3_arena"]
+[ext_resource type="Script" path="res://scripts/presentation/cb_lich_presence_3d.gd" id="4_lich"]
+[ext_resource type="Script" path="res://scripts/presentation/cb_sfx_player.gd" id="5_sfx"]
+[ext_resource type="Script" path="res://scripts/presentation/cb_minimal_hud.gd" id="6_hud"]
+[ext_resource type="Script" path="res://scripts/presentation/cb_old_table_3d.gd" id="7_table3d"]
+[ext_resource type="Script" path="res://scripts/presentation/cb_contract_table_ui.gd" id="8_tableui"]
+[ext_resource type="Script" path="res://scripts/presentation/cb_lich_voice.gd" id="9_voice"]
+[ext_resource type="Script" path="res://scripts/presentation/cb_stage_director.gd" id="10_director"]
+[ext_resource type="Script" path="res://scripts/presentation/cb_main_menu_ui.gd" id="11_menu"]
+
+[sub_resource type="Environment" id="Environment_contract_abyss"]
+background_mode = 1
+background_color = Color(0.078, 0.071, 0.094, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.45, 0.43, 0.50, 1)
+ambient_light_energy = 0.72
+
+[sub_resource type="CameraAttributesPractical" id="CameraAttributesPractical_contract"]
+
+[node name="ContractMain" type="Node3D"]
+script = ExtResource("1_master")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_contract_abyss")
+camera_attributes = SubResource("CameraAttributesPractical_contract")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866025, -0.353553, 0.353553, 0, 0.707107, 0.707107, -0.5, -0.612372, 0.612372, 0, 12, 8)
+light_energy = 1.15
+shadow_enabled = true
+
+[node name="ArenaCamera" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.615661, 0.788011, 0, -0.788011, 0.615661, 0, 18.9, 14.8)
+projection = 1
+size = 12.2
+near = 0.1
+far = 120.0
+
+[node name="InputGateway" type="Node" parent="."]
+script = ExtResource("2_input")
+
+[node name="ArenaView" type="Node3D" parent="."]
+script = ExtResource("3_arena")
+
+[node name="LichPresence" type="Node3D" parent="."]
+script = ExtResource("4_lich")
+
+[node name="SfxPlayer" type="Node" parent="."]
+script = ExtResource("5_sfx")
+
+[node name="MinimalHud" type="CanvasLayer" parent="."]
+script = ExtResource("6_hud")
+
+[node name="OldTable3D" type="Node3D" parent="."]
+script = ExtResource("7_table3d")
+
+[node name="ContractTableUi" type="CanvasLayer" parent="."]
+script = ExtResource("8_tableui")
+
+[node name="LichVoice" type="Node" parent="."]
+script = ExtResource("9_voice")
+
+[node name="StageDirector" type="CanvasLayer" parent="."]
+script = ExtResource("10_director")
+
+[node name="MainMenuUi" type="CanvasLayer" parent="."]
+script = ExtResource("11_menu")

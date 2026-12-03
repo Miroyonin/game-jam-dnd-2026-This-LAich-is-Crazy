@@ -1,0 +1,557 @@
+{
+	"biome": 3,
+	"id": "sonnet_boss",
+	"phases": [
+		{
+			"arena_height": 9,
+			"arena_mask": "WALLED_9X9",
+			"arena_walled": true,
+			"arena_width": 9,
+			"camera_mode": 0,
+			"camera_side": 0,
+			"id": "phase_1",
+			"initial_enemies": [],
+			"is_checkpoint": false,
+			"player_start": [
+				0,
+				3
+			],
+			"stop_condition": {
+				"loop_from_turn": 3,
+				"target_count": 1,
+				"type": "AVATAR_STRUCK"
+			},
+			"tear_contract_on_complete": true,
+			"tiles_override": [],
+			"title": "Фаза 1: Завязка",
+			"turns": [
+				{
+					"arena_edits": [],
+					"cutscene": [
+						{
+							"cmd": "LICH_SAY",
+							"text": "Все твои контракты теперь у меня. Начнём Сонет.",
+							"tone": 2,
+							"ui_slot": "DRAMATIC_BANNER",
+							"wait_confirm": false
+						}
+					],
+					"lich_moves": [
+						{
+							"cells": [
+								[
+									-1,
+									1
+								],
+								[
+									0,
+									1
+								],
+								[
+									1,
+									1
+								],
+								[
+									-1,
+									2
+								],
+								[
+									0,
+									2
+								],
+								[
+									1,
+									2
+								],
+								[
+									-1,
+									3
+								],
+								[
+									0,
+									3
+								],
+								[
+									1,
+									3
+								]
+							],
+							"countdown": 2,
+							"dir": [
+								0,
+								0
+							],
+							"move": "HAND_SLAM",
+							"params": {
+								"wave_strength": 0.38
+							},
+							"target_a": [
+								0,
+								2
+							],
+							"target_b": [
+								0,
+								2
+							]
+						}
+					],
+					"spawns": [],
+					"turn": 0
+				},
+				{
+					"arena_edits": [],
+					"cutscene": [],
+					"lich_moves": [
+						{
+							"cells": [],
+							"countdown": 1,
+							"dir": [
+								1,
+								0
+							],
+							"move": "SYMMETRY_SHIFT",
+							"params": {
+								"carry_actors": true,
+								"distance": 1,
+								"pattern": "SHEAR",
+								"width": 2
+							},
+							"target_a": [
+								0,
+								0
+							],
+							"target_b": [
+								0,
+								0
+							]
+						}
+					],
+					"spawns": [],
+					"turn": 1
+				},
+				{
+					"arena_edits": [
+						{
+							"tile": 12,
+							"x": 0,
+							"y": 0
+						}
+					],
+					"cutscene": [],
+					"lich_moves": [],
+					"spawns": [
+						{
+							"archetype": 4,
+							"hp": 1,
+							"x": 0,
+							"y": -2
+						}
+					],
+					"turn": 2
+				}
+			]
+		},
+		{
+			"arena_height": 9,
+			"arena_mask": "CORRIDOR",
+			"arena_walled": true,
+			"arena_width": 9,
+			"camera_mode": 0,
+			"camera_side": 0,
+			"id": "phase_2",
+			"initial_enemies": [],
+			"is_checkpoint": false,
+			"player_start": [
+				0,
+				3
+			],
+			"stop_condition": {
+				"loop_from_turn": 4,
+				"target_count": 1,
+				"type": "AVATAR_STRUCK"
+			},
+			"tear_contract_on_complete": true,
+			"tiles_override": [],
+			"title": "Фаза 2: Развитие",
+			"turns": [
+				{
+					"arena_edits": [],
+					"cutscene": [
+						{
+							"cmd": "LICH_SAY",
+							"text": "Хватит простора. Шагай по узкой грани!",
+							"tone": 1,
+							"ui_slot": "DRAMATIC_BANNER",
+							"wait_confirm": false
+						}
+					],
+					"lich_moves": [
+						{
+							"cells": [],
+							"countdown": 1,
+							"dir": [
+								0,
+								1
+							],
+							"move": "STONE_BARRAGE",
+							"params": {
+								"max_slide": 9
+							},
+							"target_a": [
+								-1,
+								-4
+							],
+							"target_b": [
+								-1,
+								4
+							]
+						}
+					],
+					"spawns": [],
+					"turn": 0
+				},
+				{
+					"arena_edits": [],
+					"cutscene": [],
+					"lich_moves": [
+						{
+							"cells": [],
+							"countdown": 1,
+							"dir": [
+								0,
+								1
+							],
+							"move": "STONE_BARRAGE",
+							"params": {
+								"max_slide": 9
+							},
+							"target_a": [
+								1,
+								-4
+							],
+							"target_b": [
+								1,
+								4
+							]
+						}
+					],
+					"spawns": [],
+					"turn": 1
+				},
+				{
+					"arena_edits": [
+						{
+							"tile": 12,
+							"x": -2,
+							"y": 0
+						}
+					],
+					"cutscene": [],
+					"lich_moves": [
+						{
+							"cells": [],
+							"countdown": 1,
+							"dir": [
+								0,
+								0
+							],
+							"move": "ARENA_MORPH",
+							"params": {
+								"mask": "WALLED_9X9"
+							},
+							"target_a": [
+								0,
+								0
+							],
+							"target_b": [
+								0,
+								0
+							]
+						}
+					],
+					"spawns": [],
+					"turn": 2
+				},
+				{
+					"arena_edits": [],
+					"cutscene": [],
+					"lich_moves": [],
+					"spawns": [
+						{
+							"archetype": 4,
+							"hp": 1,
+							"x": 0,
+							"y": -2
+						}
+					],
+					"turn": 3
+				}
+			]
+		},
+		{
+			"arena_height": 9,
+			"arena_mask": "CROSS_4",
+			"arena_walled": true,
+			"arena_width": 9,
+			"camera_mode": 0,
+			"camera_side": 0,
+			"id": "phase_3",
+			"initial_enemies": [],
+			"is_checkpoint": true,
+			"player_start": [
+				-2,
+				2
+			],
+			"stop_condition": {
+				"loop_from_turn": 0,
+				"target_count": 2,
+				"type": "BEACONS_CLAIMED"
+			},
+			"tear_contract_on_complete": true,
+			"tiles_override": [
+				{
+					"tile": 12,
+					"x": 2,
+					"y": -2
+				},
+				{
+					"tile": 12,
+					"x": -2,
+					"y": -2
+				}
+			],
+			"title": "Фаза 3: Ребус",
+			"turns": [
+				{
+					"arena_edits": [],
+					"cutscene": [
+						{
+							"cmd": "LICH_SAY",
+							"text": "Четыре острова. Собери резонанс.",
+							"tone": 2,
+							"ui_slot": "DRAMATIC_BANNER",
+							"wait_confirm": false
+						}
+					],
+					"lich_moves": [
+						{
+							"cells": [
+								[
+									0,
+									-2
+								]
+							],
+							"countdown": 1,
+							"dir": [
+								0,
+								0
+							],
+							"move": "COMPLEX_TRAP",
+							"params": {},
+							"target_a": [
+								0,
+								-2
+							],
+							"target_b": [
+								0,
+								-2
+							]
+						}
+					],
+					"spawns": [],
+					"turn": 0
+				}
+			]
+		},
+		{
+			"arena_height": 9,
+			"arena_mask": "CROSS_4",
+			"arena_walled": true,
+			"arena_width": 9,
+			"camera_mode": 0,
+			"camera_side": 0,
+			"id": "phase_4",
+			"initial_enemies": [],
+			"is_checkpoint": true,
+			"player_start": [
+				-2,
+				2
+			],
+			"stop_condition": {
+				"loop_from_turn": 0,
+				"target_count": 3,
+				"type": "BEACONS_CLAIMED"
+			},
+			"tear_contract_on_complete": true,
+			"tiles_override": [
+				{
+					"tile": 12,
+					"x": -2,
+					"y": -2
+				},
+				{
+					"tile": 12,
+					"x": 2,
+					"y": -2
+				},
+				{
+					"tile": 12,
+					"x": 2,
+					"y": 2
+				}
+			],
+			"title": "Фаза 4: Кульминация",
+			"turns": [
+				{
+					"arena_edits": [],
+					"cutscene": [],
+					"lich_moves": [
+						{
+							"cells": [
+								[
+									1,
+									1
+								],
+								[
+									2,
+									1
+								],
+								[
+									3,
+									1
+								],
+								[
+									1,
+									2
+								],
+								[
+									2,
+									2
+								],
+								[
+									3,
+									2
+								],
+								[
+									1,
+									3
+								],
+								[
+									2,
+									3
+								],
+								[
+									3,
+									3
+								]
+							],
+							"countdown": 2,
+							"dir": [
+								0,
+								0
+							],
+							"move": "HAND_SLAM",
+							"params": {
+								"wave_strength": 0.44
+							},
+							"target_a": [
+								2,
+								2
+							],
+							"target_b": [
+								2,
+								2
+							]
+						}
+					],
+					"spawns": [],
+					"turn": 0
+				}
+			]
+		},
+		{
+			"arena_height": 9,
+			"arena_mask": "OPEN_9X9",
+			"arena_walled": true,
+			"arena_width": 9,
+			"camera_mode": 0,
+			"camera_side": 0,
+			"id": "phase_5",
+			"initial_enemies": [],
+			"is_checkpoint": false,
+			"player_start": [
+				0,
+				3
+			],
+			"stop_condition": {
+				"loop_from_turn": 2,
+				"target_count": 1,
+				"type": "AVATAR_STRUCK"
+			},
+			"tear_contract_on_complete": false,
+			"tiles_override": [],
+			"title": "Фаза 5: Кода",
+			"turns": [
+				{
+					"arena_edits": [],
+					"cutscene": [
+						{
+							"cmd": "LICH_SAY",
+							"text": "[shake]Силы... иссякают...[/shake]",
+							"tone": 3,
+							"ui_slot": "DRAMATIC_BANNER",
+							"wait_confirm": false
+						}
+					],
+					"lich_moves": [
+						{
+							"cells": [
+								[
+									2,
+									0
+								]
+							],
+							"countdown": 3,
+							"dir": [
+								0,
+								0
+							],
+							"move": "HAND_SLAM",
+							"params": {
+								"wave_strength": 0.08
+							},
+							"target_a": [
+								2,
+								0
+							],
+							"target_b": [
+								2,
+								0
+							]
+						}
+					],
+					"spawns": [],
+					"turn": 0
+				},
+				{
+					"arena_edits": [],
+					"cutscene": [],
+					"lich_moves": [],
+					"spawns": [
+						{
+							"archetype": 4,
+							"hp": 1,
+							"x": 0,
+							"y": 0
+						}
+					],
+					"turn": 1
+				}
+			]
+		}
+	],
+	"player_max_hp": 5,
+	"schema_version": 1,
+	"suspend_contracts": true,
+	"title": "Сонет Лича (Эталон)"
+}

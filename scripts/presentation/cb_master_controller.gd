@@ -1,0 +1,921 @@
+class_name CBMasterController
+extends Node3D
+
+## Connects CBGameSequencer, CBInputGateway, CBArenaView3D, CBLichPresence3D, CBSfxPlayer, and CBMinimalHud.
+
+signal enemy_fell_abyss(enemy_id: int, grid_pos: Vector2i)
+
+const CAMERA_DEADZONE_X: float = 3.0
+const CAMERA_DEADZONE_Z: float = 2.5
+const CAMERA_PAN_DURATION: float = 0.55
+const CAMERA_DIST: float = 24.0
+
+var sequencer: CBGameSequencer = CBGameSequencer.new()
+
+var _camera: Camera3D = null
+var _input_gateway: CBInputGateway = null
+var _arena_view: CBArenaView3D = null
+var _lich_presence: CBLichPresence3D = null
+var _sfx_player: CBSfxPlayer = null
+var _minimal_hud: CBMinimalHud = null
+var _old_table: CBOldTable3D = null
+var _contract_table_ui: CBContractTableUi = null
+var _lich_voice: CBLichVoice = null
+var _stage_director: CBStageDirector = null
+var _main_menu_ui: CBMainMenuUi = null
+
+var _is_transitioning: bool = false
+var _pending_collapse_outro: bool = false
+var _last_table_hover_world: Vector3 = Vector3(0.0, 1.2, 0.0)
+var _camera_anchor: Vector2 = Vector2.ZERO
+var _camera_base_pos: Vector3 = Vector3(0.0, 18.9, 14.8)
+var _camera_current_pos: Vector3 = Vector3(0.0, 18.9, 14.8)
+var _camera_pan_tween: Tween = null
+var _camera_director_active: bool = false
+var _camera_side: int = 0
+var _camera_yaw_deg: float = 0.0
+
+
+func _exit_tree() -> void:
+	if _camera_pan_tween != null and is_instance_valid(_camera_pan_tween):
+		_camera_pan_tween.kill()
+		_camera_pan_tween = null
+
+
+func get_camera_anchor() -> Vector2:
+	return _camera_anchor
+
+
+func get_camera_side() -> int:
+	return _camera_side
+
+
+func _ready() -> void:
+	_resolve_children()
+	if not _input_gateway.move_requested.is_connected(_on_move_requested):
+		_input_gateway.move_requested.connect(_on_move_requested)
+	if not _input_gateway.camera_rotate_requested.is_connected(_on_camera_rotate_requested):
+		_input_gateway.camera_rotate_requested.connect(_on_camera_rotate_requested)
+	if not _input_gateway.debug_reset_requested.is_connected(_on_debug_reset):
+		_input_gateway.debug_reset_requested.connect(_on_debug_reset)
+	if not _input_gateway.debug_complete_beacons_requested.is_connected(_on_debug_complete_beacons):
+		_input_gateway.debug_complete_beacons_requested.connect(_on_debug_complete_beacons)
+	if not _input_gateway.debug_skip_tutorial_requested.is_connected(_on_debug_skip_tutorial):
+		_input_gateway.debug_skip_tutorial_requested.connect(_on_debug_skip_tutorial)
+	if not _input_gateway.debug_jump_castle_requested.is_connected(_on_debug_jump_castle):
+		_input_gateway.debug_jump_castle_requested.connect(_on_debug_jump_castle)
+	if not _input_gateway.debug_jump_dungeon_requested.is_connected(_on_debug_jump_dungeon):
+		_input_gateway.debug_jump_dungeon_requested.connect(_on_debug_jump_dungeon)
+	if not _input_gateway.debug_toggle_mind_requested.is_connected(_on_debug_toggle_mind):
+		_input_gateway.debug_toggle_mind_requested.connect(_on_debug_toggle_mind)
+	if not _input_gateway.debug_cycle_mind_preset_requested.is_connected(_on_debug_cycle_mind_preset):
+		_input_gateway.debug_cycle_mind_preset_requested.connect(_on_debug_cycle_mind_preset)
+	if not _input_gateway.debug_open_table_requested.is_connected(_on_debug_open_table):
+		_input_gateway.debug_open_table_requested.connect(_on_debug_open_table)
+	if not _input_gateway.debug_test_cutscene_requested.is_connected(_on_debug_test_cutscene):
+		_input_gateway.debug_test_cutscene_requested.connect(_on_debug_test_cutscene)
+	if not _input_gateway.debug_start_bridge_requested.is_connected(_on_debug_start_bridge):
+		_input_gateway.debug_start_bridge_requested.connect(_on_debug_start_bridge)
+	if not _input_gateway.debug_start_collapse_requested.is_connected(_on_debug_start_collapse):
+		_input_gateway.debug_start_collapse_requested.connect(_on_debug_start_collapse)
+	if not _input_gateway.debug_jump_boss_requested.is_connected(_on_debug_jump_boss):
+		_input_gateway.debug_jump_boss_requested.connect(_on_debug_jump_boss)
+	if not _input_gateway.debug_boss_next_phase_requested.is_connected(_on_debug_boss_next_phase):
+		_input_gateway.debug_boss_next_phase_requested.connect(_on_debug_boss_next_phase)
+	if not _input_gateway.menu_nav_requested.is_connected(_on_menu_nav):
+		_input_gateway.menu_nav_requested.connect(_on_menu_nav)
+	if not _input_gateway.menu_confirm_requested.is_connected(_on_menu_confirm):
+		_input_gateway.menu_confirm_requested.connect(_on_menu_confirm)
+	if not _main_menu_ui.start_story_requested.is_connected(_on_menu_start_story):
+		_main_menu_ui.start_story_requested.connect(_on_menu_start_story)
+	if not _main_menu_ui.start_tutorial_requested.is_connected(_on_menu_start_tutorial):
+		_main_menu_ui.start_tutorial_requested.connect(_on_menu_start_tutorial)
+	if not _main_menu_ui.quit_requested.is_connected(_on_menu_quit):
+		_main_menu_ui.quit_requested.connect(_on_menu_quit)
+	if not _input_gateway.cutscene_confirm_requested.is_connected(_on_cutscene_confirm):
+		_input_gateway.cutscene_confirm_requested.connect(_on_cutscene_confirm)
+	if not _input_gateway.cutscene_skip_hold_changed.is_connected(_on_cutscene_skip_hold_changed):
+		_input_gateway.cutscene_skip_hold_changed.connect(_on_cutscene_skip_hold_changed)
+	if not _stage_director.arena_signal_requested.is_connected(_on_director_arena_signal):
+		_stage_director.arena_signal_requested.connect(_on_director_arena_signal)
+	if not _stage_director.camera_direct_requested.is_connected(_on_director_camera_direct):
+		_stage_director.camera_direct_requested.connect(_on_director_camera_direct)
+	if not _stage_director.camera_release_requested.is_connected(_on_director_camera_release):
+		_stage_director.camera_release_requested.connect(_on_director_camera_release)
+	if not _stage_director.camera_side_requested.is_connected(_on_director_camera_side):
+		_stage_director.camera_side_requested.connect(_on_director_camera_side)
+	if not _stage_director.camera_mode_requested.is_connected(_on_director_camera_mode):
+		_stage_director.camera_mode_requested.connect(_on_director_camera_mode)
+	if not _stage_director.lich_pose_requested.is_connected(_on_director_lich_pose):
+		_stage_director.lich_pose_requested.connect(_on_director_lich_pose)
+	if not _stage_director.hud_visibility_requested.is_connected(_on_director_hud_visibility):
+		_stage_director.hud_visibility_requested.connect(_on_director_hud_visibility)
+	if not _stage_director.sequence_finished.is_connected(_on_director_sequence_finished):
+		_stage_director.sequence_finished.connect(_on_director_sequence_finished)
+	if not _input_gateway.contracts_peek_changed.is_connected(_on_contracts_peek_changed):
+		_input_gateway.contracts_peek_changed.connect(_on_contracts_peek_changed)
+	if not _input_gateway.table_nav_requested.is_connected(_on_table_nav):
+		_input_gateway.table_nav_requested.connect(_on_table_nav)
+	if not _input_gateway.table_select_index_requested.is_connected(_on_table_select_index):
+		_input_gateway.table_select_index_requested.connect(_on_table_select_index)
+	if not _input_gateway.table_confirm_requested.is_connected(_on_table_confirm):
+		_input_gateway.table_confirm_requested.connect(_on_table_confirm)
+	if not _contract_table_ui.card_hovered.is_connected(_on_table_card_hovered):
+		_contract_table_ui.card_hovered.connect(_on_table_card_hovered)
+	if not _contract_table_ui.card_unhovered.is_connected(_on_table_card_unhovered):
+		_contract_table_ui.card_unhovered.connect(_on_table_card_unhovered)
+	if not _contract_table_ui.card_selected.is_connected(_on_table_card_selected):
+		_contract_table_ui.card_selected.connect(_on_table_card_selected)
+
+	_lich_presence.set_camera(_camera)
+	_lich_presence.set_voice_and_sfx(_lich_voice, _sfx_player)
+	_stage_director.set_camera(_camera)
+	_stage_director.set_voice_and_sfx(_lich_voice, _sfx_player)
+	var start_pacing := CBPacingProfile.create_on_game()
+	sequencer.start_new_game(start_pacing, 104729, false, start_pacing.show_main_menu_on_start)
+	_rebuild_all(false)
+
+
+func _process(_delta: float) -> void:
+	if _camera != null and _arena_view != null and _camera.is_inside_tree():
+		_camera.global_position = _camera_current_pos + _arena_view.get_camera_shake_offset()
+
+
+func _resolve_children() -> void:
+	_camera = get_node_or_null("ArenaCamera") as Camera3D
+	if _camera == null:
+		_camera = Camera3D.new()
+		_camera.name = "ArenaCamera"
+		add_child(_camera)
+
+	_input_gateway = get_node_or_null("InputGateway") as CBInputGateway
+	if _input_gateway == null:
+		_input_gateway = CBInputGateway.new()
+		_input_gateway.name = "InputGateway"
+		add_child(_input_gateway)
+
+	_arena_view = get_node_or_null("ArenaView") as CBArenaView3D
+	if _arena_view == null:
+		_arena_view = CBArenaView3D.new()
+		_arena_view.name = "ArenaView"
+		add_child(_arena_view)
+
+	_lich_presence = get_node_or_null("LichPresence") as CBLichPresence3D
+	if _lich_presence == null:
+		_lich_presence = CBLichPresence3D.new()
+		_lich_presence.name = "LichPresence"
+		add_child(_lich_presence)
+
+	_sfx_player = get_node_or_null("SfxPlayer") as CBSfxPlayer
+	if _sfx_player == null:
+		_sfx_player = CBSfxPlayer.new()
+		_sfx_player.name = "SfxPlayer"
+		add_child(_sfx_player)
+
+	_minimal_hud = get_node_or_null("MinimalHud") as CBMinimalHud
+	if _minimal_hud == null:
+		_minimal_hud = CBMinimalHud.new()
+		_minimal_hud.name = "MinimalHud"
+		add_child(_minimal_hud)
+
+	_old_table = get_node_or_null("OldTable3D") as CBOldTable3D
+	if _old_table == null:
+		_old_table = CBOldTable3D.new()
+		_old_table.name = "OldTable3D"
+		add_child(_old_table)
+
+	_contract_table_ui = get_node_or_null("ContractTableUi") as CBContractTableUi
+	if _contract_table_ui == null:
+		_contract_table_ui = CBContractTableUi.new()
+		_contract_table_ui.name = "ContractTableUi"
+		add_child(_contract_table_ui)
+
+	_lich_voice = get_node_or_null("LichVoice") as CBLichVoice
+	if _lich_voice == null:
+		_lich_voice = CBLichVoice.new()
+		_lich_voice.name = "LichVoice"
+		add_child(_lich_voice)
+
+	_stage_director = get_node_or_null("StageDirector") as CBStageDirector
+	if _stage_director == null:
+		_stage_director = CBStageDirector.new()
+		_stage_director.name = "StageDirector"
+		add_child(_stage_director)
+
+	_main_menu_ui = get_node_or_null("MainMenuUi") as CBMainMenuUi
+	if _main_menu_ui == null:
+		_main_menu_ui = CBMainMenuUi.new()
+		_main_menu_ui.name = "MainMenuUi"
+		add_child(_main_menu_ui)
+
+
+func _on_move_requested(dir: Vector2i) -> void:
+	if _is_transitioning:
+		return
+	var world_dir: Vector2i = CBTypes.rotate_input_dir(dir, _camera_side)
+	var result: Dictionary = sequencer.step_direction(world_dir)
+	var events: Array[CBTypes.TurnEvent] = result["events"] as Array[CBTypes.TurnEvent]
+	var transition_id: String = String(result["transition"])
+	var new_danger: bool = bool(result["new_dangerous_telegraph"])
+
+	_arena_view.sync_after_turn(sequencer.state, events)
+	_sfx_player.play_turn_events(events)
+	_minimal_hud.sync_state(sequencer.state, sequencer.get_current_biome_display_name())
+	_minimal_hud.sync_mind_state(sequencer.state)
+	_process_lich_feedback(events)
+
+	for ev: CBTypes.TurnEvent in events:
+		if ev.type == CBTypes.EventType.ENEMY_FELL_ABYSS:
+			enemy_fell_abyss.emit(ev.enemy_id, ev.pos)
+
+	if sequencer.state.stage == CBTypes.Stage.ON_GAME or sequencer.state.camera_mode == int(CBTypes.CameraMode.FOLLOW_HERO):
+		_lich_presence.frame_for_board(sequencer.state, false)
+		_frame_camera(sequencer.state, false)
+
+	if new_danger:
+		_input_gateway.flush_and_lock(CBInputGateway.DEFAULT_GUARD_SECONDS)
+
+	if transition_id != "":
+		if transition_id == "COLLAPSE_EARLY" or transition_id == "COLLAPSE_FULL":
+			sequencer.pending_respect_bonus = 0.20 if transition_id == "COLLAPSE_FULL" else 0.0
+			_pending_collapse_outro = true
+			_input_gateway.input_mode = CBInputGateway.InputMode.CUTSCENE
+			_input_gateway.clear_buffer()
+			var outro_steps: Array[Dictionary] = (
+				CBScriptedSequence.build_dungeon_collapse_outro_full()
+				if transition_id == "COLLAPSE_FULL"
+				else CBScriptedSequence.build_dungeon_collapse_outro_early()
+			)
+			_stage_director.play_sequence("DUNGEON_COLLAPSE_OUTRO", outro_steps)
+			return
+		if transition_id == "COMPLETE_SCENARIO":
+			var post_sc_evs: Array[CBTypes.TurnEvent] = sequencer.complete_active_scenario()
+			_rebuild_all(true)
+			for ev_sc: CBTypes.TurnEvent in post_sc_evs:
+				if not ev_sc.taunt.is_empty():
+					_lich_presence.show_speech(ev_sc.taunt, CBTypes.VoiceTone.DRAMATIC)
+					break
+			return
+		_is_transitioning = true
+		_input_gateway.external_blocked = true
+		_input_gateway.clear_buffer()
+		call_deferred("_begin_transition_deferred", transition_id)
+
+
+func _begin_transition_deferred(transition_id: String) -> void:
+	if not is_inside_tree():
+		return
+	if transition_id == "NEXT_ROUND" and sequencer.state.stage == CBTypes.Stage.INTERMISSION_FIELD and sequencer.pacing.play_transition_scenarios:
+		var next_b: CBTypes.Biome = sequencer._biome_for_round(sequencer.state.round_index + 1)
+		var peek_sc: CBTransitionScenario = sequencer.check_transition_scenario(sequencer.state.biome, next_b, sequencer.state.round_index + 1)
+		if peek_sc != null:
+			sequencer.apply_transition("NEXT_ROUND")
+			var seq_steps: Array[Dictionary] = peek_sc.build_intro_sequence(sequencer.state)
+			_input_gateway.input_mode = CBInputGateway.InputMode.CUTSCENE
+			_is_transitioning = false
+			_input_gateway.external_blocked = false
+			_stage_director.play_sequence(peek_sc.id, seq_steps)
+			return
+	_sfx_player.play_file("sfx_sweep.wav")
+	_lich_presence.play_sweep_pose()
+	_arena_view.play_sweep_animation(0.45)
+
+	var timer: SceneTreeTimer = get_tree().create_timer(0.45)
+	await timer.timeout
+	if not is_inside_tree():
+		return
+
+	var post_events: Array[CBTypes.TurnEvent] = sequencer.apply_transition(transition_id)
+	_rebuild_all(true)
+	for ev: CBTypes.TurnEvent in post_events:
+		if not ev.taunt.is_empty():
+			_lich_presence.show_speech(ev.taunt)
+			break
+
+	_is_transitioning = false
+	_input_gateway.external_blocked = false
+	_input_gateway.clear_buffer()
+
+
+func _process_lich_feedback(events: Array[CBTypes.TurnEvent]) -> void:
+	var executed_lich_action: bool = false
+	var saw_bluff_or_respect: bool = false
+	for ev: CBTypes.TurnEvent in events:
+		if not ev.taunt.is_empty():
+			var vtone: CBTypes.VoiceTone = CBTypes.VoiceTone.WHISPER if (sequencer.state.stage == CBTypes.Stage.BOSS_FIGHT and sequencer.state.boss_phase >= 5) else CBTypes.VoiceTone.MOCKING
+			_lich_presence.show_speech(ev.taunt, vtone)
+		if ev.type == CBTypes.EventType.BOSS_HAND_SLAM:
+			var epi: Vector2i = ev.extra.get("epicenter", ev.pos) as Vector2i
+			_lich_presence.play_hand_slam_pose(CBMeshFactory.tile_to_world(epi, 0.0))
+		elif ev.type == CBTypes.EventType.BOSS_CONTRACT_TORN:
+			var t_title: String = String(ev.extra.get("title", "Контракт"))
+			var t_cls: int = int(ev.extra.get("contract_class", int(CBTypes.ContractClass.VOW)))
+			var t_col: Color = CBMinimalHud.SEAL_COLORS.get(t_cls as CBTypes.ContractClass, Color("#a25ddc")) as Color
+			_stage_director.play_contract_tear(t_title, t_col)
+			_lich_presence.set_orbit_contracts(sequencer.state.rules.signed_contracts)
+		elif ev.type == CBTypes.EventType.BOSS_ARENA_MORPHED:
+			_arena_view.rebuild_from_state(sequencer.state, false)
+			_lich_presence.frame_for_board(sequencer.state, false)
+			_frame_camera(sequencer.state, false)
+		elif ev.type == CBTypes.EventType.LICH_POISED:
+			_lich_presence.play_whisper_syllable()
+		elif ev.type == CBTypes.EventType.LICH_PERCH_MOVED:
+			_lich_presence.frame_for_board(sequencer.state, false)
+		elif ev.type == CBTypes.EventType.LICH_BLUFFED:
+			saw_bluff_or_respect = true
+		elif ev.type == CBTypes.EventType.LICH_RESPECT_PAUSE:
+			saw_bluff_or_respect = true
+		if (
+			ev.type == CBTypes.EventType.SWAP_EXECUTED
+			or ev.type == CBTypes.EventType.TREE_PUSHED
+			or ev.type == CBTypes.EventType.ENEMY_SUMMONED
+			or ev.type == CBTypes.EventType.ROW_SHIFTED
+			or ev.type == CBTypes.EventType.TRAP_PLACED
+			or ev.type == CBTypes.EventType.ARENA_TORN
+			or ev.type == CBTypes.EventType.BLAST_TRAP_PLACED
+			or ev.type == CBTypes.EventType.ARENA_COMPRESSED
+			or ev.type == CBTypes.EventType.ARENA_SPLIT
+		):
+			executed_lich_action = true
+
+	if sequencer.state.stage == CBTypes.Stage.ON_GAME:
+		_lich_presence.sync_pose_from_state(sequencer.state, executed_lich_action, saw_bluff_or_respect)
+	else:
+		var mv: CBTypes.PendingLichMove = sequencer.state.pending_lich_move
+		if mv != null:
+			_lich_presence.sync_hands(true, CBMeshFactory.tile_to_world(mv.target_a, 0.25))
+		elif executed_lich_action:
+			_lich_presence.play_action_gesture()
+		else:
+			_lich_presence.sync_hands(false, Vector3.ZERO)
+
+
+func _rebuild_all(cascade_in: bool) -> void:
+	_arena_view.rebuild_from_state(sequencer.state, cascade_in)
+	_lich_presence.frame_for_board(sequencer.state, true)
+	_lich_presence.sync_hands(false, Vector3.ZERO)
+	if sequencer.state.stage == CBTypes.Stage.BOSS_FIGHT:
+		_lich_presence.set_orbit_contracts(sequencer.state.rules.signed_contracts)
+	else:
+		_lich_presence.set_orbit_contracts([])
+	_minimal_hud.sync_state(sequencer.state, sequencer.get_current_biome_display_name())
+	_minimal_hud.sync_mind_state(sequencer.state)
+	_frame_camera(sequencer.state, true)
+	_sync_contract_table_state(true)
+	if _main_menu_ui != null:
+		if sequencer.state.stage == CBTypes.Stage.MAIN_MENU:
+			_main_menu_ui.show_menu()
+			_input_gateway.input_mode = CBInputGateway.InputMode.MENU
+		else:
+			_main_menu_ui.hide_menu(false)
+
+
+func _frame_camera(state: CBWorldState, immediate: bool = true) -> void:
+	if _camera_director_active and not immediate:
+		return
+	_camera_side = posmod(state.camera_side, 4)
+	if immediate:
+		_camera_yaw_deg = CBTypes.camera_side_yaw_deg(_camera_side)
+	_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	_camera.rotation_degrees = Vector3(-52.0, _camera_yaw_deg, 0.0)
+	_camera.near = 0.1
+	_camera.far = 120.0
+
+	var lich_dir: Vector2i = CBTypes.rotate_input_dir(Vector2i(0, -1), _camera_side)
+	var target_size: float = 12.2
+	var is_follow_hero: bool = (state.stage == CBTypes.Stage.ON_GAME) or (state.camera_mode == int(CBTypes.CameraMode.FOLLOW_HERO))
+	if is_follow_hero:
+		var follow_pt: Vector2i = state.window_center if state.stage == CBTypes.Stage.ON_GAME else state.player_pos
+		target_size = (6.2 + float(state.window_radius) * 2.0) if state.stage == CBTypes.Stage.ON_GAME else 12.2
+		var desired_anchor := Vector2(float(follow_pt.x) + float(lich_dir.x) * 0.85, float(follow_pt.y) + float(lich_dir.y) * 0.85)
+		if immediate:
+			_camera_anchor = desired_anchor
+		else:
+			var dx: float = (float(state.player_pos.x) + float(lich_dir.x) * 0.85) - _camera_anchor.x
+			var dz: float = (float(state.player_pos.y) + float(lich_dir.y) * 0.85) - _camera_anchor.y
+			if absf(dx) > CAMERA_DEADZONE_X or absf(dz) > CAMERA_DEADZONE_Z:
+				_camera_anchor = desired_anchor
+			else:
+				_camera.size = target_size
+				return
+	else:
+		var center_x: float = 0.5 * float(state.board_min.x + state.board_max.x) + float(lich_dir.x) * 1.1
+		var center_z: float = 0.5 * float(state.board_min.y + state.board_max.y) + float(lich_dir.y) * 1.1
+		var span_x: float = float(state.board_max.x - state.board_min.x + 1)
+		var span_y: float = float(state.board_max.y - state.board_min.y + 4)
+		target_size = maxf(11.5, maxf(span_x / 1.45, (span_y + 2.5) * 0.92))
+		_camera_anchor = Vector2(center_x, center_z)
+
+	_camera.size = target_size
+	var arena_center := Vector3(_camera_anchor.x, 0.0, _camera_anchor.y)
+	_camera_base_pos = arena_center + _camera.transform.basis.z * CAMERA_DIST
+
+	if immediate or not is_inside_tree():
+		if _camera_pan_tween != null and is_instance_valid(_camera_pan_tween):
+			_camera_pan_tween.kill()
+			_camera_pan_tween = null
+		_camera_current_pos = _camera_base_pos
+		if _camera.is_inside_tree():
+			_camera.global_position = _camera_base_pos
+		else:
+			_camera.position = _camera_base_pos
+	else:
+		if _camera_pan_tween != null and is_instance_valid(_camera_pan_tween):
+			_camera_pan_tween.kill()
+		_camera_pan_tween = create_tween()
+		_camera_pan_tween.tween_property(
+			self,
+			"_camera_current_pos",
+			_camera_base_pos,
+			CAMERA_PAN_DURATION
+		).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+
+
+func set_camera_side(side: int, duration: float = 0.45) -> void:
+	var s: int = posmod(side, 4)
+	_camera_side = s
+	sequencer.state.camera_side = s
+	var lich_dir: Vector2i = CBTypes.rotate_input_dir(Vector2i(0, -1), _camera_side)
+	if sequencer.state.stage == CBTypes.Stage.ON_GAME:
+		_camera_anchor = Vector2(float(sequencer.state.window_center.x) + float(lich_dir.x) * 0.85, float(sequencer.state.window_center.y) + float(lich_dir.y) * 0.85)
+	else:
+		var cx: float = 0.5 * float(sequencer.state.board_min.x + sequencer.state.board_max.x) + float(lich_dir.x) * 1.1
+		var cz: float = 0.5 * float(sequencer.state.board_min.y + sequencer.state.board_max.y) + float(lich_dir.y) * 1.1
+		_camera_anchor = Vector2(cx, cz)
+	var snap: bool = duration <= 0.0 or not is_inside_tree()
+	_lich_presence.frame_for_board(sequencer.state, snap, _camera_side)
+	var target_yaw: float = CBTypes.camera_side_yaw_deg(_camera_side)
+	if _camera_pan_tween != null and is_instance_valid(_camera_pan_tween):
+		_camera_pan_tween.kill()
+		_camera_pan_tween = null
+	if snap:
+		_apply_camera_orbit_yaw(target_yaw)
+		return
+	var start_yaw: float = _camera_yaw_deg
+	_camera_pan_tween = create_tween()
+	_camera_pan_tween.tween_method(func(t: float) -> void:
+		var yaw: float = rad_to_deg(lerp_angle(deg_to_rad(start_yaw), deg_to_rad(target_yaw), t))
+		_apply_camera_orbit_yaw(yaw)
+	, 0.0, 1.0, duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+
+
+func _apply_camera_orbit_yaw(yaw_deg: float) -> void:
+	_camera_yaw_deg = yaw_deg
+	_camera.rotation_degrees = Vector3(-52.0, yaw_deg, 0.0)
+	var arena_center := Vector3(_camera_anchor.x, 0.0, _camera_anchor.y)
+	_camera_base_pos = arena_center + _camera.transform.basis.z * CAMERA_DIST
+	_camera_current_pos = _camera_base_pos
+	if _camera.is_inside_tree():
+		_camera.global_position = _camera_current_pos
+	else:
+		_camera.position = _camera_current_pos
+
+
+func _on_camera_rotate_requested(delta: int) -> void:
+	if _is_transitioning or _camera_director_active:
+		return
+	if sequencer.state.stage == CBTypes.Stage.MAIN_MENU or sequencer.state.stage == CBTypes.Stage.CONTRACT_TABLE:
+		return
+	set_camera_side(_camera_side + delta, 0.40)
+
+
+func _on_director_camera_side(side: int, duration: float) -> void:
+	set_camera_side(side, duration)
+
+
+func set_camera_mode(mode: int, immediate: bool = false) -> void:
+	sequencer.state.camera_mode = clampi(mode, 0, 1)
+	_frame_camera(sequencer.state, immediate)
+
+
+func _on_director_camera_mode(mode: int) -> void:
+	set_camera_mode(mode, false)
+
+
+func _on_debug_reset() -> void:
+	if _is_transitioning:
+		return
+	if _stage_director != null and _stage_director.is_playing():
+		_stage_director.abort_sequence()
+	_camera_director_active = false
+	sequencer.debug_reset_current_stage()
+	_rebuild_all(true)
+
+
+func _on_debug_complete_beacons() -> void:
+	if _is_transitioning:
+		return
+	var portal_pos: Vector2i = sequencer.debug_complete_beacons()
+	if portal_pos != Vector2i.ZERO:
+		_arena_view.sync_after_turn(sequencer.state, [
+			CBTypes.TurnEvent.new(CBTypes.EventType.PORTAL_OPENED, portal_pos, portal_pos)
+		])
+		_sfx_player.play_file("sfx_portal_open.wav")
+		_minimal_hud.sync_state(sequencer.state, sequencer.get_current_biome_display_name())
+
+
+func _on_debug_skip_tutorial() -> void:
+	if _is_transitioning or (sequencer.state.stage != CBTypes.Stage.TUTORIAL and sequencer.state.stage != CBTypes.Stage.CONTRACT_TABLE and sequencer.state.stage != CBTypes.Stage.CUTSCENE):
+		return
+	if _stage_director != null and _stage_director.is_playing():
+		_stage_director.abort_sequence()
+	_camera_director_active = false
+	_sync_contract_table_force_close()
+	_is_transitioning = true
+	_input_gateway.external_blocked = true
+	_input_gateway.clear_buffer()
+	call_deferred("_begin_transition_deferred", "SKIP_TUTORIAL")
+
+
+func _on_debug_jump_castle() -> void:
+	if _is_transitioning:
+		return
+	if _stage_director != null and _stage_director.is_playing():
+		_stage_director.abort_sequence()
+	_camera_director_active = false
+	_sync_contract_table_force_close()
+	_is_transitioning = true
+	_input_gateway.external_blocked = true
+	_input_gateway.clear_buffer()
+	call_deferred("_begin_transition_deferred", "JUMP_CASTLE")
+
+
+func _on_debug_jump_dungeon() -> void:
+	if _is_transitioning:
+		return
+	if _stage_director != null and _stage_director.is_playing():
+		_stage_director.abort_sequence()
+	_camera_director_active = false
+	_sync_contract_table_force_close()
+	_is_transitioning = true
+	_input_gateway.external_blocked = true
+	_input_gateway.clear_buffer()
+	call_deferred("_begin_transition_deferred", "JUMP_DUNGEON")
+
+
+func _on_debug_toggle_mind() -> void:
+	_minimal_hud.toggle_mind_overlay()
+	_minimal_hud.sync_mind_state(sequencer.state)
+
+
+func _on_debug_cycle_mind_preset() -> void:
+	var cur_id: String = sequencer.state.mind.config.preset_id if sequencer.state.mind.config != null else "default"
+	var next_cfg: CBLichMindConfig = CBLichMindConfig.cycle_preset(cur_id)
+	sequencer.pacing.lich_mind_config = next_cfg
+	sequencer.state.mind.config = next_cfg
+	_minimal_hud.sync_mind_state(sequencer.state)
+	if _lich_presence != null:
+		_lich_presence.show_speech("Характер: %s" % next_cfg.preset_id, CBTypes.VoiceTone.MOCKING)
+
+
+func _on_debug_open_table() -> void:
+	if _is_transitioning:
+		return
+	if _stage_director != null and _stage_director.is_playing():
+		_stage_director.abort_sequence()
+	_camera_director_active = false
+	sequencer.debug_open_contract_table()
+	_sync_contract_table_state(false)
+
+
+func _on_debug_test_cutscene() -> void:
+	if _is_transitioning:
+		return
+	_sync_contract_table_force_close()
+	var sc: CBTransitionScenario = CBTransitionScenario.create_debug_scripted_corridor()
+	sequencer.start_interactive_scenario(sc, CBTypes.Stage.ON_GAME)
+	_rebuild_all(true)
+	_input_gateway.input_mode = CBInputGateway.InputMode.CUTSCENE
+	_stage_director.play_sequence(sc.id, sc.build_intro_sequence(sequencer.state))
+
+
+func _on_debug_start_bridge() -> void:
+	if _is_transitioning:
+		return
+	if _stage_director != null and _stage_director.is_playing():
+		_stage_director.abort_sequence()
+	_camera_director_active = false
+	_pending_collapse_outro = false
+	_sync_contract_table_force_close()
+	sequencer.debug_start_castle_bridge()
+	_rebuild_all(true)
+	_input_gateway.input_mode = CBInputGateway.InputMode.ARENA
+	_input_gateway.clear_buffer()
+
+
+func _on_debug_start_collapse() -> void:
+	if _is_transitioning:
+		return
+	if _stage_director != null and _stage_director.is_playing():
+		_stage_director.abort_sequence()
+	_camera_director_active = false
+	_pending_collapse_outro = false
+	_sync_contract_table_force_close()
+	sequencer.debug_start_dungeon_collapse()
+	_rebuild_all(true)
+	_input_gateway.input_mode = CBInputGateway.InputMode.ARENA
+	_input_gateway.clear_buffer()
+
+
+func _on_debug_jump_boss() -> void:
+	if _is_transitioning:
+		return
+	if _stage_director != null and _stage_director.is_playing():
+		_stage_director.abort_sequence()
+	_camera_director_active = false
+	_sync_contract_table_force_close()
+	var evs: Array[CBTypes.TurnEvent] = sequencer.debug_jump_to_boss()
+	_rebuild_all(true)
+	_process_lich_feedback(evs)
+
+
+func _on_debug_boss_next_phase() -> void:
+	if _is_transitioning:
+		return
+	var evs: Array[CBTypes.TurnEvent] = sequencer.debug_advance_boss_phase()
+	_rebuild_all(true)
+	_process_lich_feedback(evs)
+
+
+func _on_menu_nav(delta: int) -> void:
+	if _main_menu_ui != null:
+		_main_menu_ui.navigate(delta)
+
+
+func _on_menu_confirm() -> void:
+	if _main_menu_ui != null:
+		_main_menu_ui.confirm_selected()
+
+
+func _on_menu_start_story() -> void:
+	if _is_transitioning:
+		return
+	if _main_menu_ui != null:
+		_main_menu_ui.hide_menu(true)
+	sequencer.start_story_from_menu()
+	_rebuild_all(false)
+
+
+func _on_menu_start_tutorial() -> void:
+	if _is_transitioning:
+		return
+	if _main_menu_ui != null:
+		_main_menu_ui.hide_menu(true)
+	sequencer.start_tutorial_from_menu()
+	_rebuild_all(true)
+
+
+func _on_menu_quit() -> void:
+	if is_inside_tree():
+		get_tree().quit()
+
+
+func return_to_main_menu() -> void:
+	_is_transitioning = true
+	_input_gateway.external_blocked = true
+	_input_gateway.clear_buffer()
+	if _stage_director != null and _stage_director.is_playing():
+		_stage_director.abort_sequence()
+	if _arena_view != null:
+		_arena_view.kill_all_tweens()
+	_camera_director_active = false
+	_sync_contract_table_force_close()
+	sequencer.return_to_main_menu()
+	_rebuild_all(false)
+	_is_transitioning = false
+	_input_gateway.external_blocked = false
+	_input_gateway.clear_buffer()
+
+
+func _on_cutscene_confirm() -> void:
+	if _stage_director != null:
+		_stage_director.on_confirm_pressed()
+
+
+func _on_cutscene_skip_hold_changed(held: bool) -> void:
+	if _stage_director != null:
+		_stage_director.set_skip_held(held)
+
+
+func _resolve_world_target(target: Variant) -> Vector3:
+	if target is String:
+		var s: String = String(target)
+		if s == "LICH":
+			if _lich_presence != null and _lich_presence.is_inside_tree():
+				return Vector3(_lich_presence.global_position.x, 1.45, _lich_presence.global_position.z)
+			return Vector3(float(sequencer.state.window_center.x), 1.45, float(sequencer.state.window_center.y - sequencer.state.window_radius) - 2.8)
+		if s == "PLAYER":
+			return CBMeshFactory.tile_to_world(sequencer.state.player_pos, 0.4)
+		if s == "CENTER":
+			return Vector3(float(sequencer.state.window_center.x), 0.0, float(sequencer.state.window_center.y))
+	if target is Vector2i:
+		return CBMeshFactory.tile_to_world(target as Vector2i, 0.4)
+	return Vector3(_camera_anchor.x, 0.0, _camera_anchor.y)
+
+
+func _on_director_camera_direct(target: Variant, zoom_mul: float, duration: float) -> void:
+	_camera_director_active = true
+	var focus: Vector3 = _resolve_world_target(target)
+	var base_size: float = (6.2 + float(sequencer.state.window_radius) * 2.0) if sequencer.state.stage == CBTypes.Stage.ON_GAME else 12.2
+	var target_size: float = base_size * clampf(zoom_mul, 0.55, 1.5)
+	var target_cam_pos: Vector3 = Vector3(focus.x, 0.0, focus.z - 0.5) + _camera.transform.basis.z * CAMERA_DIST
+	if _camera_pan_tween != null and is_instance_valid(_camera_pan_tween):
+		_camera_pan_tween.kill()
+	if duration <= 0.0 or not is_inside_tree():
+		_camera.size = target_size
+		_camera_current_pos = target_cam_pos
+		if _camera.is_inside_tree():
+			_camera.global_position = target_cam_pos
+		return
+	_camera_pan_tween = create_tween()
+	_camera_pan_tween.tween_property(self, "_camera_current_pos", target_cam_pos, duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	_camera_pan_tween.parallel().tween_property(_camera, "size", target_size, duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+
+
+func _on_director_camera_release(duration: float) -> void:
+	_camera_director_active = false
+	var base_size: float = (6.2 + float(sequencer.state.window_radius) * 2.0) if sequencer.state.stage == CBTypes.Stage.ON_GAME else 12.2
+	var arena_center := Vector3(_camera_anchor.x, 0.0, _camera_anchor.y)
+	_camera_base_pos = arena_center + _camera.transform.basis.z * CAMERA_DIST
+	if _camera_pan_tween != null and is_instance_valid(_camera_pan_tween):
+		_camera_pan_tween.kill()
+	if duration <= 0.0 or not is_inside_tree():
+		_camera.size = base_size
+		_camera_current_pos = _camera_base_pos
+		if _camera.is_inside_tree():
+			_camera.global_position = _camera_base_pos
+		return
+	_camera_pan_tween = create_tween()
+	_camera_pan_tween.tween_property(self, "_camera_current_pos", _camera_base_pos, duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	_camera_pan_tween.parallel().tween_property(_camera, "size", base_size, duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+
+
+func _on_director_lich_pose(pose: String, world_target: Variant) -> void:
+	if _lich_presence == null:
+		return
+	if pose == "SWEEP_ARC":
+		_lich_presence.play_sweep_pose()
+	elif pose == "ACTION_GESTURE":
+		_lich_presence.play_action_gesture()
+	elif pose == "APPLAUSE_SHRUG":
+		_lich_presence.play_applause_shrug()
+	elif pose == "POINT_TELEGRAPH":
+		_lich_presence.sync_hands(true, _resolve_world_target(world_target))
+	else:
+		_lich_presence.sync_hands(false, Vector3.ZERO)
+
+
+func _on_director_hud_visibility(is_visible: bool) -> void:
+	if _minimal_hud != null:
+		_minimal_hud.set_hud_combat_visible(is_visible)
+
+
+func _on_director_arena_signal(action: String, payload: Dictionary) -> void:
+	if action == "CRUMBLE_ALL":
+		var dur: float = float(payload.get("duration", 0.45))
+		_sfx_player.play_file("sfx_sweep.wav")
+		_lich_presence.play_sweep_pose()
+		_arena_view.play_sweep_animation(dur)
+	elif action == "GROW_NEXT":
+		if sequencer.active_scenario != null:
+			if _pending_collapse_outro or not sequencer.active_scenario.is_interactive:
+				_pending_collapse_outro = false
+				var post_evs: Array[CBTypes.TurnEvent] = sequencer.complete_active_scenario()
+				_rebuild_all(true)
+				for ev: CBTypes.TurnEvent in post_evs:
+					if not ev.taunt.is_empty():
+						_lich_presence.show_speech(ev.taunt, CBTypes.VoiceTone.DRAMATIC)
+						break
+			else:
+				sequencer.active_scenario.setup_grid(sequencer.state)
+				_rebuild_all(true)
+	elif action == "RESOLVE_SPOTLIGHT":
+		var wp: Vector3 = _resolve_world_target(payload.get("target", "LICH"))
+		_stage_director.update_spotlight_world(wp)
+
+
+func _on_director_sequence_finished(seq_id: String) -> void:
+	_camera_director_active = false
+	if seq_id == "ENDING_EPILOGUE":
+		call_deferred("return_to_main_menu")
+		return
+	if seq_id == "DUNGEON_COLLAPSE_OUTRO":
+		if _pending_collapse_outro:
+			_pending_collapse_outro = false
+			sequencer.complete_active_scenario()
+			_rebuild_all(true)
+		_input_gateway.input_mode = CBInputGateway.InputMode.ARENA
+		_input_gateway.clear_buffer()
+		return
+	if sequencer.active_scenario != null:
+		if not sequencer.active_scenario.is_interactive:
+			sequencer.complete_active_scenario()
+			_rebuild_all(true)
+		elif sequencer.state.stage == CBTypes.Stage.CUTSCENE:
+			sequencer.active_scenario.setup_grid(sequencer.state)
+			_rebuild_all(true)
+	if sequencer.state.stage == CBTypes.Stage.CONTRACT_TABLE:
+		_input_gateway.input_mode = CBInputGateway.InputMode.TABLE
+	else:
+		_input_gateway.input_mode = CBInputGateway.InputMode.ARENA
+	_input_gateway.clear_buffer()
+
+
+func _on_contracts_peek_changed(is_visible: bool) -> void:
+	_minimal_hud.set_contracts_peek_visible(is_visible)
+
+
+func _on_table_nav(delta: int) -> void:
+	_contract_table_ui.navigate(delta)
+
+
+func _on_table_select_index(idx: int) -> void:
+	_contract_table_ui.select_index(idx)
+
+
+func _on_table_confirm() -> void:
+	_contract_table_ui.confirm_selected()
+
+
+func _on_table_card_hovered(screen_center: Vector2, card_index: int) -> void:
+	if _camera == null or _old_table == null:
+		return
+	if not _camera.is_inside_tree():
+		var card_offset_x: float = float(card_index - 1) * 2.2 if sequencer.state.table_mode != "VOW" else 0.0
+		_last_table_hover_world = Vector3(_camera_anchor.x + card_offset_x, _old_table.get_table_top_y(), _camera_anchor.y)
+		_lich_presence.point_at_table_world(_last_table_hover_world)
+		return
+	var ray_origin: Vector3 = _camera.project_ray_origin(screen_center)
+	var ray_dir: Vector3 = _camera.project_ray_normal(screen_center)
+	var hit: Variant = Plane(Vector3.UP, _old_table.get_table_top_y()).intersects_ray(ray_origin, ray_dir)
+	if hit != null:
+		_last_table_hover_world = hit as Vector3
+		_lich_presence.point_at_table_world(_last_table_hover_world)
+
+
+func _on_table_card_unhovered() -> void:
+	if sequencer.state.stage == CBTypes.Stage.CONTRACT_TABLE:
+		_lich_presence.sync_hands(false, Vector3.ZERO)
+
+
+func _on_table_card_selected(card_index: int) -> void:
+	if _is_transitioning or sequencer.state.stage != CBTypes.Stage.CONTRACT_TABLE:
+		return
+	if sequencer.state.table_mode == "ENDING":
+		_is_transitioning = true
+		_input_gateway.external_blocked = true
+		_input_gateway.clear_buffer()
+		var ending_id: String = sequencer.select_ending_at(card_index)
+		_lich_presence.play_table_stamp_gesture(_last_table_hover_world)
+		_sfx_player.play_file("sfx_counterplay.wav")
+		_sync_contract_table_state(false)
+		_is_transitioning = false
+		_input_gateway.external_blocked = false
+		_input_gateway.input_mode = CBInputGateway.InputMode.CUTSCENE
+		_stage_director.play_sequence("ENDING_EPILOGUE", CBEndingCatalog.build_epilogue_sequence(ending_id))
+		return
+	_is_transitioning = true
+	_input_gateway.external_blocked = true
+	_input_gateway.clear_buffer()
+
+	var signed: CBContractDef = sequencer.sign_contract_at(card_index)
+	_lich_presence.play_table_stamp_gesture(_last_table_hover_world)
+	if signed != null and not signed.lich_sign_taunt.is_empty():
+		_lich_presence.show_speech(signed.lich_sign_taunt)
+	_sfx_player.play_file("sfx_counterplay.wav")
+	_minimal_hud.sync_state(sequencer.state, sequencer.get_current_biome_display_name())
+	_minimal_hud.sync_mind_state(sequencer.state)
+	call_deferred("_finish_contract_table_close")
+
+
+func _finish_contract_table_close() -> void:
+	_sync_contract_table_state(false)
+	_is_transitioning = false
+	_input_gateway.external_blocked = false
+	_input_gateway.clear_buffer()
+
+
+func _sync_contract_table_force_close() -> void:
+	if _input_gateway != null:
+		_input_gateway.input_mode = CBInputGateway.InputMode.ARENA
+	if _contract_table_ui != null:
+		_contract_table_ui.hide_cards()
+	if _old_table != null:
+		_old_table.hide_table(true)
+
+
+func _sync_contract_table_state(immediate: bool = false) -> void:
+	if sequencer.state.stage == CBTypes.Stage.CONTRACT_TABLE:
+		_input_gateway.input_mode = CBInputGateway.InputMode.TABLE
+		_input_gateway.clear_buffer()
+		_old_table.show_table(Vector3(_camera_anchor.x, 0.0, _camera_anchor.y), immediate)
+		_contract_table_ui.show_cards(sequencer.state.table_cards, sequencer.state.table_mode)
+	else:
+		if sequencer.state.stage == CBTypes.Stage.MAIN_MENU:
+			_input_gateway.input_mode = CBInputGateway.InputMode.MENU
+		elif _stage_director != null and _stage_director.is_playing():
+			_input_gateway.input_mode = CBInputGateway.InputMode.CUTSCENE
+		else:
+			_input_gateway.input_mode = CBInputGateway.InputMode.ARENA
+		_contract_table_ui.hide_cards()
+		_old_table.hide_table(immediate)

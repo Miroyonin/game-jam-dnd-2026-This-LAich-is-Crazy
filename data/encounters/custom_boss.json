@@ -1,0 +1,177 @@
+{
+	"biome": 3,
+	"id": "custom_boss",
+	"phases": [
+		{
+			"arena_height": 9.0,
+			"arena_mask": "WALLED_9X9",
+			"arena_walled": true,
+			"arena_width": 9.0,
+			"camera_side": 0.0,
+			"id": "phase_1",
+			"initial_enemies": [],
+			"is_checkpoint": false,
+			"player_start": [
+				0.0,
+				3.0
+			],
+			"stop_condition": {
+				"loop_from_turn": 0,
+				"target_count": 8,
+				"type": "TURN_REACHED"
+			},
+			"tear_contract_on_complete": true,
+			"tiles_override": [],
+			"title": "Фаза 1",
+			"turns": [
+				{
+					"arena_edits": [
+						{
+							"tile": -1.0,
+							"x": -3.0,
+							"y": -10.0
+						},
+						{
+							"tile": -1.0,
+							"x": -3.0,
+							"y": -9.0
+						},
+						{
+							"tile": -1.0,
+							"x": -2.0,
+							"y": -8.0
+						},
+						{
+							"tile": -1.0,
+							"x": -2.0,
+							"y": -6.0
+						},
+						{
+							"tile": -1.0,
+							"x": -1.0,
+							"y": -6.0
+						}
+					],
+					"cutscene": [],
+					"lich_moves": [],
+					"spawns": [],
+					"turn": 0.0
+				},
+				{
+					"arena_edits": [],
+					"cutscene": [],
+					"lich_moves": [],
+					"spawns": [],
+					"turn": 1.0
+				},
+				{
+					"arena_edits": [],
+					"cutscene": [],
+					"lich_moves": [],
+					"spawns": [],
+					"turn": 2.0
+				},
+				{
+					"arena_edits": [],
+					"cutscene": [],
+					"lich_moves": [],
+					"spawns": [],
+					"turn": 3.0
+				},
+				{
+					"arena_edits": [],
+					"cutscene": [],
+					"lich_moves": [],
+					"spawns": [],
+					"turn": 4.0
+				},
+				{
+					"arena_edits": [],
+					"cutscene": [],
+					"lich_moves": [
+						{
+							"cells": [],
+							"countdown": 1.0,
+							"dir": [
+								0.0,
+								0.0
+							],
+							"move": "ARENA_MORPH",
+							"params": {
+								"center": [
+									-6.0,
+									6.0
+								],
+								"height": 17.0,
+								"mask": "CUSTOM_RECT",
+								"post_edits": [],
+								"walled": false,
+								"width": 17.0
+							},
+							"target_a": [
+								-6.0,
+								6.0
+							],
+							"target_b": [
+								-6.0,
+								6.0
+							]
+						},
+						{
+							"cells": [],
+							"countdown": 1,
+							"dir": [
+								0,
+								1
+							],
+							"move": "TEAR_ARENA",
+							"params": {
+								"archetype": 0,
+								"bridges": 3,
+								"carry_actors": true,
+								"distance": 12,
+								"fuse": 2,
+								"max_slide": 12,
+								"pattern": "UNIFORM",
+								"primed": false,
+								"pull_side": "NEG",
+								"shape": "3X3",
+								"steps": 12,
+								"wave_strength": 0.35,
+								"width": 5
+							},
+							"target_a": [
+								-3,
+								-2
+							],
+							"target_b": [
+								-3,
+								14
+							]
+						}
+					],
+					"spawns": [],
+					"turn": 5.0
+				},
+				{
+					"arena_edits": [],
+					"cutscene": [],
+					"lich_moves": [],
+					"spawns": [],
+					"turn": 6
+				},
+				{
+					"arena_edits": [],
+					"cutscene": [],
+					"lich_moves": [],
+					"spawns": [],
+					"turn": 7
+				}
+			]
+		}
+	],
+	"player_max_hp": 5,
+	"schema_version": 1,
+	"suspend_contracts": true,
+	"title": "Черновик боя"
+}
