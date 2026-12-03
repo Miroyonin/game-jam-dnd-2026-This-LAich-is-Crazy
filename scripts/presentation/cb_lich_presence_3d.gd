@@ -13,6 +13,10 @@ enum HandPose {
 	APPLAUSE_SHRUG,
 }
 
+const LICH_BASE_Y: float = 0.15
+const HAND_REST_L := Vector3(-1.85, 0.35, 0.75)
+const HAND_REST_R := Vector3(1.85, 0.35, 0.75)
+
 var current_pose: HandPose = HandPose.IDLE_FLOAT
 var current_speech: String = ""
 
@@ -24,6 +28,16 @@ var _idle_time: float = 0.0
 var _target_x: float = 0.0
 var _target_z: float = -6.8
 var _target_yaw_deg: float = 0.0
+var _orbit_cx: float = 0.0
+var _orbit_cz: float = 0.0
+var _orbit_rx: float = 6.8
+var _orbit_rz: float = 6.8
+var _orbit_angle: float = -PI * 0.5
+var _target_cx: float = 0.0
+var _target_cz: float = 0.0
+var _target_rx: float = 6.8
+var _target_rz: float = 6.8
+var _target_angle: float = -PI * 0.5
 
 var _speech_layer: CanvasLayer = null
 var _speech_panel: PanelContainer = null
@@ -40,6 +54,13 @@ var _type_tone: CBTypes.VoiceTone = CBTypes.VoiceTone.MOCKING
 var _typing_active: bool = false
 var _orbit_root: Node3D = null
 var _orbit_nodes: Array[Node3D] = []
+var _current_emotion: String = "idle"
+var _jaw_open: float = 0.0
+var _whisper_jaw_timer: float = 0.0
+var _left_hand_anim: String = "idle"
+var _right_hand_anim: String = "idle"
+var _hand_anim_time: float = 0.0
+var _last_action_anim: String = "telekinesis"
 
 
 func _ready() -> void:
@@ -62,8 +83,8 @@ func ensure_visuals() -> void:
 	add_child(_left_hand)
 	add_child(_right_hand)
 
-	_left_hand.position = Vector3(-0.95, 0.35, 0.40)
-	_right_hand.position = Vector3(0.95, 0.35, 0.40)
+	_left_hand.position = HAND_REST_L
+	_right_hand.position = HAND_REST_R
 
 	_speech_layer = CanvasLayer.new()
 	_speech_layer.name = "LichSpeechLayer"
@@ -132,80 +153,151 @@ func frame_for_board(state: CBWorldState, immediate: bool = false, camera_side: 
 		half_x = 0.5 * float(state.board_max.x - state.board_min.x)
 		half_z = 0.5 * float(state.board_max.y - state.board_min.y)
 
+	_target_cx = cx
+	_target_cz = cz
+	_target_rx = half_x + 2.8
+	_target_rz = half_z + 2.8
+
 	if state.stage == CBTypes.Stage.ON_GAME and camera_side < 0:
 		match state.lich_perch_side:
 			CBTypes.CameraSide.WEST:
-				_target_x = cx - half_x - 2.8
+				_target_x = cx - _target_rx
 				_target_z = cz
 				_target_yaw_deg = 90.0
+				_target_angle = PI
 			CBTypes.CameraSide.EAST:
-				_target_x = cx + half_x + 2.8
+				_target_x = cx + _target_rx
 				_target_z = cz
 				_target_yaw_deg = -90.0
+				_target_angle = 0.0
 			_: # NORTH (SOUTH is forbidden in ON_GAME)
 				_target_x = cx
-				_target_z = cz - half_z - 2.8
+				_target_z = cz - _target_rz
 				_target_yaw_deg = 0.0
+				_target_angle = -PI * 0.5
 	else:
 		var side: int = posmod(camera_side if camera_side >= 0 else state.camera_side, 4)
 		match side:
 			1: # Camera at East (+X), Lich at West (-X) facing +X
-				_target_x = cx - half_x - 2.8
+				_target_x = cx - _target_rx
 				_target_z = cz
 				_target_yaw_deg = 90.0
+				_target_angle = PI
 			2: # Camera at North (-Z), Lich at South (+Z) facing -Z
 				_target_x = cx
-				_target_z = cz + half_z + 2.8
+				_target_z = cz + _target_rz
 				_target_yaw_deg = 180.0
+				_target_angle = PI * 0.5
 			3: # Camera at West (-X), Lich at East (+X) facing -X
-				_target_x = cx + half_x + 2.8
+				_target_x = cx + _target_rx
 				_target_z = cz
 				_target_yaw_deg = -90.0
+				_target_angle = 0.0
 			_: # Camera at South (+Z), Lich at North (-Z) facing +Z
 				_target_x = cx
-				_target_z = cz - half_z - 2.8
+				_target_z = cz - _target_rz
 				_target_yaw_deg = 0.0
+				_target_angle = -PI * 0.5
+
+	if state.stage == CBTypes.Stage.BOSS_FIGHT:
+		_current_emotion = "angry"
+	elif state.mind != null:
+		_current_emotion = CBLichVisuals.get_mood_emotion(state.mind.mood)
 
 	if immediate or not is_inside_tree():
-		_body.position = Vector3(_target_x, 1.45, _target_z)
+		_orbit_cx = _target_cx
+		_orbit_cz = _target_cz
+		_orbit_rx = _target_rx
+		_orbit_rz = _target_rz
+		_orbit_angle = _target_angle
+		_body.position = Vector3(_target_x, LICH_BASE_Y, _target_z)
 		_body.rotation.y = deg_to_rad(_target_yaw_deg)
+		_sync_sprite_rig(0.0)
 
 
 func _process(delta: float) -> void:
 	ensure_visuals()
 	_idle_time += delta
 
-	var bob_y: float = 1.45 + sin(_idle_time * 2.1) * 0.12
-	_body.position.x = lerpf(_body.position.x, _target_x, minf(1.0, delta * 3.5))
-	_body.position.z = lerpf(_body.position.z, _target_z, minf(1.0, delta * 3.5))
+	var t: float = minf(1.0, delta * 4.0)
+	_orbit_cx = lerpf(_orbit_cx, _target_cx, t)
+	_orbit_cz = lerpf(_orbit_cz, _target_cz, t)
+	_orbit_rx = lerpf(_orbit_rx, _target_rx, t)
+	_orbit_rz = lerpf(_orbit_rz, _target_rz, t)
+	var diff: float = wrapf(_target_angle - _orbit_angle, -PI, PI)
+	if absf(diff) > 2.95:
+		if cos(_orbit_angle) < -0.5:
+			diff = PI
+		elif cos(_orbit_angle) > 0.5:
+			diff = -PI
+	_orbit_angle = wrapf(_orbit_angle + diff * t, -PI, PI)
+
+	var bob_y: float = LICH_BASE_Y + sin(_idle_time * 2.1) * 0.12
+	_body.position.x = _orbit_cx + cos(_orbit_angle) * _orbit_rx
+	_body.position.z = _orbit_cz + sin(_orbit_angle) * _orbit_rz
 	_body.position.y = bob_y
 	_body.rotation.y = lerp_angle(_body.rotation.y, deg_to_rad(_target_yaw_deg), minf(1.0, delta * 6.0))
 
 	if current_pose == HandPose.IDLE_FLOAT:
-		var l_target := _hand_world(Vector3(-0.95, -0.10 + sin(_idle_time * 2.6) * 0.10, 0.55))
-		var r_target := _hand_world(Vector3(0.95, -0.10 + cos(_idle_time * 2.6) * 0.10, 0.55))
+		var l_target := _hand_world(HAND_REST_L + Vector3(0.0, sin(_idle_time * 2.6) * 0.12, 0.0))
+		var r_target := _hand_world(HAND_REST_R + Vector3(0.0, cos(_idle_time * 2.6) * 0.12, 0.0))
 		_left_hand.position = _left_hand.position.lerp(l_target, minf(1.0, delta * 10.0))
 		_right_hand.position = _right_hand.position.lerp(r_target, minf(1.0, delta * 10.0))
 
 	_update_orbit(delta)
 	_update_speech_overlay(delta)
+	_sync_sprite_rig(delta)
 
 
-func sync_hands(has_telegraph: bool, target_world_pos: Vector3) -> void:
+func _sync_sprite_rig(delta: float) -> void:
+	if _whisper_jaw_timer > 0.0:
+		_whisper_jaw_timer = maxf(0.0, _whisper_jaw_timer - delta)
+	var jaw_target: float = 0.0
+	if _typing_active:
+		jaw_target = 0.35 + 0.65 * absf(sin(_idle_time * 18.0))
+	elif _whisper_jaw_timer > 0.0:
+		jaw_target = 0.55
+	_jaw_open = lerpf(_jaw_open, jaw_target, minf(1.0, maxf(delta, 0.016) * 20.0))
+
+	var cam_yaw_deg: float = 0.0
+	if _camera_ref != null and is_instance_valid(_camera_ref):
+		cam_yaw_deg = _camera_ref.rotation_degrees.y
+	var rel_yaw: float = wrapf(_target_yaw_deg - cam_yaw_deg, -180.0, 180.0)
+	var side_name: String = "front"
+	if rel_yaw >= 45.0:
+		side_name = "left"
+	elif rel_yaw <= -45.0:
+		side_name = "right"
+	_hand_anim_time += delta
+	CBLichVisuals.update_lich_rig(_body, _left_hand, _right_hand, side_name, _current_emotion, _idle_time, _jaw_open, cam_yaw_deg, _left_hand_anim, _right_hand_anim, _hand_anim_time)
+
+
+func _set_hand_anims(left_anim: String, right_anim: String, reset_time: bool = false) -> void:
+	_left_hand_anim = left_anim
+	_right_hand_anim = right_anim
+	if reset_time:
+		_hand_anim_time = 0.0
+
+
+func sync_hands(has_telegraph: bool, target_world_pos: Vector3, move_kind: CBTypes.LichMove = CBTypes.LichMove.NONE) -> void:
 	ensure_visuals()
 	_kill_hand_tweens()
 
 	if not has_telegraph:
 		current_pose = HandPose.IDLE_FLOAT
+		_set_hand_anims("idle", "idle")
 		if not is_inside_tree():
-			_left_hand.position = _hand_world(Vector3(-0.95, -0.10, 0.55))
-			_right_hand.position = _hand_world(Vector3(0.95, -0.10, 0.55))
+			_left_hand.position = _hand_world(HAND_REST_L)
+			_right_hand.position = _hand_world(HAND_REST_R)
 		return
 
 	current_pose = HandPose.POINT_TELEGRAPH
+	var anim: String = CBLichVisuals.get_hand_anim_for_move(move_kind)
+	_last_action_anim = anim
+	_set_hand_anims(anim if anim == "deformation" else "idle", anim, true)
 	var dir_to_target: Vector3 = (target_world_pos - _body.position).normalized()
-	var point_pos: Vector3 = _body.position + dir_to_target * 1.45 + Vector3(0.0, -0.25, 0.0)
-	var off_hand_pos: Vector3 = _hand_world(Vector3(-0.95, 0.05, 0.55))
+	var point_pos: Vector3 = _body.position + dir_to_target * 1.90 + Vector3(0.0, 0.25, 0.0)
+	var off_hand_pos: Vector3 = _hand_world(HAND_REST_L + Vector3(0.0, 0.15, 0.0))
 
 	if not is_inside_tree():
 		_right_hand.position = point_pos
@@ -218,18 +310,21 @@ func sync_hands(has_telegraph: bool, target_world_pos: Vector3) -> void:
 	_hand_tweens.append(tw)
 
 
-func play_action_gesture() -> void:
+func play_action_gesture(anim_name: String = "") -> void:
 	ensure_visuals()
 	_kill_hand_tweens()
 	current_pose = HandPose.ACTION_GESTURE
+	var anim: String = anim_name if not anim_name.is_empty() else _last_action_anim
 	if not is_inside_tree():
 		current_pose = HandPose.IDLE_FLOAT
+		_set_hand_anims("idle", "idle")
 		return
+	_set_hand_anims(anim, anim, true)
 
-	var peak_l: Vector3 = _hand_world(Vector3(-1.15, 0.55, 0.70))
-	var peak_r: Vector3 = _hand_world(Vector3(1.15, 0.55, 0.70))
-	var rest_l: Vector3 = _hand_world(Vector3(-0.95, -0.10, 0.55))
-	var rest_r: Vector3 = _hand_world(Vector3(0.95, -0.10, 0.55))
+	var peak_l: Vector3 = _hand_world(Vector3(-2.15, 0.95, 0.90))
+	var peak_r: Vector3 = _hand_world(Vector3(2.15, 0.95, 0.90))
+	var rest_l: Vector3 = _hand_world(HAND_REST_L)
+	var rest_r: Vector3 = _hand_world(HAND_REST_R)
 
 	var tw: Tween = create_tween()
 	tw.tween_property(_left_hand, "position", peak_l, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -238,6 +333,7 @@ func play_action_gesture() -> void:
 	tw.parallel().tween_property(_right_hand, "position", rest_r, 0.16)
 	tw.tween_callback(func() -> void:
 		current_pose = HandPose.IDLE_FLOAT
+		_set_hand_anims("idle", "idle")
 	)
 	_hand_tweens.append(tw)
 
@@ -248,12 +344,14 @@ func play_sweep_pose() -> void:
 	current_pose = HandPose.SWEEP_CLEAN
 	if not is_inside_tree():
 		current_pose = HandPose.IDLE_FLOAT
+		_set_hand_anims("idle", "idle")
 		return
+	_set_hand_anims("deformation", "deformation", true)
 
-	var sweep_l: Vector3 = _hand_world(Vector3(-2.6, -0.35, 1.8))
-	var sweep_r: Vector3 = _hand_world(Vector3(2.6, -0.35, 1.8))
-	var rest_l: Vector3 = _hand_world(Vector3(-0.95, -0.10, 0.55))
-	var rest_r: Vector3 = _hand_world(Vector3(0.95, -0.10, 0.55))
+	var sweep_l: Vector3 = _hand_world(Vector3(-3.0, 0.0, 1.9))
+	var sweep_r: Vector3 = _hand_world(Vector3(3.0, 0.0, 1.9))
+	var rest_l: Vector3 = _hand_world(HAND_REST_L)
+	var rest_r: Vector3 = _hand_world(HAND_REST_R)
 
 	var tw: Tween = create_tween()
 	tw.tween_property(_left_hand, "position", sweep_l, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
@@ -262,6 +360,7 @@ func play_sweep_pose() -> void:
 	tw.parallel().tween_property(_right_hand, "position", rest_r, 0.20)
 	tw.tween_callback(func() -> void:
 		current_pose = HandPose.IDLE_FLOAT
+		_set_hand_anims("idle", "idle")
 	)
 	_hand_tweens.append(tw)
 
@@ -270,8 +369,9 @@ func point_at_table_world(world_pos: Vector3) -> void:
 	ensure_visuals()
 	_kill_hand_tweens()
 	current_pose = HandPose.TABLE_POINT
+	_set_hand_anims("idle", "telekinesis")
 	var hover_pos: Vector3 = world_pos + Vector3(0.0, 0.35, 0.0)
-	var off_hand_pos: Vector3 = _hand_world(Vector3(-0.95, 0.15, 0.55))
+	var off_hand_pos: Vector3 = _hand_world(HAND_REST_L + Vector3(0.0, 0.20, 0.0))
 	if not is_inside_tree():
 		_right_hand.position = hover_pos
 		_left_hand.position = off_hand_pos
@@ -287,15 +387,18 @@ func play_table_stamp_gesture(world_pos: Vector3) -> void:
 	_kill_hand_tweens()
 	current_pose = HandPose.ACTION_GESTURE
 	var down_pos: Vector3 = world_pos + Vector3(0.0, 0.05, 0.0)
-	var rest_r: Vector3 = _hand_world(Vector3(0.95, -0.10, 0.55))
+	var rest_r: Vector3 = _hand_world(HAND_REST_R)
 	if not is_inside_tree():
 		current_pose = HandPose.IDLE_FLOAT
+		_set_hand_anims("idle", "idle")
 		return
+	_set_hand_anims("idle", "smash", true)
 	var tw: Tween = create_tween()
 	tw.tween_property(_right_hand, "position", down_pos, 0.08).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_property(_right_hand, "position", rest_r, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_callback(func() -> void:
 		current_pose = HandPose.IDLE_FLOAT
+		_set_hand_anims("idle", "idle")
 	)
 	_hand_tweens.append(tw)
 
@@ -359,7 +462,7 @@ func _reposition_speech_bubble() -> void:
 	if viewport == null:
 		return
 	var vp_size: Vector2 = viewport.get_visible_rect().size
-	var world_anchor: Vector3 = _body.position + Vector3(0.55, 1.15, 0.0)
+	var world_anchor: Vector3 = _body.position + Vector3(0.95, 1.85, 0.0)
 	var screen_pos: Vector2 = _camera_ref.unproject_position(world_anchor) + Vector2(20.0, -30.0)
 	var panel_size: Vector2 = _speech_panel.get_combined_minimum_size()
 	screen_pos.x = clampf(screen_pos.x, 16.0, maxf(16.0, vp_size.x - panel_size.x - 16.0))
@@ -416,16 +519,19 @@ func play_hand_slam_pose(world_epicenter: Vector3) -> void:
 	current_pose = HandPose.ACTION_GESTURE
 	var up_pos: Vector3 = world_epicenter + Vector3(0.0, 2.2, 0.0)
 	var hit_pos: Vector3 = world_epicenter + Vector3(0.0, 0.25, 0.0)
-	var rest_r: Vector3 = _hand_world(Vector3(0.95, -0.10, 0.55))
+	var rest_r: Vector3 = _hand_world(HAND_REST_R)
 	if not is_inside_tree():
 		current_pose = HandPose.IDLE_FLOAT
+		_set_hand_anims("idle", "idle")
 		return
+	_set_hand_anims("idle", "smash", true)
 	var tw: Tween = create_tween()
 	tw.tween_property(_right_hand, "position", up_pos, 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_property(_right_hand, "position", hit_pos, 0.07).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_property(_right_hand, "position", rest_r, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_callback(func() -> void:
 		current_pose = HandPose.IDLE_FLOAT
+		_set_hand_anims("idle", "idle")
 	)
 	_hand_tweens.append(tw)
 
@@ -434,9 +540,10 @@ func play_poised_hover(focus_world_pos: Vector3) -> void:
 	ensure_visuals()
 	_kill_hand_tweens()
 	current_pose = HandPose.POISED_HOVER
+	_set_hand_anims("idle", "telekinesis", true)
 	var hover_r: Vector3 = _body.position.lerp(focus_world_pos, 0.62)
 	hover_r.y = 1.05
-	var hold_l: Vector3 = _hand_world(Vector3(-1.05, 0.25, 0.45))
+	var hold_l: Vector3 = _hand_world(HAND_REST_L + Vector3(0.0, 0.25, 0.0))
 	if not is_inside_tree():
 		_right_hand.position = hover_r
 		_left_hand.position = hold_l
@@ -451,6 +558,7 @@ func play_applause_shrug() -> void:
 	ensure_visuals()
 	_kill_hand_tweens()
 	current_pose = HandPose.APPLAUSE_SHRUG
+	_set_hand_anims("idle", "idle")
 	if not is_inside_tree():
 		current_pose = HandPose.IDLE_FLOAT
 		return
@@ -458,8 +566,8 @@ func play_applause_shrug() -> void:
 	var clap_r: Vector3 = _hand_world(Vector3(0.22, 0.20, 0.85))
 	var shrug_l: Vector3 = _hand_world(Vector3(-1.35, 0.35, 0.55))
 	var shrug_r: Vector3 = _hand_world(Vector3(1.35, 0.35, 0.55))
-	var rest_l: Vector3 = _hand_world(Vector3(-0.95, -0.10, 0.55))
-	var rest_r: Vector3 = _hand_world(Vector3(0.95, -0.10, 0.55))
+	var rest_l: Vector3 = _hand_world(HAND_REST_L)
+	var rest_r: Vector3 = _hand_world(HAND_REST_R)
 	var tw: Tween = create_tween()
 	tw.tween_property(_left_hand, "position", clap_l, 0.10).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.parallel().tween_property(_right_hand, "position", clap_r, 0.10).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -474,6 +582,7 @@ func play_applause_shrug() -> void:
 
 
 func play_whisper_syllable() -> void:
+	_whisper_jaw_timer = 0.22
 	if _voice_ref != null:
 		_voice_ref.play_blip(CBTypes.VoiceTone.WHISPER, _sfx_ref)
 
@@ -481,18 +590,27 @@ func play_whisper_syllable() -> void:
 func sync_pose_from_state(
 	state: CBWorldState,
 	executed_lich_action: bool = false,
-	saw_bluff_or_respect: bool = false
+	saw_bluff_or_respect: bool = false,
+	action_anim: String = ""
 ) -> void:
-	if state == null or state.stage != CBTypes.Stage.ON_GAME:
+	if state == null:
+		return
+	if state.stage == CBTypes.Stage.BOSS_FIGHT:
+		_current_emotion = "angry"
+	elif saw_bluff_or_respect:
+		_current_emotion = "happy"
+	elif state.mind != null:
+		_current_emotion = CBLichVisuals.get_mood_emotion(state.mind.mood)
+	if state.stage != CBTypes.Stage.ON_GAME:
 		return
 	if state.pending_lich_move != null:
-		sync_hands(true, CBMeshFactory.tile_to_world(state.pending_lich_move.target_a, 0.25))
+		sync_hands(true, CBMeshFactory.tile_to_world(state.pending_lich_move.target_a, 0.25), state.pending_lich_move.move)
 	elif saw_bluff_or_respect:
 		play_applause_shrug()
 	elif state.mind != null and state.mind.poised_active:
 		play_poised_hover(CBMeshFactory.tile_to_world(state.mind.poised_focus_cell, 0.25))
 	elif executed_lich_action:
-		play_action_gesture()
+		play_action_gesture(action_anim)
 	else:
 		sync_hands(false, Vector3.ZERO)
 

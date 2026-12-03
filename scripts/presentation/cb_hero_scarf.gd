@@ -22,6 +22,10 @@ var _initialized: bool = false
 var _time: float = 0.0
 var _target_segments: float = 10.0
 var _visible_segments: float = 10.0
+var _smooth_anchor: Vector3 = Vector3.ZERO
+var _smooth_back_x: float = -0.55
+var _smooth_z_bias: float = -0.35
+var _depth_side: float = -1.0
 
 
 func _ready() -> void:
@@ -43,6 +47,10 @@ func reset_at(anchor_world: Vector3, facing_dir: Vector2i) -> void:
 	var yaw_rad: float = deg_to_rad(camera_yaw_deg)
 	var cam_right := Vector3(cos(yaw_rad), 0.0, -sin(yaw_rad))
 	var cam_back := Vector3(sin(yaw_rad), 0.0, cos(yaw_rad))
+	_smooth_anchor = anchor_world
+	_smooth_back_x = back_x
+	_smooth_z_bias = z_step
+	_depth_side = 1.0 if facing_dir.y < 0 else -1.0
 	for i: int in range(NUM_POINTS):
 		var p: Vector3 = anchor_world + cam_right * (back_x * float(i) * seg_len * 0.65) + Vector3.UP * (-float(i) * seg_len * 0.55) + cam_back * (z_step * float(i) * 0.012)
 		p.y = clampf(p.y, 0.03, anchor_world.y)
@@ -68,13 +76,23 @@ func step_scarf(delta: float, anchor_world: Vector3, facing_dir: Vector2i) -> vo
 	var last_frac: float = clampf(_visible_segments - float(active_segs - 1), 0.05, 1.0)
 	var hs: float = hero_size
 	var base_seg_len: float = SEG_LEN_FACTOR * hs
-	var back_x: float = _get_back_x(facing_dir)
-	var z_bias: float = _get_z_bias(facing_dir)
+	var target_back_x: float = _get_back_x(facing_dir)
+	var target_z_bias: float = _get_z_bias(facing_dir)
+	var dir_blend: float = 1.0 - exp(-12.0 * dt)
+	_smooth_back_x = lerpf(_smooth_back_x, target_back_x, dir_blend)
+	_smooth_z_bias = lerpf(_smooth_z_bias, target_z_bias, dir_blend)
+	_depth_side = move_toward(_depth_side, 1.0 if facing_dir.y < 0 else -1.0, dt * 9.0)
+	if _smooth_anchor.distance_to(anchor_world) > 0.55:
+		_smooth_anchor = anchor_world
+	else:
+		_smooth_anchor = _smooth_anchor.lerp(anchor_world, 1.0 - exp(-22.0 * dt))
+	var back_x: float = _smooth_back_x
+	var z_bias: float = _smooth_z_bias
 	var yaw_rad: float = deg_to_rad(camera_yaw_deg)
 	var cam_right := Vector3(cos(yaw_rad), 0.0, -sin(yaw_rad))
 	var cam_back := Vector3(sin(yaw_rad), 0.0, cos(yaw_rad))
 
-	_pts[0] = anchor_world
+	_pts[0] = _smooth_anchor
 
 	for i: int in range(1, active_segs + 1):
 		var t_norm: float = float(i) / float(maxi(1, active_segs))
@@ -87,11 +105,11 @@ func step_scarf(delta: float, anchor_world: Vector3, facing_dir: Vector2i) -> vo
 		var rest_offset: Vector3 = cam_right * (back_x * cur_seg_len * horiz_weight + flutter_x) + Vector3.UP * (-cur_seg_len * drop_weight + flutter_y) + cam_back * (z_bias * 0.018)
 		var target_p: Vector3 = _pts[i - 1] + rest_offset
 		var next_p: Vector3 = _pts[i].lerp(target_p, seg_follow)
-		next_p.y = clampf(next_p.y, 0.03, anchor_world.y - float(i) * 0.012 * hs)
+		next_p.y = clampf(next_p.y, 0.03, _smooth_anchor.y - float(i) * 0.012 * hs)
 		_pts[i] = next_p
 
 	for _iter: int in range(CONSTRAINT_ITERS):
-		_pts[0] = anchor_world
+		_pts[0] = _smooth_anchor
 		for i: int in range(1, active_segs + 1):
 			var cur_seg_len: float = base_seg_len * (last_frac if i == active_segs else 1.0)
 			var a: Vector3 = _pts[i - 1]
@@ -100,18 +118,17 @@ func step_scarf(delta: float, anchor_world: Vector3, facing_dir: Vector2i) -> vo
 			var dist: float = diff.length()
 			if dist > cur_seg_len and dist > 0.0001:
 				b = a + diff * (cur_seg_len / dist)
-			b.y = clampf(b.y, 0.03, anchor_world.y - float(i) * 0.012 * hs)
-			var depth: float = (b - anchor_world).dot(cam_back)
-			var tilted_plane_depth: float = 0.625 * maxf(0.0, anchor_world.y - b.y)
+			b.y = clampf(b.y, 0.03, _smooth_anchor.y - float(i) * 0.012 * hs)
+			var depth: float = (b - _smooth_anchor).dot(cam_back)
+			var tilted_plane_depth: float = 0.625 * maxf(0.0, _smooth_anchor.y - b.y)
 			var target_depth: float = depth
-			if facing_dir.y > 0:
-				target_depth = minf(depth, tilted_plane_depth - 0.05)
-			elif facing_dir.y < 0:
+			if _depth_side >= 0.35:
 				target_depth = maxf(depth, tilted_plane_depth + 0.05)
-			else:
-				target_depth = minf(depth, tilted_plane_depth - 0.03)
+			elif _depth_side <= -0.35:
+				var front_margin: float = 0.05 if facing_dir.y > 0 else 0.03
+				target_depth = minf(depth, tilted_plane_depth - front_margin)
 			if not is_equal_approx(target_depth, depth):
-				b += cam_back * (target_depth - depth)
+				b += cam_back * ((target_depth - depth) * 0.25)
 			_pts[i] = b
 
 	for j: int in range(active_segs + 1, NUM_POINTS):
@@ -145,7 +162,9 @@ func _rebuild_mesh() -> void:
 	var total_vis: float = maxf(_visible_segments, 0.05)
 	var yaw_rad: float = deg_to_rad(camera_yaw_deg)
 	var cam_view := Vector3(sin(yaw_rad) * 0.616, 0.788, cos(yaw_rad) * 0.616).normalized()
+	var cam_right := Vector3(cos(yaw_rad), 0.0, -sin(yaw_rad))
 	var base_half_w: float = 0.14 * hero_size
+	var prev_side: Vector3 = cam_right
 
 	_imm.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 	for i: int in range(active_segs + 1):
@@ -153,11 +172,15 @@ func _rebuild_mesh() -> void:
 		var t: float = clampf(logical_pos / total_vis, 0.0, 1.0)
 		var tangent: Vector3 = (_pts[i + 1] - _pts[i]) if i < active_segs else (_pts[i] - _pts[i - 1])
 		if tangent.length_squared() < 0.00001:
-			tangent = Vector3.RIGHT
+			tangent = Vector3.DOWN
 		var side: Vector3 = tangent.cross(cam_view)
-		if side.length_squared() < 0.00001:
-			side = Vector3.UP
-		side = side.normalized()
+		if side.length_squared() < 0.005:
+			side = prev_side
+		else:
+			side = side.normalized()
+			if side.dot(prev_side) < 0.0:
+				side = -side
+		prev_side = side
 
 		var half_w: float = lerpf(base_half_w, base_half_w * 0.72, t)
 		var p: Vector3 = _pts[i]

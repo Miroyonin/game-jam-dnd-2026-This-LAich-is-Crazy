@@ -22,10 +22,24 @@ var _mind_visible: bool = false
 var _contracts_peek_panel: PanelContainer = null
 var _contracts_peek_label: Label = null
 var _last_state_ref: CBWorldState = null
+var _camera: Camera3D = null
+var _goal_arrow_root: Control = null
+var _goal_arrow_outline: Polygon2D = null
+var _goal_arrow_poly: Polygon2D = null
+var _goal_arrow_icon: Label = null
+var _arrow_pulse_t: float = 0.0
 
 
 func _ready() -> void:
 	ensure_ui()
+
+
+func set_camera(cam: Camera3D) -> void:
+	_camera = cam
+
+
+func _process(delta: float) -> void:
+	_update_goal_arrow(delta)
 
 
 func ensure_ui() -> void:
@@ -80,6 +94,48 @@ func ensure_ui() -> void:
 	_seals_box.add_theme_constant_override("separation", 6)
 	_seals_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	right_col.add_child(_seals_box)
+
+	_goal_arrow_root = Control.new()
+	_goal_arrow_root.name = "GoalArrow"
+	_goal_arrow_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_goal_arrow_root.visible = false
+	add_child(_goal_arrow_root)
+
+	_goal_arrow_outline = Polygon2D.new()
+	_goal_arrow_outline.name = "Outline"
+	_goal_arrow_outline.color = Color(0.06, 0.05, 0.08, 0.92)
+	_goal_arrow_outline.polygon = PackedVector2Array([
+		Vector2(18.0, 0.0),
+		Vector2(-12.0, -13.0),
+		Vector2(-6.0, 0.0),
+		Vector2(-12.0, 13.0),
+	])
+	_goal_arrow_root.add_child(_goal_arrow_outline)
+
+	_goal_arrow_poly = Polygon2D.new()
+	_goal_arrow_poly.name = "Chevron"
+	_goal_arrow_poly.color = CBPalette.PORTAL_NEXT
+	_goal_arrow_poly.polygon = PackedVector2Array([
+		Vector2(14.0, 0.0),
+		Vector2(-9.0, -9.0),
+		Vector2(-4.0, 0.0),
+		Vector2(-9.0, 9.0),
+	])
+	_goal_arrow_root.add_child(_goal_arrow_poly)
+
+	_goal_arrow_icon = Label.new()
+	_goal_arrow_icon.name = "GoalIcon"
+	_goal_arrow_icon.text = "◆"
+	_goal_arrow_icon.custom_minimum_size = Vector2(20.0, 24.0)
+	_goal_arrow_icon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_goal_arrow_icon.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_goal_arrow_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_goal_arrow_icon.add_theme_font_size_override("font_size", 16)
+	_goal_arrow_icon.add_theme_color_override("font_color", CBPalette.PORTAL_NEXT)
+	_goal_arrow_icon.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.85))
+	_goal_arrow_icon.add_theme_constant_override("shadow_offset_x", 1)
+	_goal_arrow_icon.add_theme_constant_override("shadow_offset_y", 1)
+	_goal_arrow_root.add_child(_goal_arrow_icon)
 
 	_mind_layer = CanvasLayer.new()
 	_mind_layer.name = "MindOverlayLayer"
@@ -221,3 +277,76 @@ func sync_mind_state(state: CBWorldState) -> void:
 
 func has_bottom_toast() -> bool:
 	return false
+
+
+func _update_goal_arrow(delta: float) -> void:
+	if _goal_arrow_root == null:
+		return
+	if (
+		_last_state_ref == null
+		or not _last_state_ref.has_active_goal
+		or _camera == null
+		or not is_instance_valid(_camera)
+		or not _camera.is_inside_tree()
+		or _hud_margin == null
+		or not _hud_margin.visible
+	):
+		_goal_arrow_root.visible = false
+		return
+	var st: CBTypes.Stage = _last_state_ref.stage
+	if st != CBTypes.Stage.ON_GAME and st != CBTypes.Stage.TUTORIAL and st != CBTypes.Stage.SCRIPTED_SCENARIO:
+		_goal_arrow_root.visible = false
+		return
+	var vp: Viewport = get_viewport()
+	if vp == null:
+		_goal_arrow_root.visible = false
+		return
+	var vp_size: Vector2 = vp.get_visible_rect().size
+	if vp_size.x <= 1.0 or vp_size.y <= 1.0:
+		_goal_arrow_root.visible = false
+		return
+
+	var goal_world := Vector3(float(_last_state_ref.active_goal_pos.x), 0.55, float(_last_state_ref.active_goal_pos.y))
+	var is_behind: bool = _camera.is_position_behind(goal_world)
+	var screen_pos: Vector2 = _camera.unproject_position(goal_world)
+	var margin: float = 36.0
+	if (
+		not is_behind
+		and screen_pos.x >= margin
+		and screen_pos.x <= vp_size.x - margin
+		and screen_pos.y >= margin
+		and screen_pos.y <= vp_size.y - margin
+	):
+		_goal_arrow_root.visible = false
+		return
+
+	_goal_arrow_root.visible = true
+	var center: Vector2 = vp_size * 0.5
+	var dir_vec: Vector2 = screen_pos - center
+	if is_behind:
+		dir_vec = -dir_vec
+	if dir_vec.length_squared() < 0.001:
+		dir_vec = Vector2.RIGHT
+	var dir_n: Vector2 = dir_vec.normalized()
+	var half_w: float = maxf(1.0, center.x - margin)
+	var half_h: float = maxf(1.0, center.y - margin)
+	var tx: float = half_w / maxf(0.0001, absf(dir_n.x))
+	var ty: float = half_h / maxf(0.0001, absf(dir_n.y))
+	var t_edge: float = minf(tx, ty)
+
+	_goal_arrow_root.position = center + dir_n * t_edge
+	var ang: float = dir_n.angle()
+	_goal_arrow_outline.rotation = ang
+	_goal_arrow_poly.rotation = ang
+	_goal_arrow_icon.position = -dir_n * 22.0 - Vector2(10.0, 12.0)
+
+	var is_skip: bool = (_last_state_ref.active_goal_tile_type == CBTypes.TileType.SKIP_PORTAL)
+	var is_portal: bool = is_skip or (_last_state_ref.active_goal_tile_type == CBTypes.TileType.NEXT_ROUND_PORTAL)
+	var arrow_col: Color = CBPalette.PORTAL_SKIP if is_skip else CBPalette.PORTAL_NEXT
+	_goal_arrow_poly.color = arrow_col
+	_goal_arrow_icon.add_theme_color_override("font_color", arrow_col)
+	_goal_arrow_icon.text = "◉" if is_portal else "◆"
+
+	_arrow_pulse_t += delta
+	var sc: float = 1.0 + sin(_arrow_pulse_t * 5.0) * 0.08
+	_goal_arrow_root.scale = Vector2(sc, sc)

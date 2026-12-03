@@ -16,6 +16,7 @@ const HERO_NORMAL_LUT_COLORS: Array[String] = [
 const HERO_SHADER_PATH: String = "res://shaders/cb_hero_sprite.gdshader"
 const SCARF_SHADER_PATH: String = "res://shaders/cb_scarf_ribbon.gdshader"
 const HERO_FAKELIGHT_SHADER_PATH: String = "res://shaders/cb_hero_fakelight.gdshader"
+const SANTA_HAT_PATH: String = "res://assets/secrets/santa_head.png"
 
 const HERO_IDLE_PATHS: Dictionary = {
 	"front": "res://assets/hero/idle_front_sheet.png",
@@ -39,6 +40,9 @@ static var _hero_shader: Shader = null
 static var _scarf_shader: Shader = null
 static var _fakelight_shader: Shader = null
 static var _anim_textures: Dictionary = {}
+static var _santa_hat_tex: Texture2D = null
+static var _santa_hat_mesh: ArrayMesh = null
+static var _santa_hat_mat: StandardMaterial3D = null
 
 
 static func _ensure_resources() -> void:
@@ -156,6 +160,44 @@ static func create_hero_fakelight_material() -> ShaderMaterial:
 	return mat
 
 
+static func _get_santa_hat_mesh() -> ArrayMesh:
+	if _santa_hat_mesh != null:
+		return _santa_hat_mesh
+	var hs: float = 0.24
+	_santa_hat_mesh = _build_quad_mesh(
+		Vector3(-hs, hs, 0.0),
+		Vector3(hs, hs, 0.0),
+		Vector3(hs, -hs, 0.0),
+		Vector3(-hs, -hs, 0.0),
+		Vector3.BACK
+	)
+	return _santa_hat_mesh
+
+
+static func _get_santa_hat_material() -> StandardMaterial3D:
+	if _santa_hat_mat != null:
+		return _santa_hat_mat
+	if _santa_hat_tex == null:
+		_santa_hat_tex = load(SANTA_HAT_PATH) as Texture2D
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	mat.alpha_scissor_threshold = 0.5
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.albedo_texture = _santa_hat_tex
+	_santa_hat_mat = mat
+	return _santa_hat_mat
+
+
+static func set_santa_hat_visible(player_node: Node3D, visible_flag: bool) -> void:
+	if player_node == null or not is_instance_valid(player_node):
+		return
+	var hat: MeshInstance3D = player_node.get_node_or_null("Body/SantaHat") as MeshInstance3D
+	if hat != null:
+		hat.visible = visible_flag
+
+
 static func create_player_rig() -> Node3D:
 	var root := Node3D.new()
 	root.name = "PlayerCube"
@@ -167,6 +209,15 @@ static func create_player_rig() -> Node3D:
 	body_inst.rotation_degrees = Vector3(HERO_TILT_DEG, 0.0, 0.0)
 	body_inst.material_override = create_hero_material()
 	root.add_child(body_inst)
+
+	var hat_inst := MeshInstance3D.new()
+	hat_inst.name = "SantaHat"
+	hat_inst.mesh = _get_santa_hat_mesh()
+	hat_inst.position = Vector3(0.0, 1 * HERO_SIZE, 0.02)
+	hat_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	hat_inst.material_override = _get_santa_hat_material()
+	hat_inst.visible = CBForestVisuals.is_winter_active()
+	body_inst.add_child(hat_inst)
 
 	var glow_inst := MeshInstance3D.new()
 	glow_inst.name = "HeroFakeLight"
@@ -210,6 +261,10 @@ static func apply_idle_state(player_node: Node3D, move_dir: Vector2i) -> void:
 		smat.set_shader_parameter("u_frames", 6.0)
 		smat.set_shader_parameter("u_manual_frame", -1.0)
 		smat.set_shader_parameter("u_flip_x", 0.0)
+	var hat: MeshInstance3D = player_node.get_node_or_null("Body/SantaHat") as MeshInstance3D
+	if hat != null:
+		hat.visible = CBForestVisuals.is_winter_active()
+		hat.scale.x = -1.0 if move_dir.x < 0 else 1.0
 
 
 static func play_hit_state(player_node: Node3D, move_dir: Vector2i, host: Node) -> Tween:
@@ -225,15 +280,20 @@ static func play_hit_state(player_node: Node3D, move_dir: Vector2i, host: Node) 
 	smat.set_shader_parameter("u_manual_frame", 0.0)
 	smat.set_shader_parameter("u_flip_x", 0.0)
 
+	var body_id: int = body.get_instance_id()
+	var player_id: int = player_node.get_instance_id()
 	var tw: Tween = host.create_tween()
 	tw.tween_interval(0.09)
 	tw.tween_callback(func() -> void:
-		if is_instance_valid(body) and body.material_override is ShaderMaterial:
-			(body.material_override as ShaderMaterial).set_shader_parameter("u_manual_frame", 1.0)
+		var b := instance_from_id(body_id) as MeshInstance3D
+		if b != null and is_instance_valid(b) and b.material_override is ShaderMaterial:
+			(b.material_override as ShaderMaterial).set_shader_parameter("u_manual_frame", 1.0)
 	)
 	tw.tween_interval(0.11)
 	tw.tween_callback(func() -> void:
-		apply_idle_state(player_node, move_dir)
+		var p := instance_from_id(player_id) as Node3D
+		if p != null and is_instance_valid(p):
+			apply_idle_state(p, move_dir)
 	)
 	return tw
 
@@ -247,12 +307,17 @@ static func flash_player(player_node: Node3D, scarf_node: CBHeroScarf, host: Nod
 	(body.material_override as ShaderMaterial).set_shader_parameter("u_flash_amount", 1.0)
 	if scarf_node != null and is_instance_valid(scarf_node) and scarf_node.material_override is ShaderMaterial:
 		(scarf_node.material_override as ShaderMaterial).set_shader_parameter("u_flash_amount", 1.0)
+	var body_id: int = body.get_instance_id()
+	var scarf_id: int = scarf_node.get_instance_id() if (scarf_node != null and is_instance_valid(scarf_node)) else 0
 	var tw: Tween = host.create_tween()
 	tw.tween_method(func(v: float) -> void:
-		if is_instance_valid(body) and body.material_override is ShaderMaterial:
-			(body.material_override as ShaderMaterial).set_shader_parameter("u_flash_amount", v)
-		if is_instance_valid(scarf_node) and scarf_node.material_override is ShaderMaterial:
-			(scarf_node.material_override as ShaderMaterial).set_shader_parameter("u_flash_amount", v)
+		var b := instance_from_id(body_id) as MeshInstance3D
+		if b != null and is_instance_valid(b) and b.material_override is ShaderMaterial:
+			(b.material_override as ShaderMaterial).set_shader_parameter("u_flash_amount", v)
+		if scarf_id != 0:
+			var sc := instance_from_id(scarf_id) as CBHeroScarf
+			if sc != null and is_instance_valid(sc) and sc.material_override is ShaderMaterial:
+				(sc.material_override as ShaderMaterial).set_shader_parameter("u_flash_amount", v)
 	, 1.0, 0.0, 0.16)
 	return tw
 

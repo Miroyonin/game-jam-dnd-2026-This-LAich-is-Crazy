@@ -3,6 +3,52 @@ extends RefCounted
 
 ## Procedural 2.5D primitive factory for tiles, actors, telegraphs, and Lich presence.
 
+const GODRAYS_SHADER_PATH: String = "res://shaders/cb_beacon_godrays.gdshader"
+
+static var _godrays_mesh: ArrayMesh = null
+static var _godrays_shader: Shader = null
+
+
+static func _get_godrays_mesh() -> ArrayMesh:
+	if _godrays_mesh != null:
+		return _godrays_mesh
+	var hw: float = 0.62
+	var h: float = 8.5
+	var verts := PackedVector3Array([
+		Vector3(-hw, h, 0.0),
+		Vector3(hw, h, 0.0),
+		Vector3(hw, 0.0, 0.0),
+		Vector3(-hw, 0.0, 0.0),
+	])
+	var norms := PackedVector3Array([Vector3.BACK, Vector3.BACK, Vector3.BACK, Vector3.BACK])
+	var uvs := PackedVector2Array([Vector2(0.0, 0.0), Vector2(1.0, 0.0), Vector2(1.0, 1.0), Vector2(0.0, 1.0)])
+	var indices := PackedInt32Array([0, 1, 2, 0, 2, 3])
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = norms
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_INDEX] = indices
+	_godrays_mesh = ArrayMesh.new()
+	_godrays_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return _godrays_mesh
+
+
+static func _create_beacon_godrays(beam_color: Color) -> MeshInstance3D:
+	if _godrays_shader == null:
+		_godrays_shader = load(GODRAYS_SHADER_PATH) as Shader
+	var inst := MeshInstance3D.new()
+	inst.name = "BeaconGodrays"
+	inst.mesh = _get_godrays_mesh()
+	inst.position = Vector3(0.0, 0.05, 0.0)
+	inst.rotation_order = EULER_ORDER_YXZ
+	inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mat := ShaderMaterial.new()
+	mat.shader = _godrays_shader
+	mat.set_shader_parameter("u_beam_color", Color(beam_color.r, beam_color.g, beam_color.b, 0.62))
+	inst.material_override = mat
+	return inst
+
 
 static func tile_to_world(cell: Vector2i, y: float = 0.0) -> Vector3:
 	return Vector3(float(cell.x), y, float(cell.y))
@@ -188,6 +234,7 @@ static func create_tile_node(
 			pillar.material_override = CBPalette.make_mat(CBPalette.PORTAL_NEXT, 0.70, 0.28, true)
 			beacon_root.add_child(pillar)
 			root.add_child(beacon_root)
+			root.add_child(_create_beacon_godrays(CBPalette.PORTAL_NEXT))
 		CBTypes.TileType.BOSS_BEACON:
 			var b_beacon := Node3D.new()
 			b_beacon.name = "BeaconVisual"
@@ -207,6 +254,7 @@ static func create_tile_node(
 			b_ring.material_override = CBPalette.make_mat(CBPalette.TELEGRAPH_LICH_GOLD, 0.9)
 			b_beacon.add_child(b_ring)
 			root.add_child(b_beacon)
+			root.add_child(_create_beacon_godrays(CBPalette.PORTAL_NEXT))
 		CBTypes.TileType.NEXT_ROUND_PORTAL, CBTypes.TileType.SKIP_PORTAL:
 			var is_skip: bool = tile_type == int(CBTypes.TileType.SKIP_PORTAL)
 			var p_color: Color = CBPalette.PORTAL_SKIP if is_skip else CBPalette.PORTAL_NEXT
@@ -234,6 +282,7 @@ static func create_tile_node(
 			core.material_override = CBPalette.make_mat(p_color, 1.15, 0.65, true)
 			portal_root.add_child(core)
 			root.add_child(portal_root)
+			root.add_child(_create_beacon_godrays(p_color))
 		CBTypes.TileType.SPARRING_RUNE:
 			var sigil := MeshInstance3D.new()
 			var s_box := BoxMesh.new()
@@ -886,63 +935,7 @@ static func _add_frame_bars(parent: Node3D, span: float, thickness: float, mat: 
 
 
 static func create_lich_visual() -> Dictionary:
-	var root := Node3D.new()
-	root.name = "LichFigure"
-	root.scale = Vector3(0.55, 0.55, 0.55)
-
-	var cloak := MeshInstance3D.new()
-	var c_mesh := CylinderMesh.new()
-	c_mesh.top_radius = 0.34
-	c_mesh.bottom_radius = 0.85
-	c_mesh.height = 2.1
-	c_mesh.radial_segments = 6
-	cloak.mesh = c_mesh
-	cloak.position = Vector3(0.0, 0.0, 0.0)
-	cloak.material_override = CBPalette.make_mat(CBPalette.LICH_BODY, 0.30)
-	root.add_child(cloak)
-
-	var head := MeshInstance3D.new()
-	var h_box := BoxMesh.new()
-	h_box.size = Vector3(0.76, 0.84, 0.76)
-	head.mesh = h_box
-	head.position = Vector3(0.0, 1.48, 0.0)
-	head.material_override = CBPalette.make_mat(CBPalette.LICH_BONE, 0.18)
-	root.add_child(head)
-
-	var crown := MeshInstance3D.new()
-	var cr_mesh := CylinderMesh.new()
-	cr_mesh.top_radius = 0.62
-	cr_mesh.bottom_radius = 0.42
-	cr_mesh.height = 0.45
-	cr_mesh.radial_segments = 6
-	crown.mesh = cr_mesh
-	crown.position = Vector3(0.0, 2.08, 0.0)
-	crown.material_override = CBPalette.make_mat(CBPalette.LICH_BODY, 0.45)
-	root.add_child(crown)
-
-	var left_hand := Node3D.new()
-	left_hand.name = "LeftHand"
-	var lh_mesh := MeshInstance3D.new()
-	var lh_box := BoxMesh.new()
-	lh_box.size = Vector3(0.28, 0.34, 0.42)
-	lh_mesh.mesh = lh_box
-	lh_mesh.material_override = CBPalette.make_mat(CBPalette.LICH_BONE, 0.22)
-	left_hand.add_child(lh_mesh)
-
-	var right_hand := Node3D.new()
-	right_hand.name = "RightHand"
-	var rh_mesh := MeshInstance3D.new()
-	var rh_box := BoxMesh.new()
-	rh_box.size = Vector3(0.28, 0.34, 0.42)
-	rh_mesh.mesh = rh_box
-	rh_mesh.material_override = CBPalette.make_mat(CBPalette.LICH_BONE, 0.22)
-	right_hand.add_child(rh_mesh)
-
-	return {
-		"body": root,
-		"left_hand": left_hand,
-		"right_hand": right_hand,
-	}
+	return CBLichVisuals.create_lich_rig()
 
 
 static func add_countdown_pips(root: Node3D, countdown: int, pip_mat: Material = null) -> void:

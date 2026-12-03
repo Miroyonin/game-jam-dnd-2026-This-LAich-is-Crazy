@@ -145,6 +145,7 @@ func _ready() -> void:
 		_contract_table_ui.lich_poked.connect(_on_table_lich_poked)
 
 	_lich_presence.set_camera(_camera)
+	_minimal_hud.set_camera(_camera)
 	_lich_presence.set_voice_and_sfx(_lich_voice, _sfx_player)
 	_stage_director.set_camera(_camera)
 	_stage_director.set_voice_and_sfx(_lich_voice, _sfx_player)
@@ -329,6 +330,7 @@ func _begin_transition_deferred(transition_id: String) -> void:
 func _process_lich_feedback(events: Array[CBTypes.TurnEvent]) -> void:
 	var executed_lich_action: bool = false
 	var saw_bluff_or_respect: bool = false
+	var executed_hand_anim: String = ""
 	for ev: CBTypes.TurnEvent in events:
 		if not ev.taunt.is_empty():
 			var vtone: CBTypes.VoiceTone = CBTypes.VoiceTone.WHISPER if (sequencer.state.stage == CBTypes.Stage.BOSS_FIGHT and sequencer.state.boss_phase >= 5) else CBTypes.VoiceTone.MOCKING
@@ -355,27 +357,33 @@ func _process_lich_feedback(events: Array[CBTypes.TurnEvent]) -> void:
 			saw_bluff_or_respect = true
 		elif ev.type == CBTypes.EventType.LICH_RESPECT_PAUSE:
 			saw_bluff_or_respect = true
-		if (
-			ev.type == CBTypes.EventType.SWAP_EXECUTED
-			or ev.type == CBTypes.EventType.TREE_PUSHED
-			or ev.type == CBTypes.EventType.ENEMY_SUMMONED
-			or ev.type == CBTypes.EventType.ROW_SHIFTED
+		if ev.type == CBTypes.EventType.SWAP_EXECUTED or ev.type == CBTypes.EventType.TREE_PUSHED:
+			executed_lich_action = true
+			executed_hand_anim = "telekinesis"
+		elif (
+			ev.type == CBTypes.EventType.ENEMY_SUMMONED
 			or ev.type == CBTypes.EventType.TRAP_PLACED
-			or ev.type == CBTypes.EventType.ARENA_TORN
 			or ev.type == CBTypes.EventType.BLAST_TRAP_PLACED
+		):
+			executed_lich_action = true
+			executed_hand_anim = "summon"
+		elif (
+			ev.type == CBTypes.EventType.ROW_SHIFTED
+			or ev.type == CBTypes.EventType.ARENA_TORN
 			or ev.type == CBTypes.EventType.ARENA_COMPRESSED
 			or ev.type == CBTypes.EventType.ARENA_SPLIT
 		):
 			executed_lich_action = true
+			executed_hand_anim = "deformation"
 
 	if sequencer.state.stage == CBTypes.Stage.ON_GAME:
-		_lich_presence.sync_pose_from_state(sequencer.state, executed_lich_action, saw_bluff_or_respect)
+		_lich_presence.sync_pose_from_state(sequencer.state, executed_lich_action, saw_bluff_or_respect, executed_hand_anim)
 	else:
 		var mv: CBTypes.PendingLichMove = sequencer.state.pending_lich_move
 		if mv != null:
-			_lich_presence.sync_hands(true, CBMeshFactory.tile_to_world(mv.target_a, 0.25))
+			_lich_presence.sync_hands(true, CBMeshFactory.tile_to_world(mv.target_a, 0.25), mv.move)
 		elif executed_lich_action:
-			_lich_presence.play_action_gesture()
+			_lich_presence.play_action_gesture(executed_hand_anim)
 		else:
 			_lich_presence.sync_hands(false, Vector3.ZERO)
 

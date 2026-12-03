@@ -28,8 +28,19 @@ uniform mediump float u_lift_height : hint_range(0.0, 0.6, 0.01) = 0.24;
 uniform mediump float u_lift_bob_amp : hint_range(0.0, 0.15, 0.005) = 0.045;
 uniform mediump float u_lift_bob_speed : hint_range(0.0, 10.0, 0.1) = 3.8;
 
+group_uniforms occlusion;
+uniform lowp float u_occlude_fade : hint_range(0.0, 1.0, 0.05) = 0.0;
+
 varying highp vec2 v_uv;
 varying mediump float v_sprite_col;
+
+lowp float bayer4x4(ivec2 p) {
+	int x = p.x & 3;
+	int y = p.y & 3;
+	int m1 = (((x >> 1) ^ (y >> 1)) & 1) * 2 + ((y >> 1) & 1);
+	int m0 = ((x ^ y) & 1) * 2 + (y & 1);
+	return float(m0 * 4 + m1) / 16.0;
+}
 
 void vertex() {
 	v_uv = UV;
@@ -58,6 +69,15 @@ void fragment() {
 	lowp float is_ny_mask = step(u_ny_mask_threshold, tex.r);
 	lowp vec3 ny_grad = mix(u_ny_top_color.rgb, u_ny_bottom_color.rgb, clamp(v_uv.y, 0.0, 1.0));
 	lowp vec3 base_col = mix(lut_col, ny_grad, is_ny_mask);
+
+	if (u_occlude_fade > 0.01 && tex.a >= 0.5) {
+		lowp float height_w = clamp(1.0 - v_uv.y, 0.0, 1.0);
+		lowp float fade_prob = u_occlude_fade * mix(0.20, 0.85, pow(height_w, 0.75));
+		ivec2 b_coord = ivec2(mod(floor(cell_uv * vec2(textureSize(u_props_tex, 0)) / vec2(u_atlas_cols, 1.0)), 4.0));
+		if (fade_prob > bayer4x4(b_coord)) {
+			discard;
+		}
+	}
 
 	if (u_lich_hold > 0.01) {
 		if (tex.a >= 0.5) {

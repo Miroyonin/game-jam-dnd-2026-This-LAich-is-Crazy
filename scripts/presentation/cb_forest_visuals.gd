@@ -36,6 +36,7 @@ const LILROCKS_TEX_PATH: String = "res://assets/forest/lilrocks_atlas_forest_gra
 static var _lut_textures: Dictionary = {}
 static var _work_lut_img: Image = null
 static var _winter_blend: float = 0.0
+static var _winter_triggered: bool = false
 static var _winter_tween: Tween = null
 static var _floor_mesh: ArrayMesh = null
 static var _prop_mesh: ArrayMesh = null
@@ -126,7 +127,12 @@ static func set_winter_palette_blend(t: float) -> void:
 		_leaf_grad.colors = PackedColorArray([c0, c1, c2])
 
 
+static func is_winter_active() -> bool:
+	return _winter_triggered or _winter_blend > 0.01
+
+
 static func trigger_winter_palette(host: Node, duration: float = 0.9) -> void:
+	_winter_triggered = true
 	if _winter_blend >= 0.999:
 		return
 	if _winter_tween != null and is_instance_valid(_winter_tween):
@@ -139,6 +145,7 @@ static func trigger_winter_palette(host: Node, duration: float = 0.9) -> void:
 
 
 static func reset_winter_palette() -> void:
+	_winter_triggered = false
 	if _winter_tween != null and is_instance_valid(_winter_tween):
 		_winter_tween.kill()
 	_winter_tween = null
@@ -444,24 +451,45 @@ static func create_lich_lift_particles() -> CPUParticles3D:
 	return p
 
 
+static func _ensure_unique_prop_mat(prop_mesh: MeshInstance3D) -> void:
+	if prop_mesh == null:
+		return
+	if not prop_mesh.has_meta("base_prop_mat"):
+		var base_mat: Material = prop_mesh.material_override
+		prop_mesh.set_meta("base_prop_mat", base_mat)
+		if base_mat is ShaderMaterial:
+			prop_mesh.material_override = (base_mat as ShaderMaterial).duplicate()
+
+
+static func _maybe_restore_base_prop_mat(prop_mesh: MeshInstance3D) -> void:
+	if prop_mesh == null or not prop_mesh.has_meta("base_prop_mat"):
+		return
+	if prop_mesh.material_override is ShaderMaterial:
+		var smat: ShaderMaterial = prop_mesh.material_override as ShaderMaterial
+		var hold_raw: Variant = smat.get_shader_parameter("u_lich_hold")
+		var occ_raw: Variant = smat.get_shader_parameter("u_occlude_fade")
+		var hold_v: float = float(hold_raw) if hold_raw != null else 0.0
+		var occ_v: float = float(occ_raw) if occ_raw != null else 0.0
+		if hold_v > 0.001 or occ_v > 0.001:
+			return
+	var orig_mat: Material = prop_mesh.get_meta("base_prop_mat") as Material
+	prop_mesh.material_override = orig_mat
+	prop_mesh.remove_meta("base_prop_mat")
+
+
 static func set_prop_lich_hold(tree_v: Node3D, active: bool, hold_value: float = 1.0) -> void:
 	if tree_v == null or not is_instance_valid(tree_v):
 		return
 	var prop_mesh: MeshInstance3D = tree_v.get_node_or_null("ForestProp") as MeshInstance3D
 	if prop_mesh != null:
 		if active:
-			if not prop_mesh.has_meta("base_prop_mat"):
-				var base_mat: Material = prop_mesh.material_override
-				prop_mesh.set_meta("base_prop_mat", base_mat)
-				if base_mat is ShaderMaterial:
-					prop_mesh.material_override = (base_mat as ShaderMaterial).duplicate()
+			_ensure_unique_prop_mat(prop_mesh)
 			if prop_mesh.material_override is ShaderMaterial:
 				(prop_mesh.material_override as ShaderMaterial).set_shader_parameter("u_lich_hold", hold_value)
 		else:
-			if prop_mesh.has_meta("base_prop_mat"):
-				var orig_mat: Material = prop_mesh.get_meta("base_prop_mat") as Material
-				prop_mesh.material_override = orig_mat
-				prop_mesh.remove_meta("base_prop_mat")
+			if prop_mesh.has_meta("base_prop_mat") and prop_mesh.material_override is ShaderMaterial:
+				(prop_mesh.material_override as ShaderMaterial).set_shader_parameter("u_lich_hold", 0.0)
+			_maybe_restore_base_prop_mat(prop_mesh)
 	var lp: Node = tree_v.get_node_or_null("LichLiftParticles")
 	if active:
 		if lp == null:
@@ -473,6 +501,23 @@ static func set_prop_lich_hold(tree_v: Node3D, active: bool, hold_value: float =
 			if lp.get_parent() == tree_v:
 				tree_v.remove_child(lp)
 			lp.free()
+
+
+static func set_prop_occlude_fade(tree_v: Node3D, fade_value: float) -> void:
+	if tree_v == null or not is_instance_valid(tree_v):
+		return
+	var prop_mesh: MeshInstance3D = tree_v.get_node_or_null("ForestProp") as MeshInstance3D
+	if prop_mesh == null:
+		return
+	var clamped: float = clampf(fade_value, 0.0, 1.0)
+	if clamped > 0.001:
+		_ensure_unique_prop_mat(prop_mesh)
+		if prop_mesh.material_override is ShaderMaterial:
+			(prop_mesh.material_override as ShaderMaterial).set_shader_parameter("u_occlude_fade", clamped)
+	else:
+		if prop_mesh.has_meta("base_prop_mat") and prop_mesh.material_override is ShaderMaterial:
+			(prop_mesh.material_override as ShaderMaterial).set_shader_parameter("u_occlude_fade", 0.0)
+		_maybe_restore_base_prop_mat(prop_mesh)
 
 
 static func set_prop_lich_hold_value(tree_v: Node3D, hold_value: float) -> void:
