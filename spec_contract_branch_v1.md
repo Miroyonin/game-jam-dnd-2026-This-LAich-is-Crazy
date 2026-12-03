@@ -1,6 +1,6 @@
 # Архитектурная и дизайн-спецификация: Изолированная ветка «Железный контракт» (`res://contract_branch/`)
 
-**Версия документа:** 1.9.9 (Главное меню `Stage.MAIN_MENU`, изолированная локация Босса `BOSS_SANCTUM`, Boss/Encounter Studio `cb_boss_studio.tscn`, 4-сторонняя камера/управление, `CUSTOM_TEAR` & `CameraMode`, откат-фикс `v1.9.6`, «Живой Трикстер» `v1.9.7`, мини-игра «Мост к Замку» `v1.9.8`, мини-игра «Обвал в Темницу» `v1.9.9`)
+**Версия документа:** 1.11.0 (Главное меню `Stage.MAIN_MENU`, изолированная локация Босса `BOSS_SANCTUM`, Boss/Encounter Studio `cb_boss_studio.tscn`, 4-сторонняя камера/управление, `CUSTOM_TEAR` & `CameraMode`, откат-фикс `v1.9.6`, «Живой Трикстер» `v1.9.7`, мини-игра «Мост к Замку» `v1.9.8`, мини-игра «Обвал в Темницу» `v1.9.9`, экономика «Жертвы» и 17 контрактов `v1.11.0`)
 **Целевой движок:** Godot 4.3+ (GDScript, строгая статическая типизация)
 **Точка входа:** `res://contract_branch/contract_main.tscn` (запуск по `F6`)
 **Префикс всех классов:** `CB` (`CBWorldState`, `CBGameSequencer`, `CBLichCausality` и т.д.)
@@ -429,7 +429,24 @@
 
 ---
 
-## 27. Дорожная карта дальнейшего развития (v2.0+)
+## 27. Дельта-расширение v1.11.0: Экономика «Жертвы» (Max HP) и 17 контрактов
+
+1. **Экономика души и предохранитель софтлока (`CBContractDef`, `CBContractRuleset`, `CBGameSequencer`):**
+   - `CBContractDef` получил `hp_sacrifice_cost` (`0/1/2`) и `category` (`LANDSCAPE` / `COMBAT` / `LICH_GLITCH`). Старт забега: `5/5 HP`; подпись списывает Max HP транзакцией `maxi(1, player_max_hp - cost)` с зажимом текущего HP.
+   - `CBGameSequencer.can_sign_contract()` блокирует карту при `player_max_hp - hp_sacrifice_cost < 1`; при смене биома `advance_to_next_round()` начисляет `+1 Max HP` и `+1 HP`.
+   - Раздача Старого стола формирует 3 карты с ценами `0 / 1 / 2` и повышает вес `LICH_GLITCH` при `glitch_affinity > 0`.
+2. **Первая пачка из 17 контрактов (`CBContractCatalog`):**
+   - 7 `LANDSCAPE` (`sieve_floor`, `tight_pen`, `thorn_garden`, `windfall`, `crumbling_trail`, `living_rift`, `fragile_being`), 5 `COMBAT` (`thick_bone`, `blood_harvest`, `heavy_hand`, `ramming_step`, `long_claws`) и 5 `LICH_GLITCH` (`master_hand`, `glitch_bad_sectors`, `glitch_phantom`, `glitch_swap`, `glitch_cascade`).
+3. **Изолированный модуль эффектов (`CBContractEffects`) и точечные хуки:**
+   - `pre_holes_ratio` и `crumble_trail_interval` режут/осыпают пол только с предварительной проверкой 1-компонентной BFS-связности; `player_breaks_obstacles` ломает `TREE` в `FLOOR` и добавляет `+35 attention`.
+   - `heal_on_kill` лечит `+1 HP`, `player_attack_knockback` толкает врага на шаг (в том числе в `VOID`), `glitch_phantom_spawns` телепортирует игрока только на безопасный `FLOOR` вне красных телеграфов с `>= 1` выходом.
+4. **Верификация (`74 + 10 = 84` автотеста):**
+   - В `cb_verification_runner.gd` обновлён пул контрактных тестов под 17 карт и добавлены `6` новых headless-тестов `v1.11.0`: жертва Max HP/софтлок, рост Max HP на биоме, BFS для «Решета»/«Осыпающегося следа», «Жатва крови»/«Таранный шаг», «Хрупкое бытиё», «Фантом».
+   - Итого: `74` основных + `10` босс/студийных автотестов, `0` orphan-нод в новых тестах, `0` физических нод.
+
+---
+
+## 28. Дорожная карта дальнейшего развития (v2.0+)
 
 1. **v2.0 — Режим `ARCADE` (`CBPacingProfile.create_arcade_slot()`), предметы/инвентарь и полировка баланса:**
    - Активация кнопки `АРКАДА` в Главном меню, настройка кривых `stress` / `boredom` / `boldness`.

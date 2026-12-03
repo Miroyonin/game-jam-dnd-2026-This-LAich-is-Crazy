@@ -139,9 +139,10 @@ static func _prune_disconnected_grid_cells(state: CBWorldState) -> Array[Vector2
 static func build_forest_round(state: CBWorldState, pacing: CBPacingProfile, rng_seed: int) -> void:
 	state.clear_for_new_board()
 	state.stage = CBTypes.Stage.ON_GAME
-	state.window_radius = mini(
-		pacing.max_window_radius,
-		pacing.base_window_radius + maxi(0, state.round_index - 1)
+	state.window_radius = clampi(
+		pacing.base_window_radius + maxi(0, state.round_index - 1) + state.rules.window_radius_delta,
+		2,
+		pacing.max_window_radius + maxi(0, state.rules.window_radius_delta)
 	)
 	state.window_center = Vector2i.ZERO
 	state.window_shape_seed = rng_seed + state.round_index * 7919 + 137
@@ -172,7 +173,11 @@ static func build_forest_round(state: CBWorldState, pacing: CBPacingProfile, rng
 		candidates[j] = tmp
 
 	var total_cells: int = state.grid.size()
-	var density: float = clampf(0.24 + state.rules.obstacle_density_delta, 0.16, 0.34)
+	var density: float = clampf(
+		0.24 + state.rules.obstacle_density_delta + state.rules.obstacle_density_bonus,
+		0.16,
+		0.34
+	)
 	var target_trees: int = int(round(float(total_cells) * density))
 	var placed_trees: int = 0
 
@@ -191,6 +196,8 @@ static func build_forest_round(state: CBWorldState, pacing: CBPacingProfile, rng
 		else:
 			state.set_tile(p, int(CBTypes.TileType.FLOOR))
 
+	_carve_pre_holes(state, rng_seed)
+	_spawn_generation_traps(state, rng_seed)
 	state.recompute_bounds()
 	state.beacons_claimed = 0
 	state.beacons_required = maxi(1, pacing.beacons_per_round + state.rules.beacons_per_round_delta)
@@ -198,6 +205,120 @@ static func build_forest_round(state: CBWorldState, pacing: CBPacingProfile, rng
 	state.lich_cooldown = 1
 
 	spawn_distant_goal(state, pacing, CBTypes.TileType.FOREST_BEACON, rng_seed + 17)
+
+
+static func _is_hole_protected(state: CBWorldState, cell: Vector2i) -> bool:
+	if cell == state.player_pos:
+		return true
+	if CBTypes.manhattan(cell, state.player_pos) <= 1:
+		return true
+	if state.has_active_goal and cell == state.active_goal_pos:
+		return true
+	if CBLichAbilities.is_goal_tile(state.get_tile(cell)):
+		return true
+	if (
+		state.pending_lich_move != null
+		and state.pending_lich_move.countdown > 1
+		and state.pending_lich_move.target_a == cell
+	):
+		return true
+	return false
+
+
+static func _holes_keep_connectivity(state: CBWorldState) -> bool:
+	var total_passable: int = count_passable_cells(state.grid)
+	var dists: Dictionary = bfs_distances(state.grid, state.player_pos)
+	if dists.size() < total_passable:
+		return false
+	if state.has_active_goal and state.grid.has(state.active_goal_pos):
+		if (
+			CBWorldState.is_passable_tile(int(state.grid[state.active_goal_pos]))
+			and not dists.has(state.active_goal_pos)
+		):
+			return false
+	return true
+
+
+static func _carve_pre_holes(state: CBWorldState, rng_seed: int) -> void:
+	if state.rules.pre_holes_ratio <= 0.0:
+		return
+
+	var candidates: Array[Vector2i] = []
+	for key: Variant in state.grid.keys():
+		var cell: Vector2i = key as Vector2i
+		if int(state.grid[cell]) != int(CBTypes.TileType.FLOOR):
+			continue
+		if _is_hole_protected(state, cell):
+			continue
+		candidates.append(cell)
+	if candidates.is_empty():
+		return
+
+	var target_holes: int = int(floor(float(candidates.size()) * state.rules.pre_holes_ratio))
+	if target_holes <= 0:
+		return
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = rng_seed + state.round_index * 3571 + 911
+	for i: int in range(candidates.size() - 1, 0, -1):
+		var j: int = rng.randi_range(0, i)
+		var tmp: Vector2i = candidates[i]
+		candidates[i] = candidates[j]
+		candidates[j] = tmp
+
+	var holes_made: int = 0
+	for cell: Vector2i in candidates:
+		if holes_made >= target_holes:
+			break
+		if _is_hole_protected(state, cell):
+			continue
+		state.grid.erase(cell)
+		if _holes_keep_connectivity(state):
+			holes_made += 1
+		else:
+			state.set_tile(cell, int(CBTypes.TileType.FLOOR))
+
+
+static func _spawn_generation_traps(state: CBWorldState, rng_seed: int) -> void:
+	if not state.rules.spawn_traps_on_gen:
+		return
+
+	var candidates: Array[Vector2i] = []
+	for key: Variant in state.grid.keys():
+		var cell: Vector2i = key as Vector2i
+		if int(state.grid[cell]) != int(CBTypes.TileType.FLOOR):
+			continue
+		if _is_hole_protected(state, cell):
+			continue
+		var walkable_neighbors: int = 0
+		for d: Vector2i in CBTypes.DIRS:
+			if state.is_walkable(cell + d):
+				walkable_neighbors += 1
+		if walkable_neighbors >= 2:
+			candidates.append(cell)
+	if candidates.is_empty():
+		return
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = rng_seed + state.round_index * 5347 + 233
+	for i: int in range(candidates.size() - 1, 0, -1):
+		var j: int = rng.randi_range(0, i)
+		var tmp: Vector2i = candidates[i]
+		candidates[i] = candidates[j]
+		candidates[j] = tmp
+
+	var max_traps: int = mini(2, candidates.size())
+	var traps_to_place: int = rng.randi_range(1, max_traps)
+	var placed: int = 0
+	for cell: Vector2i in candidates:
+		if placed >= traps_to_place:
+			break
+		if _is_hole_protected(state, cell):
+			continue
+		if state.get_tile(cell) != int(CBTypes.TileType.FLOOR):
+			continue
+		state.set_tile(cell, int(CBTypes.TileType.SPIKE_TRAP))
+		placed += 1
 
 
 static func spawn_distant_goal(
@@ -218,17 +339,39 @@ static func spawn_distant_goal(
 
 	var radius: int = state.window_radius
 	var eff_margin: int = maxi(1, pacing.distant_goal_margin + state.rules.beacon_margin_delta)
-	var span_x: int = radius + eff_margin
+	var base_span_x: int = radius + eff_margin
+	var span_x: int = base_span_x
 	var offset_y: int = 0
 	if dir_vec.y < 0:
 		offset_y = -maxi(1, radius - 1)
 	else:
 		offset_y = rng.randi_range(-1, 1)
+	if goal_tile == CBTypes.TileType.FOREST_BEACON:
+		span_x = maxi(3, int(round(float(base_span_x) * state.rules.beacon_distance_mult)))
+		while span_x < base_span_x + 2:
+			var probe := Vector2i(
+				state.window_center.x + dir_vec.x * span_x,
+				state.window_center.y + offset_y
+			)
+			if not state.grid.has(probe):
+				break
+			if int(state.grid[probe]) != int(CBTypes.TileType.TREE):
+				break
+			var linked: bool = false
+			for d: Vector2i in CBTypes.DIRS:
+				if state.is_walkable(probe + d):
+					linked = true
+					break
+			if linked:
+				break
+			span_x += 1
 
 	var goal_pos := Vector2i(
 		state.window_center.x + dir_vec.x * span_x,
 		state.window_center.y + offset_y
 	)
+	if goal_tile == CBTypes.TileType.FOREST_BEACON and state.grid.has(goal_pos):
+		state.set_tile(goal_pos, int(CBTypes.TileType.FOREST_BEACON))
 
 	state.active_goal_pos = goal_pos
 	state.active_goal_tile_type = goal_tile
@@ -338,6 +481,7 @@ static func sync_window_around_center(
 	_crumble_isolated_edge_pockets(state, crumbled, crumbled_set, grown, grown_set)
 	var repaired_trees: Array[Vector2i] = _repair_connectivity_after_crumble(state)
 	_seed_trees_on_grown_cells(state, grown, rng_seed)
+	_carve_pre_holes_on_grown(state, grown, rng_seed)
 	if state.pending_lich_move != null:
 		if not CBLichAbilities.resync_pending_move_for_grid(state, state.pending_lich_move, crumbled_set):
 			state.pending_lich_move = null
@@ -610,7 +754,11 @@ static func _seed_trees_on_grown_cells(
 		candidates[i] = candidates[j]
 		candidates[j] = tmp
 
-	var grown_density: float = clampf(0.24 + state.rules.obstacle_density_delta, 0.16, 0.34)
+	var grown_density: float = clampf(
+		0.24 + state.rules.obstacle_density_delta + state.rules.obstacle_density_bonus,
+		0.16,
+		0.34
+	)
 	var target_new_trees: int = int(round(float(grown.size()) * grown_density))
 	if grown.size() >= 6 and target_new_trees < 1:
 		target_new_trees = 1
@@ -631,6 +779,58 @@ static func _seed_trees_on_grown_cells(
 			total_passable -= 1
 		else:
 			state.set_tile(p, int(CBTypes.TileType.FLOOR))
+
+
+static func _carve_pre_holes_on_grown(
+	state: CBWorldState,
+	grown: Array[Vector2i],
+	rng_seed: int
+) -> void:
+	if state.rules.pre_holes_ratio <= 0.0 or grown.is_empty():
+		return
+
+	var candidates: Array[Vector2i] = []
+	for cell: Vector2i in grown:
+		if not state.grid.has(cell):
+			continue
+		if int(state.grid[cell]) != int(CBTypes.TileType.FLOOR):
+			continue
+		if _is_hole_protected(state, cell):
+			continue
+		candidates.append(cell)
+	if candidates.is_empty():
+		return
+
+	var target_holes: int = int(floor(float(grown.size()) * state.rules.pre_holes_ratio))
+	if target_holes <= 0:
+		return
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = rng_seed + state.round_index * 3571 + 911
+	for i: int in range(candidates.size() - 1, 0, -1):
+		var j: int = rng.randi_range(0, i)
+		var tmp: Vector2i = candidates[i]
+		candidates[i] = candidates[j]
+		candidates[j] = tmp
+
+	var holes_made: int = 0
+	for cell: Vector2i in candidates:
+		if holes_made >= target_holes:
+			break
+		if not state.grid.has(cell):
+			continue
+		if int(state.grid[cell]) != int(CBTypes.TileType.FLOOR):
+			continue
+		if _is_hole_protected(state, cell):
+			continue
+		state.grid.erase(cell)
+		if _holes_keep_connectivity(state):
+			holes_made += 1
+			var g_idx: int = grown.find(cell)
+			if g_idx != -1:
+				grown.remove_at(g_idx)
+		else:
+			state.set_tile(cell, int(CBTypes.TileType.FLOOR))
 
 
 static func _refresh_pending_push_preview(state: CBWorldState) -> void:

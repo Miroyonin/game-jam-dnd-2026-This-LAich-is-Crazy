@@ -76,6 +76,12 @@ func _initialize() -> void:
 	_test_v110_table_coin_flip_and_lich_visibility()
 	_test_v110_table_theme_fallback_and_hand_sync()
 	_test_v110_table_look_up_poke_and_no_physics()
+	_test_v111_sacrifice_max_hp_and_softlock_guard()
+	_test_v111_biome_transition_max_hp_growth()
+	_test_v111_landscape_pre_holes_and_crumble_trail_bfs()
+	_test_v111_blood_harvest_and_ramming_step_knockback()
+	_test_v111_fragile_being_break_obstacle_and_attention()
+	_test_v111_phantom_safe_teleport()
 	_test_input_gateway_guard()
 	_test_sfx_player_assets()
 	_test_scene_hud_lich_and_orphans()
@@ -152,6 +158,13 @@ func _has_event(events: Array[CBTypes.TurnEvent], ev_type: CBTypes.EventType) ->
 		if ev.type == ev_type:
 			return true
 	return false
+
+
+func _contract_by_id(contract_id: String) -> CBContractDef:
+	for c: CBContractDef in CBContractCatalog.get_all_playable():
+		if c.id == contract_id:
+			return c
+	return null
 
 
 func _collect_gd_files(dir_path: String) -> Array[String]:
@@ -2392,8 +2405,8 @@ func _test_enemy_friendly_fire_all_archetypes() -> void:
 	_assert(stalker.pos == Vector2i(1, 1), "STALKER must occupy (1,1) after knocking victim back")
 	_assert(seq.state.mind.respect > respect_before, "ENEMY_FRIENDLY_FIRE must increase CBLichMind.respect")
 
-	# 2. CHARGER FF (dmg=2 via contract) kills ally and charges through, plus knockback into abyss
-	seq.state.rules.sign_contract(CBContractCatalog.get_all_playable()[1], seq.state) # pred_t1_pack -> ff_dmg=2
+	# 2. CHARGER FF (long_claws lethal contract) kills ally and charges through, plus knockback into abyss
+	seq.state.rules.sign_contract(_contract_by_id("long_claws"), seq.state)
 	seq.state.enemies.clear()
 	seq.state.player_pos = Vector2i(0, 0)
 	var charger := seq.state.add_enemy(Vector2i(0, 1), 2, false, CBTypes.EnemyArchetype.CHARGER)
@@ -2441,25 +2454,54 @@ func _test_contract_ruleset_recompute_and_boss_suspend() -> void:
 	var vow: CBContractDef = seq.sign_contract_at(0)
 	_assert(vow != null and vow.id == "vow_origin", "Must sign vow_origin first")
 
-	var playable: Array[CBContractDef] = CBContractCatalog.get_all_playable()
-	var forest_c: CBContractDef = playable[1] # pred_t1_pack
-	var castle_c: CBContractDef = playable[7] # tmp_t2_vigor
-	var dungeon_c: CBContractDef = playable[10] # sab_t3_backfire
-	seq.state.rules.sign_contract(forest_c, seq.state)
-	seq.state.rules.sign_contract(castle_c, seq.state)
-	seq.state.rules.sign_contract(dungeon_c, seq.state)
-	_assert(seq.state.rules.signed_contracts.size() == 4, "Should hold Vow + 3 contracts")
-	_assert(seq.state.rules.friendly_fire_damage == 2 and seq.state.player_max_hp == 6 and seq.state.rules.counterplay_backfire_damage == 1, "Ruleset must accumulate all signed ops")
+	var thick_c: CBContractDef = _contract_by_id("thick_bone")
+	var ram_c: CBContractDef = _contract_by_id("ramming_step")
+	var harvest_c: CBContractDef = _contract_by_id("blood_harvest")
+	var fragile_c: CBContractDef = _contract_by_id("fragile_being")
+	_assert(thick_c != null and ram_c != null and harvest_c != null and fragile_c != null, "v1.11.0 catalog must expose thick_bone, ramming_step, blood_harvest and fragile_being")
+	seq.state.rules.sign_contract(thick_c, seq.state)
+	seq.state.rules.sign_contract(ram_c, seq.state)
+	seq.state.rules.sign_contract(harvest_c, seq.state)
+	seq.state.rules.sign_contract(fragile_c, seq.state)
+	_assert(seq.state.rules.signed_contracts.size() == 5, "Should hold Vow + 4 contracts")
+	_assert(
+		seq.state.rules.enemy_hp_bonus == 2
+		and seq.state.rules.player_attack_knockback == 1
+		and seq.state.rules.heal_on_kill == 1
+		and absf(seq.state.rules.mind_summon_bias - 0.45) < 0.001
+		and seq.state.rules.player_breaks_obstacles
+		and absf(seq.state.rules.break_obstacle_attention - 35.0) < 0.001,
+		"Ruleset must accumulate all signed v1.11.0 ops"
+	)
+
+	seq.state.total_hp_sacrificed = 2
+	seq.state.rules.recompute(seq.state)
+	_assert(seq.state.player_max_hp == CBTypes.BASE_MAX_HP - 2, "Recompute must subtract total_hp_sacrificed from Max HP")
 
 	seq.state.rules.suspend_all_for_boss(seq.state)
-	_assert(seq.state.rules.friendly_fire_damage == 1 and seq.state.player_max_hp == 5 and seq.state.rules.counterplay_backfire_damage == 0, "suspend_all_for_boss must restore clean v1.6.3 baseline")
-	_assert(seq.state.rules.signed_contracts.size() == 4, "suspend_all_for_boss must preserve signed_contracts history")
+	_assert(
+		seq.state.rules.enemy_hp_bonus == 0
+		and seq.state.rules.player_attack_knockback == 0
+		and seq.state.rules.heal_on_kill == 0
+		and not seq.state.rules.player_breaks_obstacles,
+		"suspend_all_for_boss must restore clean v1.11.0 baseline"
+	)
+	_assert(seq.state.rules.signed_contracts.size() == 5, "suspend_all_for_boss must preserve signed_contracts history")
+	_assert(seq.state.player_max_hp == CBTypes.BASE_MAX_HP - 2, "Boss suspend must keep sacrificed Max HP")
 
 	var p1: CBContractDef = seq.state.rules.pop_newest_contract(seq.state)
 	var p2: CBContractDef = seq.state.rules.pop_newest_contract(seq.state)
 	var p3: CBContractDef = seq.state.rules.pop_newest_contract(seq.state)
 	var p4: CBContractDef = seq.state.rules.pop_newest_contract(seq.state)
-	_assert(p1.id == dungeon_c.id and p2.id == castle_c.id and p3.id == forest_c.id and p4.id == "vow_origin", "pop_newest_contract must pop Dungeon -> Castle -> Forest -> Vow")
+	var p5: CBContractDef = seq.state.rules.pop_newest_contract(seq.state)
+	_assert(
+		p1.id == "fragile_being"
+		and p2.id == "blood_harvest"
+		and p3.id == "ramming_step"
+		and p4.id == "thick_bone"
+		and p5.id == "vow_origin",
+		"pop_newest_contract must pop in strict reverse order down to Vow"
+	)
 
 
 func _test_contract_deck_filters_and_three_classes() -> void:
@@ -2467,23 +2509,28 @@ func _test_contract_deck_filters_and_three_classes() -> void:
 	seq.start_new_game(CBPacingProfile.create_on_game(), 924, true)
 	seq.debug_skip_tutorial()
 	seq.state.biome = CBTypes.Biome.FOREST
-	seq.state.mind.combat_score = 0.75
 	var f_cards: Array[CBContractDef] = CBContractCatalog.draw_three_for_table(seq.state, seq.state.rng)
 	_assert(f_cards.size() == 3, "Table must draw 3 cards")
-	_assert(f_cards[0].contract_class == CBTypes.ContractClass.PREDATION, "High combat_score must bias slot 0 to PREDATION")
+	_assert(
+		f_cards[0].hp_sacrifice_cost == 0
+		and f_cards[1].hp_sacrifice_cost == 1
+		and f_cards[2].hp_sacrifice_cost == 2,
+		"Table must deal cost-ordered 0 / 1 / 2 Max HP cards"
+	)
 	var cls_seen: Dictionary = {}
 	for c: CBContractDef in f_cards:
 		_assert(c.tier == 1 and c.min_biome <= int(CBTypes.Biome.FOREST), "Forest table must not draw Tier 2-3 cards")
 		_assert(not cls_seen.has(c.contract_class), "Table cards must belong to 3 distinct classes")
+		_assert(not c.category.is_empty(), "Every v1.11.0 table card must declare its contract category")
 		cls_seen[c.contract_class] = true
 
-	# Mutex filter check
-	var playable: Array[CBContractDef] = CBContractCatalog.get_all_playable()
-	seq.state.rules.sign_contract(playable[3], seq.state) # tmp_t1_sprint (mutex: BEACON_DIST)
+	# Signed cards must be filtered out of the next draft
+	var signed_id: String = f_cards[0].id
+	seq.state.rules.sign_contract(f_cards[0], seq.state)
 	seq.state.biome = CBTypes.Biome.DUNGEON
 	var d_cards: Array[CBContractDef] = CBContractCatalog.draw_three_for_table(seq.state, seq.state.rng)
 	for dc: CBContractDef in d_cards:
-		_assert(dc.id != "tec_t3_chasm" and dc.id != "tmp_t1_sprint", "Mutex BEACON_DIST must exclude tec_t3_chasm and tmp_t1_sprint")
+		_assert(dc.id != signed_id, "Signed contract %s must be excluded from the next table draw" % signed_id)
 
 
 func _test_contract_timing_in_sequencer() -> void:
@@ -2534,11 +2581,10 @@ func _test_contracts_stress_1000_turns() -> void:
 	seq.start_new_game(CBPacingProfile.create_on_game(), 926, true)
 	seq.pacing.enable_story_boss = false
 	seq.debug_jump_to_dungeon()
-	var playable: Array[CBContractDef] = CBContractCatalog.get_all_playable()
-	seq.state.rules.sign_contract(playable[8], seq.state) # tec_t3_chasm (+1 tear width)
-	seq.state.rules.sign_contract(playable[9], seq.state) # pred_t3_arena (+2 extra enemies)
-	seq.state.rules.sign_contract(playable[10], seq.state) # sab_t3_backfire (+2 traps cap, -1 cd)
-	seq.state.rules.sign_contract(playable[11], seq.state) # tmp_t3_nomercy (forbid_mercy_moods)
+	seq.state.rules.sign_contract(_contract_by_id("blood_harvest"), seq.state)
+	seq.state.rules.sign_contract(_contract_by_id("heavy_hand"), seq.state)
+	seq.state.rules.sign_contract(_contract_by_id("ramming_step"), seq.state)
+	seq.state.rules.sign_contract(_contract_by_id("long_claws"), seq.state)
 
 	var visits: Dictionary = {}
 	var last_goal: Vector2i = seq.state.active_goal_pos
@@ -3829,6 +3875,211 @@ func _test_v110_table_look_up_poke_and_no_physics() -> void:
 	ctrl.free()
 	var orphans_after: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	_assert(orphans_after - orphans_before == 0, "v1.10.0 look-up & poke must leave 0 orphan nodes (delta=%d)" % (orphans_after - orphans_before))
+
+
+func _test_v111_sacrifice_max_hp_and_softlock_guard() -> void:
+	var seq := CBGameSequencer.new()
+	seq.start_new_game(CBPacingProfile.create_on_game(), 11101, true)
+	seq.debug_skip_tutorial()
+	var fragile: CBContractDef = _contract_by_id("fragile_being")
+	_assert(fragile != null and fragile.hp_sacrifice_cost == 2, "fragile_being must cost 2 Max HP")
+	if fragile == null:
+		return
+	seq.state.total_hp_sacrificed = 0
+	seq.state.player_max_hp = CBTypes.BASE_MAX_HP
+	seq.state.player_hp = CBTypes.BASE_MAX_HP
+	seq.state.rules.recompute(seq.state)
+	seq.state.table_cards = [fragile]
+	seq.state.stage = CBTypes.Stage.CONTRACT_TABLE
+	seq.state.table_mode = "DRAFT"
+	seq.state.table_return_stage = CBTypes.Stage.ON_GAME
+	var signed: CBContractDef = seq.sign_contract_at(0)
+	_assert(signed != null and signed.id == "fragile_being", "Signing fragile_being must succeed at full Max HP")
+	_assert(seq.state.player_max_hp == CBTypes.BASE_MAX_HP - 2, "Signing must spend 2 Max HP (got %d)" % seq.state.player_max_hp)
+	_assert(seq.state.player_hp == seq.state.player_max_hp, "Current HP must clamp to the new Max HP")
+
+	seq.state.total_hp_sacrificed = CBTypes.BASE_MAX_HP - 2
+	seq.state.rules.recompute(seq.state)
+	_assert(seq.state.player_max_hp == 2, "Softlock guard setup must leave 2 Max HP")
+	_assert(not seq.can_sign_contract(fragile), "can_sign_contract must block a -2 HP contract when only 2 Max HP remain")
+	seq.state.table_cards = [fragile]
+	seq.state.stage = CBTypes.Stage.CONTRACT_TABLE
+	seq.state.table_mode = "DRAFT"
+	seq.state.table_return_stage = CBTypes.Stage.ON_GAME
+	var blocked: CBContractDef = seq.sign_contract_at(0)
+	_assert(blocked == null, "sign_contract_at must refuse the softlocking contract")
+	_assert(seq.state.rules.signed_contracts.size() == 2, "Blocked signature must not append to signed_contracts")
+
+
+func _test_v111_biome_transition_max_hp_growth() -> void:
+	var seq := CBGameSequencer.new()
+	var pacing := CBPacingProfile.create_on_game()
+	pacing.play_transition_scenarios = false
+	seq.start_new_game(pacing, 11102, true)
+	seq.debug_skip_tutorial()
+	seq.state.round_index = pacing.rounds_per_biome
+	seq.state.biome = CBTypes.Biome.FOREST
+	seq.state.biome_max_hp_bonus = 0
+	seq.state.total_hp_sacrificed = 0
+	seq.state.rules.recompute(seq.state)
+	seq.state.player_hp = seq.state.player_max_hp - 1
+	var max_before: int = seq.state.player_max_hp
+	var hp_before: int = seq.state.player_hp
+	seq.advance_to_next_round()
+	_assert(seq.state.biome == CBTypes.Biome.CASTLE, "Rolling past FOREST must enter CASTLE")
+	_assert(seq.state.biome_max_hp_bonus == 1, "Biome transition must add +1 biome_max_hp_bonus")
+	_assert(seq.state.player_max_hp == max_before + 1, "Biome transition must grant +1 Max HP (got %d from %d)" % [seq.state.player_max_hp, max_before])
+	_assert(seq.state.player_hp == hp_before + 1, "Biome transition must also grant +1 current HP (got %d from %d)" % [seq.state.player_hp, hp_before])
+
+
+func _test_v111_landscape_pre_holes_and_crumble_trail_bfs() -> void:
+	var sieve: CBContractDef = _contract_by_id("sieve_floor")
+	var trail: CBContractDef = _contract_by_id("crumbling_trail")
+	_assert(sieve != null and trail != null, "v1.11.0 catalog must expose sieve_floor and crumbling_trail")
+	if sieve == null or trail == null:
+		return
+	var world := CBWorldState.new()
+	world.player_pos = Vector2i.ZERO
+	world.prev_player_pos = Vector2i.ZERO
+	for y: int in range(-4, 5):
+		for x: int in range(-4, 5):
+			world.set_tile(Vector2i(x, y), int(CBTypes.TileType.FLOOR))
+	world.recompute_bounds()
+	world.rules.sign_contract(sieve, world)
+	world.rules.sign_contract(trail, world)
+	_assert(absf(world.rules.pre_holes_ratio - 0.12) < 0.001, "sieve_floor must set pre_holes_ratio = 0.12")
+	_assert(world.rules.crumble_trail_interval == 3, "crumbling_trail must set crumble_trail_interval = 3")
+	var before: int = world.grid.size()
+	CBForestBuilder._carve_pre_holes(world, 11103)
+	var after: int = world.grid.size()
+	_assert(after < before, "pre_holes_ratio must carve at least one hole (before=%d after=%d)" % [before, after])
+	_assert(
+		CBForestBuilder.bfs_distances(world.grid, world.player_pos).size() == CBForestBuilder.count_passable_cells(world.grid),
+		"pre_holes_ratio must preserve 1-component BFS connectivity"
+	)
+
+	var trail_cell: Vector2i = Vector2i.ZERO
+	var found_trail: bool = false
+	for key: Variant in world.grid.keys():
+		var cell: Vector2i = key as Vector2i
+		if cell == world.player_pos:
+			continue
+		var saved: int = world.get_tile(cell)
+		world.grid.erase(cell)
+		var still_connected: bool = (
+			CBForestBuilder.bfs_distances(world.grid, world.player_pos).size()
+			== CBForestBuilder.count_passable_cells(world.grid)
+		)
+		world.set_tile(cell, saved)
+		if still_connected:
+			trail_cell = cell
+			found_trail = true
+			break
+	_assert(found_trail, "Carved board must still contain a safely crushable floor cell")
+	if not found_trail:
+		return
+	world.turn_index = world.rules.crumble_trail_interval
+	var events: Array[CBTypes.TurnEvent] = []
+	CBContractEffects.tick_landscape_effects(world, trail_cell, events)
+	_assert(not world.grid.has(trail_cell), "crumble_trail_interval must erase the trailed floor cell")
+	_assert(_has_event(events, CBTypes.EventType.TILES_CRUMBLED), "Crumble trail must emit TILES_CRUMBLED")
+	_assert(
+		CBForestBuilder.bfs_distances(world.grid, world.player_pos).size() == CBForestBuilder.count_passable_cells(world.grid),
+		"crumble trail must preserve 1-component BFS connectivity"
+	)
+
+
+func _test_v111_blood_harvest_and_ramming_step_knockback() -> void:
+	var harvest: CBContractDef = _contract_by_id("blood_harvest")
+	var ram: CBContractDef = _contract_by_id("ramming_step")
+	_assert(harvest != null and ram != null, "v1.11.0 catalog must expose blood_harvest and ramming_step")
+	if harvest == null or ram == null:
+		return
+	var heal_world := CBWorldState.new()
+	heal_world.player_max_hp = CBTypes.BASE_MAX_HP
+	heal_world.player_hp = 2
+	heal_world.rules.sign_contract(harvest, heal_world)
+	_assert(heal_world.rules.heal_on_kill == 1, "blood_harvest must set heal_on_kill = 1")
+	var heal_events: Array[CBTypes.TurnEvent] = []
+	CBContractEffects.on_enemy_killed(heal_world, heal_events)
+	_assert(heal_world.player_hp == 3, "Blood harvest kill must heal +1 HP (got %d)" % heal_world.player_hp)
+
+	var push_world := CBWorldState.new()
+	push_world.player_pos = Vector2i.ZERO
+	push_world.set_tile(Vector2i.ZERO, int(CBTypes.TileType.FLOOR))
+	push_world.set_tile(Vector2i(1, 0), int(CBTypes.TileType.FLOOR))
+	push_world.set_tile(Vector2i(2, 0), int(CBTypes.TileType.FLOOR))
+	push_world.rules.sign_contract(ram, push_world)
+	_assert(push_world.rules.player_attack_knockback == 1, "ramming_step must set player_attack_knockback = 1")
+	var push_enemy: CBTypes.EnemyState = push_world.add_enemy(Vector2i(1, 0), 2, false, CBTypes.EnemyArchetype.STALKER)
+	var push_events: Array[CBTypes.TurnEvent] = []
+	var pushed: bool = CBContractEffects.apply_knockback(push_world, push_enemy, Vector2i(1, 0), push_events)
+	_assert(pushed and push_enemy.pos == Vector2i(2, 0), "Ramming step must push the enemy one cell back")
+	_assert(_has_event(push_events, CBTypes.EventType.ENEMY_MOVED), "Knockback must emit ENEMY_MOVED")
+
+	var void_world := CBWorldState.new()
+	void_world.player_pos = Vector2i.ZERO
+	void_world.set_tile(Vector2i.ZERO, int(CBTypes.TileType.FLOOR))
+	void_world.rules.sign_contract(ram, void_world)
+	var void_enemy: CBTypes.EnemyState = void_world.add_enemy(Vector2i(1, 0), 2, false, CBTypes.EnemyArchetype.STALKER)
+	var void_events: Array[CBTypes.TurnEvent] = []
+	var fell: bool = CBContractEffects.apply_knockback(void_world, void_enemy, Vector2i(1, 0), void_events)
+	_assert(fell and void_enemy.hp <= 0 and not void_world.enemies.has(void_enemy), "Knockback past the arena edge must drop the enemy into VOID")
+	_assert(_has_event(void_events, CBTypes.EventType.ENEMY_FELL_ABYSS), "Void knockback must emit ENEMY_FELL_ABYSS")
+
+
+func _test_v111_fragile_being_break_obstacle_and_attention() -> void:
+	var fragile: CBContractDef = _contract_by_id("fragile_being")
+	_assert(fragile != null, "v1.11.0 catalog must expose fragile_being")
+	if fragile == null:
+		return
+	var world := CBWorldState.new()
+	world.stage = CBTypes.Stage.ON_GAME
+	world.player_pos = Vector2i.ZERO
+	world.prev_player_pos = Vector2i.ZERO
+	world.set_tile(Vector2i.ZERO, int(CBTypes.TileType.FLOOR))
+	world.set_tile(Vector2i(1, 0), int(CBTypes.TileType.TREE))
+	world.rules.sign_contract(fragile, world)
+	world.mind.attention = 10.0
+	var res: Dictionary = CBTurnResolver.step_player(world, Vector2i(1, 0), CBPacingProfile.create_on_game(), null)
+	_assert(bool(res["valid_turn"]), "Fragile-being step into TREE must be a valid turn")
+	_assert(world.get_tile(Vector2i(1, 0)) == int(CBTypes.TileType.FLOOR), "fragile_being must break the TREE into FLOOR")
+	_assert(world.player_pos == Vector2i(1, 0), "Fragile-being must let the player step onto the broken tile")
+	_assert(absf(world.mind.attention - 45.0) < 0.001, "Breaking an obstacle must add +35 attention (got %.1f)" % world.mind.attention)
+
+
+func _test_v111_phantom_safe_teleport() -> void:
+	var phantom_card: CBContractDef = _contract_by_id("glitch_phantom")
+	_assert(phantom_card != null, "v1.11.0 catalog must expose glitch_phantom")
+	if phantom_card == null:
+		return
+	var world := CBWorldState.new()
+	world.stage = CBTypes.Stage.ON_GAME
+	world.player_pos = Vector2i.ZERO
+	world.prev_player_pos = Vector2i.ZERO
+	for y: int in range(-2, 3):
+		for x: int in range(-2, 3):
+			world.set_tile(Vector2i(x, y), int(CBTypes.TileType.FLOOR))
+	world.rules.sign_contract(phantom_card, world)
+	var phantom: CBTypes.EnemyState = world.add_enemy(Vector2i(1, 0), 2, false, CBTypes.EnemyArchetype.STALKER)
+	phantom.id = 3
+	var threat: CBTypes.EnemyState = world.add_enemy(Vector2i(-1, -1), 2, false, CBTypes.EnemyArchetype.STALKER)
+	threat.has_telegraph = true
+	threat.telegraph_target = Vector2i(0, 1)
+	threat.telegraph_cells = [Vector2i(0, 1), Vector2i(1, 1)]
+	var old_player: Vector2i = world.player_pos
+	var res: Dictionary = CBTurnResolver.step_player(world, Vector2i(1, 0), CBPacingProfile.create_on_game(), null)
+	_assert(bool(res["valid_turn"]), "Phantom strike must be a valid turn")
+	_assert(not world.enemies.has(phantom), "Phantom must vanish after the player strikes it")
+	_assert(world.player_pos != old_player, "Phantom strike must teleport the player")
+	_assert(world.get_tile(world.player_pos) == int(CBTypes.TileType.FLOOR), "Phantom teleport must land strictly on FLOOR")
+	_assert(world.player_pos != Vector2i(0, 1) and world.player_pos != Vector2i(1, 1), "Phantom teleport must avoid red telegraph cells")
+	var exits: int = 0
+	for d: Vector2i in CBTypes.DIRS:
+		if world.is_walkable(world.player_pos + d):
+			exits += 1
+	_assert(exits >= 1, "Phantom teleport must land on a cell with at least one exit")
+	_assert(_has_event(res["events"] as Array[CBTypes.TurnEvent], CBTypes.EventType.LICH_TRICKSTER_ACT), "Phantom teleport must emit LICH_TRICKSTER_ACT")
 
 
 func _begin_live_sweep_test() -> void:

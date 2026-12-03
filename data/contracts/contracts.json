@@ -1,0 +1,289 @@
+{
+  "contracts": [
+    {
+      "id": "sieve_floor",
+      "title": "РЕШЕТО",
+      "contract_class": "TECTONIC",
+      "tier": 1,
+      "min_biome": "FOREST",
+      "mutex_group": "",
+      "hp_sacrifice_cost": 0,
+      "category": "LANDSCAPE",
+      "benefit_bbcode": "",
+      "cost_bbcode": "В полу зияют провалы. Камень истлел ещё до тебя.",
+      "lich_sign_taunt": "Пол ненадёжен. Как и ты.",
+      "ops": {
+        "pre_holes_ratio": 0.12
+      }
+    },
+    {
+      "id": "tight_pen",
+      "title": "ТЕСНЫЙ ЗАГОН",
+      "contract_class": "TECTONIC",
+      "tier": 1,
+      "min_biome": "FOREST",
+      "mutex_group": "",
+      "hp_sacrifice_cost": 1,
+      "category": "LANDSCAPE",
+      "benefit_bbcode": "Маяки вдвое ближе.",
+      "cost_bbcode": "Бездна подступает вплотную.",
+      "lich_sign_taunt": "Короче путь — меньше места для ошибки.",
+      "ops": {
+        "window_radius_delta": -1,
+        "beacon_distance_mult": 0.5
+      }
+    },
+    {
+      "id": "thorn_garden",
+      "title": "КОЛЮЧИЙ САД",
+      "contract_class": "TECTONIC",
+      "tier": 1,
+      "min_biome": "FOREST",
+      "mutex_group": "",
+      "hp_sacrifice_cost": 0,
+      "category": "LANDSCAPE",
+      "benefit_bbcode": "",
+      "cost_bbcode": "Шипы ждут на каждом перекрёстке. Из камня торчат шипы.",
+      "lich_sign_taunt": "Смотри под ноги, смертный.",
+      "ops": {
+        "spawn_traps_on_gen": true
+      }
+    },
+    {
+      "id": "windfall",
+      "title": "БУРЕЛОМ",
+      "contract_class": "TECTONIC",
+      "tier": 1,
+      "min_biome": "FOREST",
+      "mutex_group": "",
+      "hp_sacrifice_cost": 0,
+      "category": "LANDSCAPE",
+      "benefit_bbcode": "Мир шире на шаг во все стороны.",
+      "cost_bbcode": "Путь завален деревьями и колоннами.",
+      "lich_sign_taunt": "Больше пространства — больше преград.",
+      "ops": {
+        "window_radius_delta": 1,
+        "obstacle_density_bonus": 0.12
+      }
+    },
+    {
+      "id": "crumbling_trail",
+      "title": "ОСЫПАЮЩИЙСЯ СЛЕД",
+      "contract_class": "TECTONIC",
+      "tier": 1,
+      "min_biome": "FOREST",
+      "mutex_group": "",
+      "hp_sacrifice_cost": 0,
+      "category": "LANDSCAPE",
+      "benefit_bbcode": "",
+      "cost_bbcode": "Каждая третья плитка за спиной рушится. Пол трескается под твоим шагом.",
+      "lich_sign_taunt": "Оглянись — и увидишь пустоту.",
+      "ops": {
+        "crumble_trail_interval": 3
+      }
+    },
+    {
+      "id": "living_rift",
+      "title": "ЖИВАЯ ТРЕЩИНА",
+      "contract_class": "TECTONIC",
+      "tier": 1,
+      "min_biome": "FOREST",
+      "mutex_group": "",
+      "hp_sacrifice_cost": 0,
+      "category": "LANDSCAPE",
+      "benefit_bbcode": "",
+      "cost_bbcode": "Разломы расползаются по краям сами по себе. Земля больше не ждёт команды Лича.",
+      "lich_sign_taunt": "Арена дышит. И голодна.",
+      "ops": {
+        "ambient_decay_interval": 4
+      }
+    },
+    {
+      "id": "fragile_being",
+      "title": "ХРУПКОЕ БЫТИЁ",
+      "contract_class": "TECTONIC",
+      "tier": 1,
+      "min_biome": "FOREST",
+      "mutex_group": "",
+      "hp_sacrifice_cost": 2,
+      "category": "LANDSCAPE",
+      "benefit_bbcode": "Любая преграда рассыпается под твоим шагом.",
+      "cost_bbcode": "Каждый облом мгновенно привлекает взгляд Лича.",
+      "lich_sign_taunt": "Ломай всё. Я всё вижу.",
+      "ops": {
+        "player_breaks_obstacles": true,
+        "break_obstacle_attention": 35.0
+      }
+    },
+    {
+      "id": "thick_bone",
+      "title": "КРЕПКАЯ КОСТЬ",
+      "contract_class": "PREDATION",
+      "tier": 1,
+      "min_biome": "FOREST",
+      "mutex_group": "",
+      "hp_sacrifice_cost": 0,
+      "category": "COMBAT",
+      "benefit_bbcode": "",
+      "cost_bbcode": "Твари подземелья стали живучее. Двух ударов им больше мало.",
+      "lich_sign_taunt": "Бей крепче. Или не бей вовсе.",
+      "ops": {
+        "enemy_hp_bonus": 1
+      }
+    },
+    {
+      "id": "blood_harvest",
+      "title": "ЖАТВА КРОВИ",
+      "contract_class": "PREDATION",
+      "tier": 1,
+      "min_biome": "FOREST",
+      "mutex_group": "",
+      "hp_sacrifice_cost": 2,
+      "category": "COMBAT",
+      "benefit_bbcode": "Каждая поверженная тварь возвращает +1 здоровья.",
+      "cost_bbcode": "Лич призывает их чаще.",
+      "lich_sign_taunt": "Кровь за кровь. Только её будет больше.",
+      "ops": {
+        "heal_on_kill": 1,
+        "mind_summon_bias": 0.45
+      }
+    },
+    {
+      "id": "heavy_hand",
+      "title": "ТЯЖЁЛАЯ РУКА",
+      "contract_class": "PREDATION",
+      "tier": 1,
+      "min_biome": "FOREST",
+      "mutex_group": "",
+      "hp_sacrifice_cost": 2,
+      "category": "COMBAT",
+      "benefit_bbcode": "Ты бьёшь вдвое сильнее (2 урона).",
+      "cost_bbcode": "Твари выходят с двух сторон сразу.",
+      "lich_sign_taunt": "Сила есть. А вот тишины не будет.",
+      "ops": {
+        "player_damage_bonus": 1,
+        "double_spawn_split": true
+      }
+    },
+    {
+      "id": "ramming_step",
+      "title": "ТАРАННЫЙ ШАГ",
+      "contract_class": "PREDATION",
+      "tier": 1,
+      "min_biome": "FOREST",
+      "mutex_group": "",
+      "hp_sacrifice_cost": 1,
+      "category": "COMBAT",
+      "benefit_bbcode": "Твои удары отбрасывают врага на шаг назад.",
+      "cost_bbcode": "Твари стали живучее.",
+      "lich_sign_taunt": "Толкай их. Пусть падают.",
+      "ops": {
+        "player_attack_knockback": 1,
+        "enemy_hp_bonus": 1
+      }
+    },
+    {
+      "id": "long_claws",
+      "title": "ДЛИННЫЕ КОГТИ",
+      "contract_class": "PREDATION",
+      "tier": 1,
+      "min_biome": "FOREST",
+      "mutex_group": "",
+      "hp_sacrifice_cost": 1,
+      "category": "COMBAT",
+      "benefit_bbcode": "Когда твари калечат друг друга — удар смертелен сразу.",
+      "cost_bbcode": "Их замах достаёт дальше.",
+      "lich_sign_taunt": "Пусть рвут друг друга. И тебя.",
+      "ops": {
+        "friendly_fire_lethal": true,
+        "enemy_reach_bonus": 1
+      }
+    },
+    {
+      "id": "master_hand",
+      "title": "РУКА ХОЗЯИНА",
+      "contract_class": "SABOTAGE",
+      "tier": 1,
+      "min_biome": "FOREST",
+      "mutex_group": "",
+      "hp_sacrifice_cost": 0,
+      "category": "LICH_GLITCH",
+      "benefit_bbcode": "",
+      "cost_bbcode": "Время от времени Лич сам переставляет тебя по доске. Ты забыл, кто двигает фигурки.",
+      "lich_sign_taunt": "Не ты выбираешь, где стоять.",
+      "ops": {
+        "lich_can_relocate_player": true
+      }
+    },
+    {
+      "id": "glitch_bad_sectors",
+      "title": "[СБОЙ: БИТЫЕ СЕКТОРА]",
+      "contract_class": "SABOTAGE",
+      "tier": 1,
+      "min_biome": "FOREST",
+      "mutex_group": "",
+      "hp_sacrifice_cost": 1,
+      "category": "LICH_GLITCH",
+      "benefit_bbcode": "Твари случайно замирают в глитче.",
+      "cost_bbcode": "[ПАМЯТЬ_ПОВРЕЖДЕНА] Они превращаются в твёрдые глыбы.",
+      "lich_sign_taunt": "Ошибка. Но не моя.",
+      "ops": {
+        "glitch_freeze_enemies": true,
+        "glitch_affinity": 1
+      }
+    },
+    {
+      "id": "glitch_phantom",
+      "title": "[СБОЙ: ФАНТОМ]",
+      "contract_class": "SABOTAGE",
+      "tier": 1,
+      "min_biome": "FOREST",
+      "mutex_group": "",
+      "hp_sacrifice_cost": 1,
+      "category": "LICH_GLITCH",
+      "benefit_bbcode": "Среди тварей прячутся фальшивки.",
+      "cost_bbcode": "Удар по ним перебрасывает тебя в случайную точку.",
+      "lich_sign_taunt": "[ДУБЛИКАТ_ОБЪЕКТА]. Ты тоже был копией?",
+      "ops": {
+        "glitch_phantom_spawns": true,
+        "glitch_affinity": 1
+      }
+    },
+    {
+      "id": "glitch_swap",
+      "title": "[СБОЙ: ПОДМЕНА]",
+      "contract_class": "SABOTAGE",
+      "tier": 1,
+      "min_biome": "FOREST",
+      "mutex_group": "",
+      "hp_sacrifice_cost": 1,
+      "category": "LICH_GLITCH",
+      "benefit_bbcode": "Маяки вдвое ближе.",
+      "cost_bbcode": "Камни и твари внезапно меняются местами прямо посреди боя.",
+      "lich_sign_taunt": "Всё не на своих местах. Как и ты.",
+      "ops": {
+        "beacon_distance_mult": 0.5,
+        "glitch_random_swaps": true,
+        "glitch_affinity": 1
+      }
+    },
+    {
+      "id": "glitch_cascade",
+      "title": "[СБОЙ: КАСКАД]",
+      "contract_class": "SABOTAGE",
+      "tier": 1,
+      "min_biome": "FOREST",
+      "mutex_group": "",
+      "hp_sacrifice_cost": 2,
+      "category": "LICH_GLITCH",
+      "benefit_bbcode": "Срыв магии Лича лечит +1 здоровья.",
+      "cost_bbcode": "После сбоя Лич бьёт дважды и притягивает новые сбои.",
+      "lich_sign_taunt": "[КРИТИЧЕСКИЙ_СБОЙ]. Наслаждайся.",
+      "ops": {
+        "heal_on_cast_break": 1,
+        "glitch_double_burst": true,
+        "glitch_affinity": 2
+      }
+    }
+  ]
+}

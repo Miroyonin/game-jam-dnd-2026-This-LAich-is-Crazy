@@ -1,7 +1,12 @@
 class_name CBContractCatalog
 extends RefCounted
 
-## Contract glossary for STS tooltips, Tier 0 Vow, 12-card playable pool, and 3-class table draft.
+## Contract glossary for STS tooltips, Tier 0 Vow, 17-card v1.11.0 pool, and cost-weighted table draft.
+
+const CATEGORY_LANDSCAPE: String = "LANDSCAPE"
+const CATEGORY_COMBAT: String = "COMBAT"
+const CATEGORY_LICH_GLITCH: String = "LICH_GLITCH"
+const CATEGORY_VOW: String = "VOW"
 
 const GLOSSARY: Dictionary = {
 	"ff": {
@@ -42,170 +47,103 @@ static func create_vow() -> CBContractDef:
 		"Лич обязуется исполнить твоё желание после всех испытаний.",
 		"Ты обязуешься пройти Лес, Замок и Темницу по его правилам.",
 		"Скреплено. Теперь ты мой, смертный.",
-		{}
+		{},
+		0,
+		CATEGORY_VOW
 	)
 
 
+const CONTRACTS_JSON_PATH: String = "res://data/contracts/contracts.json"
+
+static var _playable_cache: Array[CBContractDef] = []
+
+
 static func get_all_playable() -> Array[CBContractDef]:
-	var pool: Array[CBContractDef] = [
-		# Tier 1 — FOREST
-		CBContractDef.new(
-			"tec_t1_timber",
-			"ТЯЖЁЛЫЙ СТВОЛ",
-			CBTypes.ContractClass.TECTONIC,
-			1,
-			CBTypes.Biome.FOREST,
-			"TREE_DMG",
-			"Толкаемые преграды бьют врагов на [b]2 HP[/b].",
-			"Преград больше; Лич чаще перекраивает доску.",
-			"Деревья стали тяжелее. Не подставься сам.",
-			{"tree_hit_enemy_damage": 1, "obstacle_density_delta": 0.05, "mind_bias_6d": [0.0, 0.1, 0.25, 0.0, 0.1, 0.0]}
-		),
-		CBContractDef.new(
-			"pred_t1_pack",
-			"ЗАКОН СТАИ",
-			CBTypes.ContractClass.PREDATION,
-			1,
-			CBTypes.Biome.FOREST,
-			"FF_DMG",
-			"[url=ff]Френдли-фаер[/url] бьёт врагов на [b]2 HP[/b].",
-			"Врагов за раунд +1; Лич охотнее их призывает.",
-			"Пусть грызутся. Я позову ещё гостей.",
-			{"friendly_fire_damage": 1, "extra_enemies_per_round": 1, "mind_bias_6d": [0.25, 0.0, 0.0, 0.0, 0.0, 0.0]}
-		),
-		CBContractDef.new(
-			"sab_t1_echo",
-			"ЭХО СРЫВА",
-			CBTypes.ContractClass.SABOTAGE,
-			1,
-			CBTypes.Biome.FOREST,
-			"",
-			"[url=break]Срыв каста[/url] даёт Личу [b]+1 ход[/b] паузы.",
-			"Кулдаун Лича -1; Лич чаще ставит обманки.",
-			"Сорвёшь мой ход — отдохну. Не сорвёшь — ускорюсь.",
-			{"counterplay_bonus_lich_cd": 1, "lich_cd_delta": -1, "mind_bias_6d": [0.0, 0.15, 0.0, 0.2, 0.0, 0.0]}
-		),
-		CBContractDef.new(
-			"tmp_t1_sprint",
-			"КОРОТКИЙ ПУТЬ",
-			CBTypes.ContractClass.TEMPERAMENT,
-			1,
-			CBTypes.Biome.FOREST,
-			"BEACON_DIST",
-			"Дальние [url=beacon]Маяки[/url] ближе на [b]1 клетку[/b].",
-			"Лич смелее (+0.15) и раньше идёт на [url=gambit]гамбиты[/url].",
-			"Ближе цель — жарче дорога.",
-			{"beacon_margin_delta": -1, "boldness_bonus": 0.15, "mind_bias_6d": [0.1, 0.0, 0.0, 0.0, 0.2, -0.15]}
-		),
-		# Tier 2 — CASTLE
-		CBContractDef.new(
-			"tec_t2_rug",
-			"ПОДСЕЧКА ПЛИТ",
-			CBTypes.ContractClass.TECTONIC,
-			2,
-			CBTypes.Biome.CASTLE,
-			"",
-			"[url=close]Уворот[/url] сбивает темп Лича (+1 КД).",
-			"Сдвиги чаще идут [url=rugpull]подсечкой[/url] и встречно.",
-			"Увернулся от удара — поймаешь пол под ногами.",
-			{"close_call_clears_cooldown_bonus": true, "prefer_rugpull_shifts": true, "mind_bias_6d": [0.0, 0.0, 0.3, 0.0, 0.15, 0.0]}
-		),
-		CBContractDef.new(
-			"pred_t2_abyss",
-			"ЖАТВА БЕЗДНЫ",
-			CBTypes.ContractClass.PREDATION,
-			2,
-			CBTypes.Biome.CASTLE,
-			"",
-			"Гибель врага в бездне или от [url=ff]ФФ[/url] лечит [b]+1 HP[/b].",
-			"Врагов за раунд +1 и агрессия Лича выше.",
-			"Кровь за кровь. Но толпа будет больше.",
-			{"heal_on_abyss_or_ff_kill": true, "extra_enemies_per_round": 1, "mind_bias_6d": [0.3, 0.0, 0.0, 0.1, 0.0, -0.1]}
-		),
-		CBContractDef.new(
-			"sab_t2_shock",
-			"ИСКРА ШОКА",
-			CBTypes.ContractClass.SABOTAGE,
-			2,
-			CBTypes.Biome.CASTLE,
-			"",
-			"[url=break]Срыв каста[/url] гасит телеграфы врагов вокруг.",
-			"Лимит ловушек +1; Лич строит комбо с рунами.",
-			"Сбиваешь мой фокус? Берегись того, что под ногами.",
-			{"counterplay_stuns_nearby_enemies": true, "extra_traps_cap": 1, "mind_bias_6d": [0.0, 0.0, 0.0, 0.35, 0.0, 0.0]}
-		),
-		CBContractDef.new(
-			"tmp_t2_vigor",
-			"СТАЛЬНОЕ СЕРДЦЕ",
-			CBTypes.ContractClass.TEMPERAMENT,
-			2,
-			CBTypes.Biome.CASTLE,
-			"MAX_HP",
-			"[b]+1 макс. HP[/b] и полное лечение при смене биома.",
-			"Лич открывает взрывные руны уже в Замке.",
-			"Крепче кости — ярче взрывы!",
-			{"max_hp_bonus": 1, "full_heal_on_biome_change": true, "early_blast_in_castle": true, "boldness_bonus": 0.15, "mind_bias_6d": [0.0, 0.0, 0.0, 0.2, 0.2, 0.0]}
-		),
-		# Tier 3 — DUNGEON
-		CBContractDef.new(
-			"tec_t3_chasm",
-			"ГОЛОС РАЗЛОМА",
-			CBTypes.ContractClass.TECTONIC,
-			3,
-			CBTypes.Biome.DUNGEON,
-			"BEACON_DIST,TREE_DMG",
-			"Маяки ближе на [b]1 кл.[/b], преграды бьют на [b]2 HP[/b].",
-			"Разломы Темницы шире (+1 к ширине).",
-			"Бездна раскроется шире. Прыгай!",
-			{"beacon_margin_delta": -1, "tree_hit_enemy_damage": 1, "extra_tear_width": 1, "mind_bias_6d": [0.0, 0.0, 0.35, 0.0, 0.3, -0.15]}
-		),
-		CBContractDef.new(
-			"pred_t3_arena",
-			"КОЛИЗЕЙ ТЕНЕЙ",
-			CBTypes.ContractClass.PREDATION,
-			3,
-			CBTypes.Biome.DUNGEON,
-			"FF_DMG",
-			"[b]+1 макс. HP[/b] и [url=ff]Френдли-фаер[/url] бьёт на [b]2 HP[/b].",
-			"Врагов +2 за раунд; передышек почти нет.",
-			"Хватит прятаться. Арена жаждет драки!",
-			{"max_hp_bonus": 1, "friendly_fire_damage": 1, "extra_enemies_per_round": 2, "mind_bias_6d": [0.4, 0.0, 0.0, 0.0, 0.0, -0.25]}
-		),
-		CBContractDef.new(
-			"sab_t3_backfire",
-			"ОТДАЧА РУН",
-			CBTypes.ContractClass.SABOTAGE,
-			3,
-			CBTypes.Biome.DUNGEON,
-			"",
-			"[url=break]Срыв каста[/url] бьёт на [b]1 HP[/b] ближайшего врага.",
-			"Лимит ловушек +2; кулдаун Лича -1.",
-			"Моя магия кусается в обе стороны.",
-			{"counterplay_backfire_damage": 1, "extra_traps_cap": 2, "lich_cd_delta": -1, "mind_bias_6d": [0.0, 0.1, 0.0, 0.4, 0.0, 0.0]}
-		),
-		CBContractDef.new(
-			"tmp_t3_nomercy",
-			"БЕЗ ПОЩАДЫ",
-			CBTypes.ContractClass.TEMPERAMENT,
-			3,
-			CBTypes.Biome.DUNGEON,
-			"BEACON_COUNT",
-			"На [b]1 Маяк меньше[/b] за раунд и [b]+1 макс. HP[/b].",
-			"Лич навсегда отключает пощаду и паузы.",
-			"Никаких уступок. Только до конца!",
-			{"beacons_per_round_delta": -1, "max_hp_bonus": 1, "forbid_mercy_moods": true, "boldness_bonus": 0.25}
-		),
-	]
+	if not _playable_cache.is_empty():
+		return _playable_cache
+	var loaded: Array[CBContractDef] = _load_playable_from_json()
+	if loaded.is_empty():
+		push_warning("CBContractCatalog: no contracts loaded from %s" % CONTRACTS_JSON_PATH)
+	_playable_cache = loaded
+	return _playable_cache
+
+
+static func _load_playable_from_json() -> Array[CBContractDef]:
+	var pool: Array[CBContractDef] = []
+	if not FileAccess.file_exists(CONTRACTS_JSON_PATH):
+		return pool
+	var file: FileAccess = FileAccess.open(CONTRACTS_JSON_PATH, FileAccess.READ)
+	if file == null:
+		return pool
+	var text: String = file.get_as_text()
+	file.close()
+	var parsed: Variant = JSON.parse_string(text)
+	if not (parsed is Dictionary):
+		return pool
+	var raw_contracts: Variant = (parsed as Dictionary).get("contracts", [])
+	if not (raw_contracts is Array):
+		return pool
+	var entries: Array = raw_contracts as Array
+	for raw_entry: Variant in entries:
+		if not (raw_entry is Dictionary):
+			continue
+		var def: CBContractDef = _contract_from_dict(raw_entry as Dictionary)
+		if def != null:
+			pool.append(def)
 	return pool
 
 
-static func draw_three_for_table(state: CBWorldState, rng: RandomNumberGenerator) -> Array[CBContractDef]:
-	var target_tier: int = 1
-	if state.biome == CBTypes.Biome.CASTLE:
-		target_tier = 2
-	elif state.biome == CBTypes.Biome.DUNGEON:
-		target_tier = 3
+static func _contract_from_dict(d: Dictionary) -> CBContractDef:
+	var contract_id: String = String(d.get("id", ""))
+	if contract_id.is_empty():
+		return null
+	var ops: Dictionary = {}
+	var raw_ops: Variant = d.get("ops", {})
+	if raw_ops is Dictionary:
+		ops = (raw_ops as Dictionary).duplicate(true)
+	return CBContractDef.new(
+		contract_id,
+		String(d.get("title", "")),
+		_class_from_string(String(d.get("contract_class", "VOW"))),
+		int(d.get("tier", 1)),
+		_biome_from_string(String(d.get("min_biome", "FOREST"))),
+		String(d.get("mutex_group", "")),
+		String(d.get("benefit_bbcode", "")),
+		String(d.get("cost_bbcode", "")),
+		String(d.get("lich_sign_taunt", "")),
+		ops,
+		int(d.get("hp_sacrifice_cost", 0)),
+		String(d.get("category", ""))
+	)
 
+
+static func _class_from_string(value: String) -> int:
+	match value.to_upper():
+		"TECTONIC":
+			return CBTypes.ContractClass.TECTONIC
+		"PREDATION":
+			return CBTypes.ContractClass.PREDATION
+		"SABOTAGE":
+			return CBTypes.ContractClass.SABOTAGE
+		"TEMPERAMENT":
+			return CBTypes.ContractClass.TEMPERAMENT
+		_:
+			return CBTypes.ContractClass.VOW
+
+
+static func _biome_from_string(value: String) -> int:
+	match value.to_upper():
+		"CASTLE":
+			return CBTypes.Biome.CASTLE
+		"DUNGEON":
+			return CBTypes.Biome.DUNGEON
+		"BOSS_SANCTUM":
+			return CBTypes.Biome.BOSS_SANCTUM
+		_:
+			return CBTypes.Biome.FOREST
+
+
+static func draw_three_for_table(state: CBWorldState, rng: RandomNumberGenerator) -> Array[CBContractDef]:
 	var all_cards: Array[CBContractDef] = get_all_playable()
 	var eligible: Array[CBContractDef] = []
 	for c: CBContractDef in all_cards:
@@ -217,56 +155,24 @@ static func draw_three_for_table(state: CBWorldState, rng: RandomNumberGenerator
 			continue
 		eligible.append(c)
 
-	var preferred_class: int = CBTypes.ContractClass.TECTONIC
-	if state.mind != null:
-		if state.mind.combat_score >= 0.40:
-			preferred_class = CBTypes.ContractClass.PREDATION
-		elif state.mind.habit_trap_breaker >= 0.30:
-			preferred_class = CBTypes.ContractClass.SABOTAGE
-		elif state.mind.rush_score >= 0.55:
-			preferred_class = CBTypes.ContractClass.TEMPERAMENT
-
-	var all_classes: Array[int] = [
-		CBTypes.ContractClass.TECTONIC,
-		CBTypes.ContractClass.PREDATION,
-		CBTypes.ContractClass.SABOTAGE,
-		CBTypes.ContractClass.TEMPERAMENT,
-	]
-	var other_classes: Array[int] = []
-	for cls: int in all_classes:
-		if cls != preferred_class:
-			other_classes.append(cls)
-	for i: int in range(other_classes.size() - 1, 0, -1):
-		var j: int = rng.randi_range(0, i)
-		var tmp: int = other_classes[i]
-		other_classes[i] = other_classes[j]
-		other_classes[j] = tmp
-
-	var desired_classes: Array[int] = [preferred_class, other_classes[0], other_classes[1]]
 	var picked: Array[CBContractDef] = []
 	var picked_ids: Dictionary = {}
-
-	for want_cls: int in desired_classes:
-		var cand: CBContractDef = _pick_card_for_class(eligible, want_cls, target_tier, picked_ids, rng)
+	var used_categories: Dictionary = {}
+	for want_cost: int in [0, 1, 2]:
+		var cand: CBContractDef = _pick_card_for_cost(
+			eligible,
+			want_cost,
+			state,
+			picked_ids,
+			used_categories,
+			rng
+		)
+		if cand == null:
+			cand = _pick_any_unused(eligible, state, picked_ids, used_categories, rng)
 		if cand != null:
 			picked.append(cand)
 			picked_ids[cand.id] = true
-
-	if picked.size() < 3:
-		for rem_cls: int in all_classes:
-			if picked.size() >= 3:
-				break
-			var already_cls: bool = false
-			for p: CBContractDef in picked:
-				if p.contract_class == rem_cls:
-					already_cls = true
-					break
-			if already_cls:
-				continue
-			var cand2: CBContractDef = _pick_card_for_class(eligible, rem_cls, target_tier, picked_ids, rng)
-			if cand2 != null:
-				picked.append(cand2)
-				picked_ids[cand2.id] = true
+			used_categories[cand.category] = true
 
 	if picked.size() < 3:
 		for fb: CBContractDef in eligible:
@@ -279,27 +185,79 @@ static func draw_three_for_table(state: CBWorldState, rng: RandomNumberGenerator
 	return picked
 
 
-static func _pick_card_for_class(
+static func _pick_card_for_cost(
 	eligible: Array[CBContractDef],
-	want_cls: int,
-	target_tier: int,
+	want_cost: int,
+	state: CBWorldState,
 	picked_ids: Dictionary,
+	used_categories: Dictionary,
 	rng: RandomNumberGenerator
 ) -> CBContractDef:
-	var tier_matches: Array[CBContractDef] = []
-	var fallback_matches: Array[CBContractDef] = []
+	var matching: Array[CBContractDef] = []
+	var diverse: Array[CBContractDef] = []
 	for c: CBContractDef in eligible:
-		if picked_ids.has(c.id) or c.contract_class != want_cls:
+		if picked_ids.has(c.id) or c.hp_sacrifice_cost != want_cost:
 			continue
-		if c.tier == target_tier:
-			tier_matches.append(c)
-		elif c.tier < target_tier:
-			fallback_matches.append(c)
-	if not tier_matches.is_empty():
-		return tier_matches[rng.randi_range(0, tier_matches.size() - 1)]
-	if not fallback_matches.is_empty():
-		fallback_matches.sort_custom(func(a: CBContractDef, b: CBContractDef) -> bool:
-			return a.tier > b.tier
-		)
-		return fallback_matches[0]
-	return null
+		matching.append(c)
+		if not used_categories.has(c.category):
+			diverse.append(c)
+	if matching.is_empty():
+		return null
+	if not diverse.is_empty():
+		return _weighted_pick(diverse, state, used_categories, rng)
+	return _weighted_pick(matching, state, used_categories, rng)
+
+
+static func _pick_any_unused(
+	eligible: Array[CBContractDef],
+	state: CBWorldState,
+	picked_ids: Dictionary,
+	used_categories: Dictionary,
+	rng: RandomNumberGenerator
+) -> CBContractDef:
+	var remaining: Array[CBContractDef] = []
+	var diverse: Array[CBContractDef] = []
+	for c: CBContractDef in eligible:
+		if picked_ids.has(c.id):
+			continue
+		remaining.append(c)
+		if not used_categories.has(c.category):
+			diverse.append(c)
+	if remaining.is_empty():
+		return null
+	if not diverse.is_empty():
+		return _weighted_pick(diverse, state, used_categories, rng)
+	return _weighted_pick(remaining, state, used_categories, rng)
+
+
+static func _weighted_pick(
+	candidates: Array[CBContractDef],
+	state: CBWorldState,
+	used_categories: Dictionary,
+	rng: RandomNumberGenerator
+) -> CBContractDef:
+	if candidates.is_empty():
+		return null
+	var affinity: int = 0
+	if state != null:
+		affinity = state.rules.glitch_affinity
+	var weights: Array[float] = []
+	var total: float = 0.0
+	for c: CBContractDef in candidates:
+		var w: float = 1.0
+		if not used_categories.has(c.category):
+			w *= 2.0
+		else:
+			w *= 0.4
+		if c.category == CATEGORY_LICH_GLITCH and affinity > 0:
+			w *= 1.0 + float(affinity) * 0.75
+		weights.append(w)
+		total += w
+	if total <= 0.0:
+		return candidates[rng.randi_range(0, candidates.size() - 1)]
+	var roll: float = rng.randf() * total
+	for i: int in range(candidates.size()):
+		roll -= weights[i]
+		if roll <= 0.0:
+			return candidates[i]
+	return candidates[candidates.size() - 1]

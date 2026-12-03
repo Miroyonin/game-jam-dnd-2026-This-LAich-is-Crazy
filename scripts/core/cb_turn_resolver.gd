@@ -63,7 +63,7 @@ static func step_player(
 		state.prev_player_pos = state.player_pos
 		_update_goal_progress(state)
 
-	elif state.get_tile(target) == int(CBTypes.TileType.TREE):
+	elif state.get_tile(target) == int(CBTypes.TileType.TREE) and not CBContractEffects.try_break_obstacle_on_step(state, target, events):
 		events.append(CBTypes.TurnEvent.new(
 			CBTypes.EventType.PLAYER_BUMPED_TREE,
 			state.player_pos,
@@ -97,7 +97,15 @@ static func step_player(
 			state.turn_index += 1
 			state.last_move_dir = dir
 			state.prev_player_pos = state.player_pos
-			enemy_at_target.hp -= 1
+			if CBContractEffects.try_phantom_teleport(state, enemy_at_target, events):
+				return {
+					"valid_turn": true,
+					"events": events,
+					"transition": "",
+					"newly_primed_blasts": newly_primed_blasts,
+					"new_dangerous_telegraph": false,
+				}
+			enemy_at_target.hp -= 1 + state.rules.player_damage_bonus
 			if enemy_at_target.hp > 0:
 				events.append(CBTypes.TurnEvent.new(
 					CBTypes.EventType.ENEMY_HIT,
@@ -109,6 +117,8 @@ static func step_player(
 					"",
 					{"hp": enemy_at_target.hp, "max_hp": enemy_at_target.max_hp}
 				))
+				if CBContractEffects.apply_knockback(state, enemy_at_target, dir, events) and enemy_at_target.hp <= 0:
+					CBContractEffects.on_enemy_killed(state, events)
 			else:
 				var killed_id: int = enemy_at_target.id
 				var killed_arch: CBTypes.EnemyArchetype = enemy_at_target.archetype
@@ -121,6 +131,7 @@ static func step_player(
 					dir,
 					killed_id
 				))
+				CBContractEffects.on_enemy_killed(state, events)
 				if killed_arch == CBTypes.EnemyArchetype.LICH_AVATAR and state.stage == CBTypes.Stage.BOSS_FIGHT:
 					var boss_tr: String = CBBossChoreographer.on_avatar_struck(state, events)
 					return {
@@ -594,12 +605,21 @@ static func step_world(
 								new_dangerous_telegraph = true
 				elif enemy.archetype == CBTypes.EnemyArchetype.SENTINEL:
 					var dist_s: int = CBTypes.manhattan(enemy.pos, state.player_pos)
-					if dist_s == 1:
+					var sentinel_reach: bool = dist_s == 1
+					if (
+						not sentinel_reach
+						and state.rules.enemy_reach_bonus > 0
+						and dist_s <= 1 + state.rules.enemy_reach_bonus
+					):
+						sentinel_reach = _has_clear_orthogonal_line(state, enemy.pos, state.player_pos)
+					if sentinel_reach:
 						var cleave_targets: Array[Vector2i] = []
 						for sd: Vector2i in CBTypes.DIRS:
 							var sc: Vector2i = enemy.pos + sd
 							if state.grid.has(sc) and state.get_tile(sc) != int(CBTypes.TileType.WALL):
 								cleave_targets.append(sc)
+						if dist_s > 1 and not cleave_targets.has(state.player_pos):
+							cleave_targets.append(state.player_pos)
 						var s_dir: Vector2i = state.player_pos - enemy.pos
 						enemy.has_telegraph = true
 						enemy.telegraph_target = state.player_pos
@@ -636,7 +656,14 @@ static func step_world(
 								new_dangerous_telegraph = true
 				else:
 					var dist: int = CBTypes.manhattan(enemy.pos, state.player_pos)
-					if dist == 1:
+					var stalker_reach: bool = dist == 1
+					if (
+						not stalker_reach
+						and state.rules.enemy_reach_bonus > 0
+						and dist <= 1 + state.rules.enemy_reach_bonus
+					):
+						stalker_reach = _has_clear_orthogonal_line(state, enemy.pos, state.player_pos)
+					if stalker_reach:
 						var sdir: Vector2i = state.player_pos - enemy.pos
 						enemy.has_telegraph = true
 						enemy.telegraph_target = state.player_pos
@@ -740,6 +767,8 @@ static func step_world(
 	if state.player_hp > 0 and state.stage == CBTypes.Stage.ON_GAME:
 		_apply_window_shift_if_needed(state, pacing, events)
 		_update_goal_progress(state)
+		CBContractEffects.tick_landscape_effects(state, state.prev_player_pos, events)
+		CBContractEffects.tick_glitch_effects(state, events)
 
 	# Contract hooks: Close-Call tempo, Counterplay (stun/CD/backfire), Abyss heal
 	if state.player_hp > 0 and state.stage == CBTypes.Stage.ON_GAME:
@@ -1097,7 +1126,7 @@ static func _handle_tile_triggers(
 				if not state.is_cell_free_for_actor(spawn_pos):
 					spawn_pos = Vector2i(-1, 0)
 				if state.is_cell_free_for_actor(spawn_pos):
-					var spawned: CBTypes.EnemyState = state.add_enemy(spawn_pos, 2, true)
+					var spawned: CBTypes.EnemyState = state.add_enemy(spawn_pos, 2 + state.rules.enemy_hp_bonus, true)
 					events.append(CBTypes.TurnEvent.new(
 						CBTypes.EventType.ENEMY_SUMMONED,
 						spawn_pos,
@@ -1368,6 +1397,8 @@ static func _apply_enemy_friendly_fire(
 	events: Array[CBTypes.TurnEvent]
 ) -> Dictionary:
 	var dmg: int = state.rules.friendly_fire_damage
+	if state.rules.friendly_fire_lethal:
+		dmg = maxi(dmg, victim.hp)
 	var victim_old_pos: Vector2i = victim.pos
 	victim.hp = maxi(0, victim.hp - dmg)
 	var killed: bool = (victim.hp <= 0)
@@ -1443,6 +1474,7 @@ static func _apply_enemy_friendly_fire(
 			"",
 			{"cause": "FRIENDLY_FIRE_ABYSS" if fell_abyss else "FRIENDLY_FIRE"}
 		))
+		CBContractEffects.on_enemy_killed(state, events)
 		if state.rules.heal_on_abyss_or_ff_kill:
 			state.player_hp = mini(state.player_max_hp, state.player_hp + 1)
 
@@ -1472,6 +1504,7 @@ static func _apply_contract_turn_hooks(state: CBWorldState, events: Array[CBType
 		state.player_hp = mini(state.player_max_hp, state.player_hp + abyss_non_ff_kills)
 
 	if saw_counterplay:
+		CBContractEffects.on_cast_broken(state)
 		if state.rules.counterplay_bonus_lich_cd > 0:
 			state.lich_cooldown += state.rules.counterplay_bonus_lich_cd
 		if state.rules.counterplay_stuns_nearby_enemies:
@@ -1517,24 +1550,47 @@ static func _apply_contract_turn_hooks(state: CBWorldState, events: Array[CBType
 					))
 
 
+static func _has_clear_orthogonal_line(
+	state: CBWorldState,
+	from_pos: Vector2i,
+	to_pos: Vector2i
+) -> bool:
+	var diff: Vector2i = to_pos - from_pos
+	if diff.x != 0 and diff.y != 0:
+		return false
+	var dist: int = absi(diff.x) + absi(diff.y)
+	if dist < 1:
+		return false
+	var step := Vector2i(signi(diff.x), signi(diff.y))
+	for i: int in range(1, dist):
+		var cell: Vector2i = from_pos + step * i
+		if not state.grid.has(cell):
+			return false
+		var tile: int = state.get_tile(cell)
+		if tile == int(CBTypes.TileType.WALL) or tile == int(CBTypes.TileType.TREE):
+			return false
+	return true
+
+
 static func _try_build_charger_telegraph(state: CBWorldState, enemy: CBTypes.EnemyState) -> Dictionary:
 	if enemy.pos.x != state.player_pos.x and enemy.pos.y != state.player_pos.y:
 		return {"ok": false}
 	var d: int = CBTypes.manhattan(enemy.pos, state.player_pos)
-	if d < 1 or d > 2:
+	if d < 1 or d > 2 + state.rules.enemy_reach_bonus:
 		return {"ok": false}
 	var cdir := Vector2i(signi(state.player_pos.x - enemy.pos.x), signi(state.player_pos.y - enemy.pos.y))
 	var c1: Vector2i = enemy.pos + cdir
 	if not state.grid.has(c1) or not CBWorldState.is_passable_tile(int(state.grid[c1])):
 		return {"ok": false}
-	var cells: Array[Vector2i] = [c1]
-	var c2: Vector2i = enemy.pos + cdir * 2
-	if (
-		not state.grid.has(c2)
-		or CBWorldState.is_passable_tile(int(state.grid[c2]))
-		or int(state.grid[c2]) == int(CBTypes.TileType.TREE)
-	):
-		cells.append(c2)
+	var cells: Array[Vector2i] = []
+	var max_steps: int = maxi(d, 2)
+	for i: int in range(1, max_steps + 1):
+		var step_cell: Vector2i = enemy.pos + cdir * i
+		cells.append(step_cell)
+		if not state.grid.has(step_cell):
+			break
+		if int(state.grid[step_cell]) == int(CBTypes.TileType.TREE):
+			break
 	return {
 		"ok": true,
 		"dir": cdir,
@@ -1723,7 +1779,7 @@ static func _execute_lich_move(
 					arch = CBTypes.EnemyArchetype.CHARGER
 				elif state.biome == CBTypes.Biome.DUNGEON:
 					arch = CBTypes.EnemyArchetype.LEAPER if ((state.round_index + state.enemies_spawned_in_round) % 2 == 0) else CBTypes.EnemyArchetype.SENTINEL
-				var spawned: CBTypes.EnemyState = state.add_enemy(mv.target_a, 2, false, arch)
+				var spawned: CBTypes.EnemyState = state.add_enemy(mv.target_a, 2 + state.rules.enemy_hp_bonus, false, arch)
 				state.enemies_spawned_in_round += 1
 				state.has_last_push = false
 				events.append(CBTypes.TurnEvent.new(
@@ -1734,6 +1790,7 @@ static func _execute_lich_move(
 					spawned.id,
 					mv.cause_id
 				))
+				CBContractEffects.try_double_spawn_split(state, mv.target_a, arch, events)
 		CBTypes.LichMove.PLACE_TRAP, CBTypes.LichMove.COMPLEX_TRAP:
 			var is_blast_trap: bool = (String(mv.params.get("trap_kind", "BLAST" if mv.move == CBTypes.LichMove.COMPLEX_TRAP else "SPIKE")) == "BLAST")
 			if mv.target_a == state.player_pos:

@@ -13,6 +13,8 @@ var benefit_bbcode: String = ""
 var cost_bbcode: String = ""
 var lich_sign_taunt: String = ""
 var ops: Dictionary = {}
+var hp_sacrifice_cost: int = 0
+var category: String = ""
 
 
 func _init(
@@ -25,7 +27,9 @@ func _init(
 	p_benefit_bbcode: String = "",
 	p_cost_bbcode: String = "",
 	p_taunt: String = "",
-	p_ops: Dictionary = {}
+	p_ops: Dictionary = {},
+	p_hp_cost: int = 0,
+	p_category: String = ""
 ) -> void:
 	id = p_id
 	title = p_title
@@ -37,3 +41,5 @@ func _init(
 	cost_bbcode = p_cost_bbcode
 	lich_sign_taunt = p_taunt
 	ops = p_ops.duplicate(true)
+	hp_sacrifice_cost = p_hp_cost
+	category = p_category

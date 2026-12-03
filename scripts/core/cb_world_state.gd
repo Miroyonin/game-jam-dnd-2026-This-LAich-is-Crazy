@@ -21,6 +21,8 @@ var prev_player_pos: Vector2i = Vector2i.ZERO
 var last_move_dir: Vector2i = Vector2i(1, 0)
 var player_hp: int = 5
 var player_max_hp: int = 5
+var biome_max_hp_bonus: int = 0
+var total_hp_sacrificed: int = 0
 
 var turns_since_lich: int = 0
 var turns_since_progress: int = 0
@@ -157,6 +159,8 @@ func reset_boss_state() -> void:
 
 
 func reset_mind_for_new_run() -> void:
+	biome_max_hp_bonus = 0
+	total_hp_sacrificed = 0
 	mind.reset_for_new_run()
 	rules.clear_for_new_run(self)
 	table_mode = ""

@@ -1943,6 +1943,10 @@ func _score_candidate(
 		if String(cand["label"]) == "SUMMON_GUARD" and state.beacons_claimed >= 1 and state.enemies.is_empty() and state.player_hp >= 2:
 			lookahead_bonus += 1.35
 			reason = reason + "+beacon_guard"
+		if mv.move == CBTypes.LichMove.SUMMON_RARE_ENEMY:
+			lookahead_bonus += state.rules.mind_summon_bias
+			if state.rules.mind_summon_bias > 0.0:
+				reason = reason + "+summon_bias"
 		if intercept_prob >= 0.35:
 			reason = reason + "+intercept"
 		if fork_bonus > 0.2:

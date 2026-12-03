@@ -37,6 +37,36 @@ var early_blast_in_castle: bool = false
 var max_hp_bonus: int = 0
 var full_heal_on_biome_change: bool = false
 
+# Landscape (v1.11.0)
+var pre_holes_ratio: float = 0.0
+var window_radius_delta: int = 0
+var beacon_distance_mult: float = 1.0
+var spawn_traps_on_gen: bool = false
+var obstacle_density_bonus: float = 0.0
+var crumble_trail_interval: int = 0
+var ambient_decay_interval: int = 0
+
+# Combat (v1.11.0)
+var player_breaks_obstacles: bool = false
+var break_obstacle_attention: float = 0.0
+var enemy_hp_bonus: int = 0
+var heal_on_kill: int = 0
+var mind_summon_bias: float = 0.0
+var player_damage_bonus: int = 0
+var double_spawn_split: bool = false
+var player_attack_knockback: int = 0
+var friendly_fire_lethal: bool = false
+var enemy_reach_bonus: int = 0
+
+# Lich Glitch (v1.11.0)
+var lich_can_relocate_player: bool = false
+var glitch_freeze_enemies: bool = false
+var glitch_phantom_spawns: bool = false
+var glitch_random_swaps: bool = false
+var heal_on_cast_break: int = 0
+var glitch_double_burst: bool = false
+var glitch_affinity: int = 0
+
 
 func _init() -> void:
 	reset_to_defaults()
@@ -68,6 +98,33 @@ func reset_to_defaults() -> void:
 
 	max_hp_bonus = 0
 	full_heal_on_biome_change = false
+
+	pre_holes_ratio = 0.0
+	window_radius_delta = 0
+	beacon_distance_mult = 1.0
+	spawn_traps_on_gen = false
+	obstacle_density_bonus = 0.0
+	crumble_trail_interval = 0
+	ambient_decay_interval = 0
+
+	player_breaks_obstacles = false
+	break_obstacle_attention = 0.0
+	enemy_hp_bonus = 0
+	heal_on_kill = 0
+	mind_summon_bias = 0.0
+	player_damage_bonus = 0
+	double_spawn_split = false
+	player_attack_knockback = 0
+	friendly_fire_lethal = false
+	enemy_reach_bonus = 0
+
+	lich_can_relocate_player = false
+	glitch_freeze_enemies = false
+	glitch_phantom_spawns = false
+	glitch_random_swaps = false
+	heal_on_cast_break = 0
+	glitch_double_burst = false
+	glitch_affinity = 0
 
 
 func clear_for_new_run(state: CBWorldState = null) -> void:
@@ -142,9 +199,31 @@ func recompute(state: CBWorldState = null) -> void:
 	boldness_bonus = clampf(boldness_bonus, -0.5, 0.6)
 	max_hp_bonus = clampi(max_hp_bonus, 0, 4)
 
+	pre_holes_ratio = clampf(pre_holes_ratio, 0.0, 0.25)
+	window_radius_delta = clampi(window_radius_delta, -2, 2)
+	beacon_distance_mult = clampf(beacon_distance_mult, 0.25, 2.0)
+	obstacle_density_bonus = clampf(obstacle_density_bonus, 0.0, 0.25)
+	crumble_trail_interval = maxi(0, crumble_trail_interval)
+	ambient_decay_interval = maxi(0, ambient_decay_interval)
+	break_obstacle_attention = maxf(0.0, break_obstacle_attention)
+	enemy_hp_bonus = maxi(0, enemy_hp_bonus)
+	heal_on_kill = clampi(heal_on_kill, 0, 3)
+	mind_summon_bias = clampf(mind_summon_bias, 0.0, 2.0)
+	player_damage_bonus = maxi(0, player_damage_bonus)
+	player_attack_knockback = clampi(player_attack_knockback, 0, 2)
+	enemy_reach_bonus = clampi(enemy_reach_bonus, 0, 2)
+	heal_on_cast_break = maxi(0, heal_on_cast_break)
+	glitch_affinity = maxi(0, glitch_affinity)
+
 	if state != null:
 		var prev_max: int = state.player_max_hp
-		state.player_max_hp = CBTypes.BASE_MAX_HP + max_hp_bonus
+		state.player_max_hp = maxi(
+			1,
+			CBTypes.BASE_MAX_HP
+			+ state.biome_max_hp_bonus
+			+ max_hp_bonus
+			- state.total_hp_sacrificed
+		)
 		if state.player_max_hp > prev_max:
 			state.player_hp = mini(state.player_max_hp, state.player_hp + (state.player_max_hp - prev_max))
 		else:
@@ -200,3 +279,54 @@ func _apply_ops(ops: Dictionary) -> void:
 		max_hp_bonus += int(ops["max_hp_bonus"])
 	if bool(ops.get("full_heal_on_biome_change", false)):
 		full_heal_on_biome_change = true
+
+	if ops.has("pre_holes_ratio"):
+		pre_holes_ratio += float(ops["pre_holes_ratio"])
+	if ops.has("window_radius_delta"):
+		window_radius_delta += int(ops["window_radius_delta"])
+	if ops.has("beacon_distance_mult"):
+		beacon_distance_mult *= float(ops["beacon_distance_mult"])
+	if bool(ops.get("spawn_traps_on_gen", false)):
+		spawn_traps_on_gen = true
+	if ops.has("obstacle_density_bonus"):
+		obstacle_density_bonus += float(ops["obstacle_density_bonus"])
+	if ops.has("crumble_trail_interval"):
+		crumble_trail_interval += int(ops["crumble_trail_interval"])
+	if ops.has("ambient_decay_interval"):
+		ambient_decay_interval += int(ops["ambient_decay_interval"])
+
+	if bool(ops.get("player_breaks_obstacles", false)):
+		player_breaks_obstacles = true
+	if ops.has("break_obstacle_attention"):
+		break_obstacle_attention += float(ops["break_obstacle_attention"])
+	if ops.has("enemy_hp_bonus"):
+		enemy_hp_bonus += int(ops["enemy_hp_bonus"])
+	if ops.has("heal_on_kill"):
+		heal_on_kill += int(ops["heal_on_kill"])
+	if ops.has("mind_summon_bias"):
+		mind_summon_bias += float(ops["mind_summon_bias"])
+	if ops.has("player_damage_bonus"):
+		player_damage_bonus += int(ops["player_damage_bonus"])
+	if bool(ops.get("double_spawn_split", false)):
+		double_spawn_split = true
+	if ops.has("player_attack_knockback"):
+		player_attack_knockback += int(ops["player_attack_knockback"])
+	if bool(ops.get("friendly_fire_lethal", false)):
+		friendly_fire_lethal = true
+	if ops.has("enemy_reach_bonus"):
+		enemy_reach_bonus += int(ops["enemy_reach_bonus"])
+
+	if bool(ops.get("lich_can_relocate_player", false)):
+		lich_can_relocate_player = true
+	if bool(ops.get("glitch_freeze_enemies", false)):
+		glitch_freeze_enemies = true
+	if bool(ops.get("glitch_phantom_spawns", false)):
+		glitch_phantom_spawns = true
+	if bool(ops.get("glitch_random_swaps", false)):
+		glitch_random_swaps = true
+	if ops.has("heal_on_cast_break"):
+		heal_on_cast_break += int(ops["heal_on_cast_break"])
+	if bool(ops.get("glitch_double_burst", false)):
+		glitch_double_burst = true
+	if ops.has("glitch_affinity"):
+		glitch_affinity += int(ops["glitch_affinity"])

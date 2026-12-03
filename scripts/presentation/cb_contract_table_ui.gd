@@ -8,6 +8,7 @@ signal card_unhovered()
 signal card_selected(card_index: int)
 signal look_up_requested(looking_up: bool)
 signal lich_poked(poke_count: int)
+signal sacrifice_preview_changed(hp_cost: int)
 
 const CLASS_COLORS: Dictionary = {
 	CBTypes.ContractClass.VOW: Color("#a25ddc"),
@@ -35,6 +36,7 @@ var _card_panels: Array[PanelContainer] = []
 var _card_defs: Array[CBContractDef] = []
 var _selected_idx: int = 0
 var _active: bool = false
+var _current_max_hp: int = 5
 
 # LichHandRig2D
 var _hand_rig: Control = null
@@ -406,13 +408,14 @@ func _apply_hand_texture(pressed: bool) -> void:
 			_hand_sleeve_rect.color = theme.hand_sleeve_color
 
 
-func show_cards(cards: Array[CBContractDef], table_mode: String) -> void:
+func show_cards(cards: Array[CBContractDef], table_mode: String, player_max_hp: int = 5) -> void:
 	ensure_ui()
 	_clear_cards()
 	_active = true
 	_is_looking_up = false
 	_poke_count = 0
 	_selected_idx = 0
+	_current_max_hp = player_max_hp
 	_card_defs = cards.duplicate()
 	_root.visible = true
 	if _sub_viewport != null:
@@ -448,7 +451,12 @@ func show_cards(cards: Array[CBContractDef], table_mode: String) -> void:
 		card.set_meta("card_idx", i)
 		card.set_meta("cls_color", cls_col)
 		card.set_meta("is_vow", cdef.tier == 0)
+		var hp_cost: int = cdef.hp_sacrifice_cost
+		var locked_sacrifice: bool = _current_max_hp - hp_cost < 1
+		card.set_meta("locked_sacrifice", locked_sacrifice)
 		_apply_card_style(card, cls_col, i == 0)
+		if locked_sacrifice:
+			card.modulate = Color(0.55, 0.50, 0.55, 0.72)
 
 		var inner := VBoxContainer.new()
 		inner.add_theme_constant_override("separation", 8)
@@ -493,6 +501,23 @@ func show_cards(cards: Array[CBContractDef], table_mode: String) -> void:
 		tier_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		header.add_child(tier_l)
 
+		if table_mode == "DRAFT":
+			var price_l := Label.new()
+			var cost_val: int = cdef.hp_sacrifice_cost
+			if cost_val <= 0:
+				price_l.text = "0 ♥"
+				price_l.add_theme_color_override("font_color", Color("#d8d2c8"))
+			elif cost_val == 1:
+				price_l.text = "-1 ♥"
+				price_l.add_theme_color_override("font_color", Color("#f4b41b"))
+			else:
+				price_l.text = "-2 ♥"
+				price_l.add_theme_color_override("font_color", Color("#e6482e"))
+			price_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			price_l.add_theme_font_size_override("font_size", 18)
+			price_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			inner.add_child(price_l)
+
 		var sep := HSeparator.new()
 		sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		inner.add_child(sep)
@@ -504,7 +529,9 @@ func show_cards(cards: Array[CBContractDef], table_mode: String) -> void:
 		body_rtl.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		body_rtl.mouse_filter = Control.MOUSE_FILTER_PASS
 		body_rtl.add_theme_font_size_override("normal_font_size", 15)
-		if cdef.cost_bbcode.is_empty():
+		if cdef.benefit_bbcode.is_empty() and not cdef.cost_bbcode.is_empty():
+			body_rtl.text = "[color=#ff6b6b]%s[/color]" % cdef.cost_bbcode
+		elif cdef.cost_bbcode.is_empty():
 			body_rtl.text = cdef.benefit_bbcode
 		else:
 			body_rtl.text = "[color=#7be495]+ %s[/color]\n\n[color=#ff6b6b]НО: %s[/color]" % [cdef.benefit_bbcode, cdef.cost_bbcode]
@@ -525,6 +552,7 @@ func show_cards(cards: Array[CBContractDef], table_mode: String) -> void:
 func hide_cards() -> void:
 	_active = false
 	_is_looking_up = false
+	sacrifice_preview_changed.emit(0)
 	_kill_fade_tween()
 	_kill_cam_tween()
 	if _sub_viewport != null:
@@ -627,10 +655,14 @@ func select_index(idx: int) -> void:
 	_selected_idx = clampi(idx, 0, _card_panels.size() - 1)
 	_refresh_hover_visuals()
 	_emit_hover_for(_selected_idx)
+	_emit_sacrifice_preview(_selected_idx)
 
 
 func confirm_selected() -> void:
 	if not _active or _is_looking_up or _card_panels.is_empty():
+		return
+	if _is_card_locked(_selected_idx):
+		_update_hand_bubble(_selected_idx)
 		return
 	play_sign_stamp(_selected_idx)
 	card_selected.emit(_selected_idx)
@@ -707,6 +739,10 @@ func _update_hand_bubble(idx: int) -> void:
 	if idx < 0 or idx >= _card_defs.size():
 		_hand_bubble_panel.visible = false
 		return
+	if _is_card_locked(idx):
+		_hand_bubble_label.text = "От твоей души уже ничего не осталось"
+		_hand_bubble_panel.visible = true
+		return
 	var cdef: CBContractDef = _card_defs[idx]
 	if cdef.tier == 0:
 		_hand_bubble_label.text = "Подпиши, смертный."
@@ -731,22 +767,46 @@ func _emit_hover_for(idx: int) -> void:
 	card_hovered.emit(center, idx)
 
 
+func _is_card_locked(idx: int) -> bool:
+	if idx < 0 or idx >= _card_panels.size():
+		return false
+	var p: PanelContainer = _card_panels[idx]
+	if p == null or not is_instance_valid(p):
+		return false
+	return bool(p.get_meta("locked_sacrifice", false))
+
+
+func _emit_sacrifice_preview(idx: int) -> void:
+	if idx < 0 or idx >= _card_defs.size() or idx >= _card_panels.size():
+		sacrifice_preview_changed.emit(0)
+		return
+	if _is_card_locked(idx):
+		sacrifice_preview_changed.emit(0)
+		return
+	sacrifice_preview_changed.emit(_card_defs[idx].hp_sacrifice_cost)
+
+
 func _on_card_mouse_entered(idx: int) -> void:
 	if not _active or _is_looking_up:
 		return
 	_selected_idx = idx
 	_refresh_hover_visuals()
 	_emit_hover_for(idx)
+	_emit_sacrifice_preview(idx)
 
 
 func _on_card_mouse_exited(_idx: int) -> void:
 	if not _active or _is_looking_up:
 		return
+	sacrifice_preview_changed.emit(0)
 	card_unhovered.emit()
 
 
 func _on_card_gui_input(event: InputEvent, idx: int) -> void:
 	if not _active or _is_looking_up:
+		return
+	if _is_card_locked(idx):
+		_update_hand_bubble(idx)
 		return
 	if event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event as InputEventMouseButton

@@ -124,12 +124,21 @@ func should_open_contract_table_after_round(round_idx: int) -> bool:
 	return false
 
 
+func can_sign_contract(def: CBContractDef) -> bool:
+	return def != null and (state.player_max_hp - def.hp_sacrifice_cost >= 1)
+
+
 func sign_contract_at(card_index: int) -> CBContractDef:
 	if state.stage != CBTypes.Stage.CONTRACT_TABLE or state.table_cards.is_empty():
 		return null
 	var idx: int = clampi(card_index, 0, state.table_cards.size() - 1)
 	var chosen: CBContractDef = state.table_cards[idx]
+	if not can_sign_contract(chosen):
+		return null
+	state.total_hp_sacrificed += chosen.hp_sacrifice_cost
 	state.rules.sign_contract(chosen, state)
+	state.player_max_hp = maxi(1, state.player_max_hp)
+	state.player_hp = mini(state.player_hp, state.player_max_hp)
 	state.table_cards.clear()
 	state.table_mode = ""
 	state.stage = state.table_return_stage
@@ -304,6 +313,7 @@ func apply_transition(transition_id: String) -> Array[CBTypes.TurnEvent]:
 
 
 func advance_to_next_round() -> void:
+	var prev_biome: CBTypes.Biome = state.biome
 	state.round_index += 1
 	if state.round_index <= pacing.rounds_per_biome:
 		state.biome = CBTypes.Biome.FOREST
@@ -311,6 +321,9 @@ func advance_to_next_round() -> void:
 		state.biome = CBTypes.Biome.CASTLE
 	else:
 		state.biome = CBTypes.Biome.DUNGEON
+	if state.biome != prev_biome:
+		state.biome_max_hp_bonus += 1
+		state.rules.recompute(state)
 	CBForestBuilder.build_forest_round(state, pacing, _round_seed())
 
 
