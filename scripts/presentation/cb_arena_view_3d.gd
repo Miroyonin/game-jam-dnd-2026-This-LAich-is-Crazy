@@ -31,8 +31,20 @@ var _distant_goal_tile_key: int = -1
 var _distant_goal_biome_key: int = -1
 
 var _tile_nodes: Dictionary = {}
+var _tree_prop_specs: Dictionary = {}
+var _falling_tree_specs: Dictionary = {}
+var _moved_away_tree_cells: Dictionary = {}
+var _tree_moved_to_cells: Dictionary = {}
+var _held_telegraph_cells: Dictionary = {}
+var _lich_flight_seq: int = 0
 var _enemy_nodes: Dictionary = {}
 var _player_node: Node3D = null
+var _hero_scarf: CBHeroScarf = null
+var _player_facing_left: bool = false
+var _player_move_dir: Vector2i = Vector2i(1, 0)
+var _player_hit_tween: Tween = null
+var _camera_side: int = 0
+var _camera_yaw_deg: float = 0.0
 var _active_tweens: Array[Tween] = []
 var _shake_offset: Vector3 = Vector3.ZERO
 var _shake_strength: float = 0.0
@@ -100,6 +112,9 @@ func _process(delta: float) -> void:
 		_distant_goal_node.position.y = sin(_pulse_time * 2.5) * 0.12
 		_spin_goal_children(_distant_goal_node, delta)
 
+	if _hero_scarf != null and is_instance_valid(_hero_scarf) and _player_node != null and is_instance_valid(_player_node):
+		_hero_scarf.step_scarf(delta, _get_hero_scarf_anchor(), _get_screen_move_dir())
+
 
 func _spin_goal_children(node: Node3D, delta: float) -> void:
 	var beacon: Node3D = node.get_node_or_null("BeaconVisual") as Node3D
@@ -132,32 +147,74 @@ func _register_tween(tw: Tween) -> void:
 
 
 func kill_all_tweens() -> void:
+	if _player_hit_tween != null and is_instance_valid(_player_hit_tween):
+		_player_hit_tween.kill()
+	_player_hit_tween = null
 	for tw: Tween in _active_tweens:
 		if tw != null and is_instance_valid(tw):
 			tw.kill()
 	_active_tweens.clear()
 
 
+func set_camera_orbit(camera_side: int, yaw_deg: float) -> void:
+	_camera_side = posmod(camera_side, 4)
+	_camera_yaw_deg = yaw_deg
+	if _player_node != null and is_instance_valid(_player_node):
+		_player_node.rotation_degrees.y = yaw_deg
+		if _player_hit_tween == null or not is_instance_valid(_player_hit_tween) or not _player_hit_tween.is_running():
+			CBHeroVisuals.apply_idle_state(_player_node, _get_screen_move_dir())
+	if _hero_scarf != null and is_instance_valid(_hero_scarf):
+		_hero_scarf.camera_yaw_deg = yaw_deg
+	for tile_var: Variant in _tile_nodes.values():
+		var tile_n: Node3D = tile_var as Node3D
+		if tile_n != null and is_instance_valid(tile_n):
+			_apply_orbit_to_tile_node(tile_n, yaw_deg)
+
+
+func _apply_orbit_to_tile_node(tile_n: Node3D, yaw_deg: float) -> void:
+	var tree_v: Node3D = tile_n.get_node_or_null("TreeVisual") as Node3D
+	if tree_v != null:
+		var prop_m: Node3D = tree_v.get_node_or_null("ForestProp") as Node3D
+		if prop_m != null:
+			prop_m.rotation_degrees.y = yaw_deg
+	for ch: Node in tile_n.get_children():
+		if ch is Node3D and ch.has_meta("is_forest_decor"):
+			(ch as Node3D).rotation_degrees.y = yaw_deg
+
+
 func rebuild_from_state(state: CBWorldState, cascade_in: bool = false) -> void:
 	ensure_layers()
 	kill_all_tweens()
+	if cascade_in:
+		CBForestVisuals.reset_winter_palette()
 	_clear_children(_tiles_root)
 	_clear_children(_actors_root)
 	_clear_children(_telegraphs_root)
 	_clear_children(_fx_root)
 	_clear_distant_goal()
 	_tile_nodes.clear()
+	_tree_prop_specs.clear()
+	_falling_tree_specs.clear()
+	_moved_away_tree_cells.clear()
+	_tree_moved_to_cells.clear()
+	_held_telegraph_cells.clear()
 	_enemy_nodes.clear()
 	_player_node = null
+	_hero_scarf = null
 
 	var delay_idx: int = 0
 	for key: Variant in state.grid.keys():
 		var cell: Vector2i = key as Vector2i
 		var tile_type: int = int(state.grid[cell])
 		var cell_biome: CBTypes.Biome = state.get_visual_biome(cell)
-		var tile_node: Node3D = CBMeshFactory.create_tile_node(tile_type, state.stage, cell_biome)
+		var prop_spec: Dictionary = {}
+		if tile_type == int(CBTypes.TileType.TREE) and cell_biome == CBTypes.Biome.FOREST and state.stage != CBTypes.Stage.INTERMISSION_FIELD:
+			prop_spec = CBForestVisuals.get_cell_tree_prop_spec(cell, state.window_shape_seed)
+			_tree_prop_specs[cell] = prop_spec
+		var tile_node: Node3D = CBMeshFactory.create_tile_node(tile_type, state.stage, cell_biome, cell, state.grid, state.window_shape_seed, prop_spec)
 		tile_node.set_meta("tile_type", tile_type)
 		tile_node.set_meta("tile_biome", int(cell_biome))
+		_apply_orbit_to_tile_node(tile_node, _camera_yaw_deg)
 		var target_pos: Vector3 = CBMeshFactory.tile_to_world(cell)
 		tile_node.position = target_pos
 		_tiles_root.add_child(tile_node)
@@ -175,7 +232,18 @@ func rebuild_from_state(state: CBWorldState, cascade_in: bool = false) -> void:
 
 	_player_node = CBMeshFactory.create_player_node()
 	_player_node.position = CBMeshFactory.tile_to_world(state.player_pos)
+	_player_node.rotation_degrees.y = _camera_yaw_deg
 	_actors_root.add_child(_player_node)
+
+	_hero_scarf = CBHeroScarf.new()
+	_hero_scarf.name = "HeroScarf"
+	_hero_scarf.hero_size = CBHeroVisuals.HERO_SIZE
+	_hero_scarf.camera_yaw_deg = _camera_yaw_deg
+	_hero_scarf.material_override = CBHeroVisuals.create_scarf_material()
+	_actors_root.add_child(_hero_scarf)
+	_set_player_direction(state.last_move_dir)
+	_hero_scarf.set_hp(state.player_hp, true)
+	_hero_scarf.reset_at(_get_hero_scarf_anchor(), _get_screen_move_dir())
 
 	for enemy: CBTypes.EnemyState in state.enemies:
 		var en_node: Node3D = CBMeshFactory.create_enemy_node(enemy.hp, enemy.max_hp, enemy.archetype)
@@ -189,11 +257,14 @@ func rebuild_from_state(state: CBWorldState, cascade_in: bool = false) -> void:
 
 func sync_after_turn(state: CBWorldState, events: Array[CBTypes.TurnEvent]) -> void:
 	ensure_layers()
+	_propagate_tree_prop_specs(state, events)
 	_extract_crumbled_and_fallen_visuals(events)
 	_sync_tiles_to_state(state)
 	_sync_enemies_to_state(state)
 	_sync_distant_goal(state)
 	_animate_events(state, events)
+	if _hero_scarf != null and is_instance_valid(_hero_scarf):
+		_hero_scarf.set_hp(state.player_hp, false)
 	sync_telegraphs(state)
 
 
@@ -251,6 +322,8 @@ func sync_telegraphs(state: CBWorldState) -> void:
 				var em: Node3D = CBMeshFactory.create_telegraph_marker("ENEMY")
 				em.position = CBMeshFactory.tile_to_world(enemy.telegraph_target, 0.055)
 				_telegraphs_root.add_child(em)
+
+	_sync_lich_held_props(state)
 
 
 func _render_single_telegraph(state: CBWorldState, mv: CBTypes.PendingLichMove) -> void:
@@ -407,6 +480,110 @@ func _render_single_telegraph(state: CBWorldState, mv: CBTypes.PendingLichMove) 
 			_telegraphs_root.add_child(m_ctr)
 
 
+func _collect_lich_held_cells(state: CBWorldState, mv: CBTypes.PendingLichMove, out_cells: Dictionary) -> void:
+	if mv == null:
+		return
+	match mv.move:
+		CBTypes.LichMove.SWAP_BLOCKS:
+			if state.get_tile(mv.target_a) == int(CBTypes.TileType.TREE):
+				out_cells[mv.target_a] = true
+			if state.get_tile(mv.target_b) == int(CBTypes.TileType.TREE):
+				out_cells[mv.target_b] = true
+		CBTypes.LichMove.PUSH_TREE:
+			if state.get_tile(mv.target_a) == int(CBTypes.TileType.TREE):
+				out_cells[mv.target_a] = true
+		CBTypes.LichMove.COMPOSITE_ACT:
+			for sub_v: Variant in (mv.params.get("sub_moves", []) as Array):
+				var sub_mv: CBTypes.PendingLichMove = sub_v as CBTypes.PendingLichMove
+				if sub_mv != null:
+					_collect_lich_held_cells(state, sub_mv, out_cells)
+
+
+func _sync_lich_held_props(state: CBWorldState) -> void:
+	var new_held: Dictionary = {}
+	_collect_lich_held_cells(state, state.pending_lich_move, new_held)
+	for bmv: CBTypes.PendingLichMove in state.boss_active_telegraphs:
+		_collect_lich_held_cells(state, bmv, new_held)
+
+	var prev_held: Dictionary = _held_telegraph_cells
+	_held_telegraph_cells = new_held
+
+	for old_k: Variant in prev_held.keys():
+		var old_cell: Vector2i = old_k as Vector2i
+		if new_held.has(old_cell):
+			continue
+		if _tile_nodes.has(old_cell):
+			var old_tn: Node3D = _tile_nodes[old_cell] as Node3D
+			if old_tn != null and is_instance_valid(old_tn):
+				var old_tv: Node3D = old_tn.get_node_or_null("TreeVisual") as Node3D
+				if old_tv != null and not bool(old_tv.get_meta("lich_flight_fx", false)):
+					var has_hold_fx: bool = (old_tv.get_node_or_null("LichLiftParticles") != null)
+					var old_pm: MeshInstance3D = old_tv.get_node_or_null("ForestProp") as MeshInstance3D
+					if not has_hold_fx and old_pm != null and old_pm.has_meta("base_prop_mat"):
+						has_hold_fx = true
+					if has_hold_fx:
+						if is_inside_tree():
+							_lich_flight_seq += 1
+							var fade_tok: int = _lich_flight_seq
+							old_tv.set_meta("lich_flight_fx", true)
+							old_tv.set_meta("lich_flight_token", fade_tok)
+							_end_lich_flight(old_tv, old_cell, fade_tok)
+						else:
+							CBForestVisuals.set_prop_lich_hold(old_tv, false)
+
+	for new_k: Variant in new_held.keys():
+		var new_cell: Vector2i = new_k as Vector2i
+		if _tile_nodes.has(new_cell):
+			var new_tn: Node3D = _tile_nodes[new_cell] as Node3D
+			if new_tn != null and is_instance_valid(new_tn):
+				var new_tv: Node3D = new_tn.get_node_or_null("TreeVisual") as Node3D
+				if new_tv != null:
+					_lich_flight_seq += 1
+					new_tv.set_meta("lich_flight_token", _lich_flight_seq)
+					new_tv.remove_meta("lich_flight_fx")
+					CBForestVisuals.set_prop_lich_hold(new_tv, true, 1.0)
+
+
+func _begin_lich_flight(tree_v: Node3D) -> int:
+	_lich_flight_seq += 1
+	tree_v.set_meta("lich_flight_fx", true)
+	tree_v.set_meta("lich_flight_token", _lich_flight_seq)
+	CBForestVisuals.set_prop_lich_hold(tree_v, true, 1.0)
+	return _lich_flight_seq
+
+
+func _end_lich_flight(tree_v: Node3D, dst: Vector2i, token: int) -> void:
+	if tree_v == null or not is_instance_valid(tree_v):
+		return
+	if int(tree_v.get_meta("lich_flight_token", 0)) != token:
+		return
+	if _held_telegraph_cells.has(dst):
+		tree_v.remove_meta("lich_flight_fx")
+		return
+	if not is_inside_tree():
+		tree_v.remove_meta("lich_flight_fx")
+		CBForestVisuals.set_prop_lich_hold(tree_v, false)
+		return
+	CBForestVisuals.stop_lich_lift_particles(tree_v)
+	var tw_fade: Tween = create_tween()
+	tw_fade.tween_method(func(v: float) -> void:
+		if not is_instance_valid(tree_v):
+			return
+		if int(tree_v.get_meta("lich_flight_token", 0)) != token:
+			return
+		if _held_telegraph_cells.has(dst):
+			return
+		CBForestVisuals.set_prop_lich_hold_value(tree_v, v)
+	, 1.0, 0.0, 0.28).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw_fade.tween_callback(func() -> void:
+		if is_instance_valid(tree_v) and int(tree_v.get_meta("lich_flight_token", 0)) == token:
+			tree_v.remove_meta("lich_flight_fx")
+			if not _held_telegraph_cells.has(dst):
+				CBForestVisuals.set_prop_lich_hold(tree_v, false)
+	)
+	_register_tween(tw_fade)
+
+
 func play_sweep_animation(duration: float = 0.45) -> void:
 	ensure_layers()
 	kill_all_tweens()
@@ -520,6 +697,11 @@ func _extract_crumbled_and_fallen_visuals(events: Array[CBTypes.TurnEvent]) -> v
 				_tile_nodes.erase(c)
 				if tile_n == null or not is_instance_valid(tile_n):
 					continue
+				if _moved_away_tree_cells.has(c):
+					var old_tv: Node3D = tile_n.get_node_or_null("TreeVisual") as Node3D
+					if old_tv != null and is_instance_valid(old_tv):
+						tile_n.remove_child(old_tv)
+						old_tv.free()
 				if not is_inside_tree():
 					_tiles_root.remove_child(tile_n)
 					tile_n.free()
@@ -551,6 +733,11 @@ func _extract_crumbled_and_fallen_visuals(events: Array[CBTypes.TurnEvent]) -> v
 				_tile_nodes.erase(tc)
 				if t_node == null or not is_instance_valid(t_node):
 					continue
+				if _moved_away_tree_cells.has(tc):
+					var old_tv2: Node3D = t_node.get_node_or_null("TreeVisual") as Node3D
+					if old_tv2 != null and is_instance_valid(old_tv2):
+						t_node.remove_child(old_tv2)
+						old_tv2.free()
 				if not is_inside_tree():
 					_tiles_root.remove_child(t_node)
 					t_node.free()
@@ -595,11 +782,135 @@ func _extract_crumbled_and_fallen_visuals(events: Array[CBTypes.TurnEvent]) -> v
 			_register_tween(tw_e)
 
 
+func _has_tree_node_at(cell: Vector2i) -> bool:
+	if _tree_prop_specs.has(cell):
+		return true
+	if _tile_nodes.has(cell):
+		var tn: Node3D = _tile_nodes[cell] as Node3D
+		if tn != null and is_instance_valid(tn) and int(tn.get_meta("tile_type", -1)) == int(CBTypes.TileType.TREE):
+			return not _moved_away_tree_cells.has(cell)
+	return false
+
+
+func _propagate_tree_prop_specs(state: CBWorldState, events: Array[CBTypes.TurnEvent]) -> void:
+	_falling_tree_specs.clear()
+	_moved_away_tree_cells.clear()
+	_tree_moved_to_cells.clear()
+	for ev: CBTypes.TurnEvent in events:
+		match ev.type:
+			CBTypes.EventType.SWAP_EXECUTED:
+				var a: Vector2i = ev.pos
+				var b: Vector2i = ev.target
+				var had_a_tree: bool = _has_tree_node_at(a)
+				var had_b_tree: bool = _has_tree_node_at(b)
+				if had_a_tree:
+					_tree_moved_to_cells[b] = true
+				if had_b_tree:
+					_tree_moved_to_cells[a] = true
+				if had_a_tree and not had_b_tree:
+					_moved_away_tree_cells[a] = true
+				elif had_b_tree and not had_a_tree:
+					_moved_away_tree_cells[b] = true
+				var has_a: bool = _tree_prop_specs.has(a)
+				var has_b: bool = _tree_prop_specs.has(b)
+				var spec_a: Dictionary = (_tree_prop_specs[a] as Dictionary).duplicate() if has_a else {}
+				var spec_b: Dictionary = (_tree_prop_specs[b] as Dictionary).duplicate() if has_b else {}
+				if has_b:
+					_tree_prop_specs[a] = spec_b
+				else:
+					_tree_prop_specs.erase(a)
+				if has_a:
+					_tree_prop_specs[b] = spec_a
+				else:
+					_tree_prop_specs.erase(b)
+			CBTypes.EventType.TREE_PUSHED:
+				_moved_away_tree_cells[ev.pos] = true
+				_tree_moved_to_cells[ev.target] = true
+				if _tree_prop_specs.has(ev.pos):
+					_tree_prop_specs[ev.target] = (_tree_prop_specs[ev.pos] as Dictionary).duplicate()
+					_tree_prop_specs.erase(ev.pos)
+			CBTypes.EventType.TREE_FELL_ABYSS:
+				_moved_away_tree_cells[ev.pos] = true
+				if _tree_prop_specs.has(ev.pos):
+					_falling_tree_specs[ev.pos] = (_tree_prop_specs[ev.pos] as Dictionary).duplicate()
+					_tree_prop_specs.erase(ev.pos)
+			CBTypes.EventType.ROW_SHIFTED:
+				var shift_cells: Array = ev.extra.get("cells", [])
+				var dist: int = clampi(int(ev.extra.get("distance", 1)), 1, 3)
+				var ev_ldirs: Dictionary = ev.extra.get("lane_dirs", {})
+				var horiz_ev: bool = (ev.dir.x != 0)
+				var moved_specs: Dictionary = {}
+				for sc_v: Variant in shift_cells:
+					var sc: Vector2i = sc_v as Vector2i
+					if _has_tree_node_at(sc) and (not state.grid.has(sc) or int(state.grid[sc]) != int(CBTypes.TileType.TREE)):
+						_moved_away_tree_cells[sc] = true
+					if not _tree_prop_specs.has(sc):
+						continue
+					var p_ev: int = sc.y if horiz_ev else sc.x
+					var d_ev: Vector2i = (ev_ldirs[p_ev] as Vector2i) if ev_ldirs.has(p_ev) else ev.dir
+					var dst_c: Vector2i = sc + d_ev * dist
+					moved_specs[dst_c] = (_tree_prop_specs[sc] as Dictionary).duplicate()
+					_tree_prop_specs.erase(sc)
+				for dk: Variant in moved_specs.keys():
+					var dst_c2: Vector2i = dk as Vector2i
+					if state.grid.has(dst_c2) and int(state.grid[dst_c2]) == int(CBTypes.TileType.TREE):
+						_tree_prop_specs[dst_c2] = moved_specs[dst_c2]
+			CBTypes.EventType.ARENA_COMPRESSED:
+				var crushed: Array = ev.extra.get("crushed_cells", [])
+				for cc_v: Variant in crushed:
+					_tree_prop_specs.erase(cc_v as Vector2i)
+				var comp_moved: Array = ev.extra.get("moved_cells", [])
+				var c_steps: int = clampi(int(ev.extra.get("steps", 1)), 1, 3)
+				var shift_vec: Vector2i = ev.extra.get("shift_vec", ev.dir * c_steps) as Vector2i
+				var comp_specs: Dictionary = {}
+				for dst_v: Variant in comp_moved:
+					var dst_c: Vector2i = dst_v as Vector2i
+					var src_c: Vector2i = dst_c - shift_vec
+					if _tree_prop_specs.has(src_c):
+						comp_specs[dst_c] = (_tree_prop_specs[src_c] as Dictionary).duplicate()
+						_tree_prop_specs.erase(src_c)
+				for dk_c: Variant in comp_specs.keys():
+					var dst_c3: Vector2i = dk_c as Vector2i
+					if state.grid.has(dst_c3) and int(state.grid[dst_c3]) == int(CBTypes.TileType.TREE):
+						_tree_prop_specs[dst_c3] = comp_specs[dst_c3]
+			CBTypes.EventType.ARENA_SPLIT:
+				var sp_neg: Array = ev.extra.get("neg_cells", [])
+				var sp_pos: Array = ev.extra.get("pos_cells", [])
+				var split_specs: Dictionary = {}
+				for nv: Variant in sp_neg:
+					var dst_n: Vector2i = nv as Vector2i
+					var src_n: Vector2i = dst_n + ev.dir
+					if _tree_prop_specs.has(src_n):
+						split_specs[dst_n] = (_tree_prop_specs[src_n] as Dictionary).duplicate()
+						_tree_prop_specs.erase(src_n)
+				for pv: Variant in sp_pos:
+					var dst_p: Vector2i = pv as Vector2i
+					var src_p: Vector2i = dst_p - ev.dir
+					if _tree_prop_specs.has(src_p):
+						split_specs[dst_p] = (_tree_prop_specs[src_p] as Dictionary).duplicate()
+						_tree_prop_specs.erase(src_p)
+				for dk_s: Variant in split_specs.keys():
+					var dst_s: Vector2i = dk_s as Vector2i
+					if state.grid.has(dst_s) and int(state.grid[dst_s]) == int(CBTypes.TileType.TREE):
+						_tree_prop_specs[dst_s] = split_specs[dst_s]
+			CBTypes.EventType.TILES_CRUMBLED, CBTypes.EventType.ARENA_TORN:
+				var raw_cells: Array = ev.extra.get("cells", [])
+				for c_v: Variant in raw_cells:
+					var c_er: Vector2i = c_v as Vector2i
+					if _tree_prop_specs.has(c_er):
+						_falling_tree_specs[c_er] = (_tree_prop_specs[c_er] as Dictionary).duplicate()
+					_tree_prop_specs.erase(c_er)
+			CBTypes.EventType.OBSTACLE_DESTROYED:
+				_moved_away_tree_cells[ev.pos] = true
+				_tree_prop_specs.erase(ev.pos)
+
+
 func _sync_tiles_to_state(state: CBWorldState) -> void:
 	var existing_keys: Array[Variant] = _tile_nodes.keys()
 	for key: Variant in existing_keys:
 		var cell: Vector2i = key as Vector2i
 		if not state.grid.has(cell):
+			_tree_prop_specs.erase(cell)
 			var old_n: Node3D = _tile_nodes[cell] as Node3D
 			_tile_nodes.erase(cell)
 			if old_n != null and is_instance_valid(old_n):
@@ -610,20 +921,33 @@ func _sync_tiles_to_state(state: CBWorldState) -> void:
 		var cell: Vector2i = key as Vector2i
 		var tile_type: int = int(state.grid[cell])
 		var cell_biome: CBTypes.Biome = state.get_visual_biome(cell)
+		var prop_spec: Dictionary = {}
+		var want_spec_key: String = ""
+		if tile_type == int(CBTypes.TileType.TREE) and cell_biome == CBTypes.Biome.FOREST and state.stage != CBTypes.Stage.INTERMISSION_FIELD:
+			if _tree_prop_specs.has(cell):
+				prop_spec = _tree_prop_specs[cell] as Dictionary
+			else:
+				prop_spec = CBForestVisuals.get_cell_tree_prop_spec(cell, state.window_shape_seed)
+				_tree_prop_specs[cell] = prop_spec
+			want_spec_key = CBForestVisuals.get_prop_spec_key(prop_spec)
+		else:
+			_tree_prop_specs.erase(cell)
 		var needs_rebuild: bool = true
 		if _tile_nodes.has(cell):
 			var cur_n: Node3D = _tile_nodes[cell] as Node3D
 			if cur_n != null and is_instance_valid(cur_n) and int(cur_n.get_meta("tile_type", -1)) == tile_type and int(cur_n.get_meta("tile_biome", -1)) == int(cell_biome):
-				needs_rebuild = false
+				if want_spec_key == "" or String(cur_n.get_meta("prop_spec_key", "")) == want_spec_key:
+					needs_rebuild = false
 		if needs_rebuild:
 			if _tile_nodes.has(cell):
 				var rem: Node3D = _tile_nodes[cell] as Node3D
 				if rem != null and is_instance_valid(rem):
 					_tiles_root.remove_child(rem)
 					rem.free()
-			var fresh: Node3D = CBMeshFactory.create_tile_node(tile_type, state.stage, cell_biome)
+			var fresh: Node3D = CBMeshFactory.create_tile_node(tile_type, state.stage, cell_biome, cell, state.grid, state.window_shape_seed, prop_spec)
 			fresh.set_meta("tile_type", tile_type)
 			fresh.set_meta("tile_biome", int(cell_biome))
+			_apply_orbit_to_tile_node(fresh, _camera_yaw_deg)
 			fresh.position = CBMeshFactory.tile_to_world(cell)
 			_tiles_root.add_child(fresh)
 			_tile_nodes[cell] = fresh
@@ -705,15 +1029,22 @@ func _animate_events(state: CBWorldState, events: Array[CBTypes.TurnEvent]) -> v
 					player_animated = true
 					_animate_player_jump(target_world)
 					_ripple_tile(state.player_pos)
+				if ev.dir != Vector2i.ZERO and (ev.type == CBTypes.EventType.PLAYER_STEP or ev.target == state.player_pos or ev.cause_id == CBTypes.CauseId.NONE):
+					_set_player_direction(ev.dir)
 				if ev.type == CBTypes.EventType.ENEMY_KILLED:
+					if ev.target == state.player_pos or (ev.cause_id == CBTypes.CauseId.NONE and ev.dir != Vector2i.ZERO):
+						_play_player_hit()
 					_hitstop_timer = maxf(_hitstop_timer, 0.07)
 					_shake_strength = maxf(_shake_strength, 0.11)
 					_spawn_spark_burst(CBMeshFactory.tile_to_world(ev.target, 0.45), CBPalette.ENEMY)
 			CBTypes.EventType.PLAYER_BUMPED_WALL, CBTypes.EventType.PLAYER_BUMPED_TREE:
 				player_animated = true
+				if ev.dir != Vector2i.ZERO:
+					_set_player_direction(ev.dir)
+				_play_player_hit()
 				_animate_player_bump(ev.dir, target_world)
 				if ev.type == CBTypes.EventType.PLAYER_BUMPED_TREE:
-					_shake_tree(ev.target)
+					_shake_tree(ev.target, ev.dir)
 			CBTypes.EventType.TILES_GROWN:
 				var raw_grown: Array = ev.extra.get("cells", [])
 				for g_var: Variant in raw_grown:
@@ -732,6 +1063,10 @@ func _animate_events(state: CBWorldState, events: Array[CBTypes.TurnEvent]) -> v
 					tw_g.parallel().tween_property(g_node, "scale", Vector3.ONE, 0.22).set_delay(gd).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 					_register_tween(tw_g)
 			CBTypes.EventType.ENEMY_HIT, CBTypes.EventType.TREE_HIT_ENEMY, CBTypes.EventType.ENEMY_FRIENDLY_FIRE:
+				if ev.type == CBTypes.EventType.ENEMY_HIT and ev.pos == state.player_pos and not bool(ev.extra.get("backfire", false)):
+					if ev.dir != Vector2i.ZERO:
+						_set_player_direction(ev.dir)
+					_play_player_hit()
 				if ev.type == CBTypes.EventType.ENEMY_HIT and ev.cause_id == CBTypes.CauseId.NONE and not bool(ev.extra.get("backfire", false)):
 					player_animated = true
 					_animate_player_bump(ev.dir, target_world)
@@ -760,9 +1095,9 @@ func _animate_events(state: CBWorldState, events: Array[CBTypes.TurnEvent]) -> v
 								tw.tween_property(en, "scale", Vector3.ONE, 0.08)
 						_register_tween(tw)
 			CBTypes.EventType.SWAP_EXECUTED:
-				_animate_swap_arc(ev.pos, ev.target)
+				_animate_swap_arc(ev.pos, ev.target, state.biome)
 			CBTypes.EventType.TREE_PUSHED:
-				_animate_tree_push_flight(ev.pos, ev.target, ev.dir)
+				_animate_tree_push_flight(ev.pos, ev.target, ev.dir, state.biome)
 				_shake_strength = maxf(_shake_strength, 0.07 * float(anim_config.get("shake_scale", 1.0)))
 			CBTypes.EventType.TREE_FELL_ABYSS:
 				_spawn_falling_tree_fx(ev.pos, ev.target, ev.dir, state.biome)
@@ -867,6 +1202,7 @@ func _animate_events(state: CBWorldState, events: Array[CBTypes.TurnEvent]) -> v
 			CBTypes.EventType.PLAYER_DAMAGED:
 				_hitstop_timer = maxf(_hitstop_timer, 0.07)
 				_shake_strength = maxf(_shake_strength, 0.16)
+				_play_player_hit()
 				_flash_player()
 			CBTypes.EventType.BOSS_HAND_SLAM:
 				var epi: Vector2i = ev.extra.get("epicenter", ev.pos) as Vector2i
@@ -907,7 +1243,9 @@ func _spawn_falling_tree_fx(
 ) -> void:
 	if not is_inside_tree():
 		return
-	var dummy_tile: Node3D = CBMeshFactory.create_tile_node(int(CBTypes.TileType.TREE), CBTypes.Stage.ON_GAME, biome)
+	var saved_spec: Dictionary = _falling_tree_specs.get(from_cell, {}) as Dictionary
+	var dummy_tile: Node3D = CBMeshFactory.create_tile_node(int(CBTypes.TileType.TREE), CBTypes.Stage.ON_GAME, biome, from_cell, {}, 0, saved_spec)
+	_apply_orbit_to_tile_node(dummy_tile, _camera_yaw_deg)
 	var tree_visual: Node3D = dummy_tile.get_node_or_null("TreeVisual") as Node3D
 	if tree_visual == null:
 		dummy_tile.free()
@@ -918,12 +1256,24 @@ func _spawn_falling_tree_fx(
 	tree_visual.position = CBMeshFactory.tile_to_world(from_cell)
 	_fx_root.add_child(tree_visual)
 
+	var is_25d_sprite: bool = (tree_visual.get_node_or_null("ForestProp") != null)
+	if is_25d_sprite:
+		CBForestVisuals.set_prop_lich_hold(tree_visual, true, 1.0)
+
 	var edge_world: Vector3 = CBMeshFactory.tile_to_world(edge_cell) + Vector3(float(dir.x), 0.0, float(dir.y)) * 0.95
 	var fall_world: Vector3 = edge_world + Vector3(float(dir.x) * 0.65, -9.5, float(dir.y) * 0.65)
 	var tw: Tween = create_tween()
 	tw.tween_property(tree_visual, "position", edge_world, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_property(tree_visual, "position", fall_world, 0.34).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.parallel().tween_property(tree_visual, "rotation_degrees:z", 48.0 if dir.x <= 0 else -48.0, 0.34)
+	if is_25d_sprite:
+		var s_dir: Vector2i = CBTypes.rotate_input_dir(dir, posmod(-_camera_side, 4))
+		var fall_deg: float = -34.0 if s_dir.x >= 0 else 34.0
+		var yaw_rad: float = deg_to_rad(_camera_yaw_deg)
+		var fall_rot := Vector3(sin(yaw_rad), 0.0, cos(yaw_rad)) * fall_deg
+		tw.parallel().tween_property(tree_visual, "rotation_degrees", fall_rot, 0.34)
+		tw.parallel().tween_property(tree_visual, "scale", Vector3(0.75, 0.75, 0.75), 0.34)
+	else:
+		tw.parallel().tween_property(tree_visual, "rotation_degrees:z", 48.0 if dir.x <= 0 else -48.0, 0.34)
 	tw.tween_callback(func() -> void:
 		if is_instance_valid(tree_visual):
 			if tree_visual.get_parent() == _fx_root:
@@ -950,8 +1300,91 @@ func play_floor_wave(epicenter: Vector2i, strength: float = 0.35) -> void:
 		_register_tween(tw)
 
 
-func _animate_tree_push_flight(from_cell: Vector2i, to_cell: Vector2i, dir: Vector2i) -> void:
-	if not is_inside_tree() or not _tile_nodes.has(to_cell):
+func _spawn_moved_tree_abyss_fx(
+	src: Vector2i,
+	dst: Vector2i,
+	dir: Vector2i,
+	biome: CBTypes.Biome,
+	is_swap_arc: bool
+) -> void:
+	if not is_inside_tree():
+		return
+	var saved_spec: Dictionary = _falling_tree_specs.get(dst, {}) as Dictionary
+	var dummy_tile: Node3D = CBMeshFactory.create_tile_node(int(CBTypes.TileType.TREE), CBTypes.Stage.ON_GAME, biome, dst, {}, 0, saved_spec)
+	_apply_orbit_to_tile_node(dummy_tile, _camera_yaw_deg)
+	var tree_visual: Node3D = dummy_tile.get_node_or_null("TreeVisual") as Node3D
+	if tree_visual == null:
+		dummy_tile.free()
+		return
+	dummy_tile.remove_child(tree_visual)
+	dummy_tile.free()
+
+	var start_world: Vector3 = CBMeshFactory.tile_to_world(src)
+	var dst_world: Vector3 = CBMeshFactory.tile_to_world(dst)
+	tree_visual.position = start_world
+	_fx_root.add_child(tree_visual)
+	CBForestVisuals.set_prop_lich_hold(tree_visual, true, 1.0)
+
+	var dur: float = 0.17
+	if is_swap_arc:
+		dur = get_anim_dur("swap_arc_dur", 0.17)
+	else:
+		var tiles_dist: int = maxi(1, CBTypes.manhattan(src, dst))
+		dur = clampf(
+			float(tiles_dist) * get_anim_dur("tree_push_dur_per_tile", 0.055),
+			get_anim_dur("tree_push_min_dur", 0.11),
+			get_anim_dur("tree_push_max_dur", 0.22)
+		)
+	var half_dur: float = dur * 0.5
+	var arc_h: float = float(anim_config.get("swap_arc_height", 0.72)) if is_swap_arc else 0.22
+	var is_25d_sprite: bool = (tree_visual.get_node_or_null("ForestProp") != null)
+	var move_dir: Vector2i = dir if dir != Vector2i.ZERO else Vector2i(signi(dst.x - src.x), signi(dst.y - src.y))
+	var s_dir: Vector2i = CBTypes.rotate_input_dir(move_dir, posmod(-_camera_side, 4))
+	var yaw_rad: float = deg_to_rad(_camera_yaw_deg)
+	var lean_deg: float = clampf(float(-s_dir.x) * 10.0, -10.0, 10.0)
+	var lean_rot := Vector3(sin(yaw_rad), 0.0, cos(yaw_rad)) * lean_deg
+
+	var tw_y: Tween = create_tween()
+	tw_y.tween_property(tree_visual, "position:y", arc_h, half_dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw_y.tween_property(tree_visual, "position:y", 0.0, half_dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw_y.tween_callback(func() -> void:
+		if is_instance_valid(tree_visual):
+			CBForestVisuals.stop_lich_lift_particles(tree_visual)
+	)
+	tw_y.tween_property(tree_visual, "position:y", -9.5, 0.34).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_register_tween(tw_y)
+
+	var tw: Tween = create_tween()
+	tw.tween_property(tree_visual, "position:x", dst_world.x, dur).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	tw.parallel().tween_property(tree_visual, "position:z", dst_world.z, dur).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	if is_25d_sprite:
+		tw.parallel().tween_property(tree_visual, "rotation_degrees", lean_rot, dur)
+		var fall_deg: float = -34.0 if s_dir.x >= 0 else 34.0
+		var fall_rot := Vector3(sin(yaw_rad), 0.0, cos(yaw_rad)) * fall_deg
+		tw.tween_property(tree_visual, "rotation_degrees", fall_rot, 0.34)
+		tw.parallel().tween_property(tree_visual, "scale", Vector3(0.72, 0.72, 0.72), 0.34)
+	else:
+		tw.tween_property(tree_visual, "rotation_degrees:z", 48.0 if move_dir.x <= 0 else -48.0, 0.34)
+		tw.parallel().tween_property(tree_visual, "scale", Vector3(0.72, 0.72, 0.72), 0.34)
+	tw.tween_callback(func() -> void:
+		if is_instance_valid(tree_visual):
+			if tree_visual.get_parent() == _fx_root:
+				_fx_root.remove_child(tree_visual)
+			tree_visual.free()
+	)
+	_register_tween(tw)
+
+
+func _animate_tree_push_flight(
+	from_cell: Vector2i,
+	to_cell: Vector2i,
+	dir: Vector2i,
+	biome: CBTypes.Biome = CBTypes.Biome.FOREST
+) -> void:
+	if not is_inside_tree():
+		return
+	if not _tile_nodes.has(to_cell):
+		_spawn_moved_tree_abyss_fx(from_cell, to_cell, dir, biome, false)
 		return
 	var tile_n: Node3D = _tile_nodes[to_cell] as Node3D
 	if tile_n == null or not is_instance_valid(tile_n):
@@ -968,21 +1401,67 @@ func _animate_tree_push_flight(from_cell: Vector2i, to_cell: Vector2i, dir: Vect
 		get_anim_dur("tree_push_max_dur", 0.22)
 	)
 	var half_dur: float = dur * 0.5
+	var is_25d_sprite: bool = (tree_v.get_node_or_null("ForestProp") != null)
 	tree_v.position = start_local
-	tree_v.rotation_degrees = Vector3(float(dir.y) * 14.0, 0.0, float(-dir.x) * 14.0)
-	var tw: Tween = create_tween()
-	tw.tween_property(tree_v, "position:x", 0.0, dur).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tw.parallel().tween_property(tree_v, "position:z", 0.0, dur).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tw.parallel().tween_property(tree_v, "position:y", 0.18, half_dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.parallel().tween_property(tree_v, "rotation_degrees", Vector3.ZERO, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_property(tree_v, "position:y", 0.0, half_dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.tween_property(tree_v, "scale", Vector3(1.12, 0.86, 1.12), 0.045)
-	tw.tween_property(tree_v, "scale", Vector3.ONE, 0.06)
-	_register_tween(tw)
+
+	if is_25d_sprite:
+		var token: int = _begin_lich_flight(tree_v)
+		var s_dir: Vector2i = CBTypes.rotate_input_dir(dir, posmod(-_camera_side, 4))
+		var lean_deg: float = clampf(float(-s_dir.x) * 12.0, -12.0, 12.0)
+		var yaw_rad: float = deg_to_rad(_camera_yaw_deg)
+		var lean_rot := Vector3(sin(yaw_rad), 0.0, cos(yaw_rad)) * lean_deg
+		tree_v.rotation_degrees = lean_rot
+		tree_v.scale = Vector3(0.92, 1.12, 1.0)
+
+		var tw_y: Tween = create_tween()
+		tw_y.tween_property(tree_v, "position:y", 0.20, half_dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw_y.tween_property(tree_v, "position:y", 0.0, half_dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		_register_tween(tw_y)
+
+		var tw: Tween = create_tween()
+		tw.tween_property(tree_v, "position:x", 0.0, dur).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(tree_v, "position:z", 0.0, dur).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(tree_v, "rotation_degrees", Vector3.ZERO, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(tree_v, "scale", Vector3(1.14, 0.86, 1.0), 0.045)
+		tw.tween_property(tree_v, "scale", Vector3.ONE, 0.06)
+		tw.tween_callback(func() -> void:
+			_end_lich_flight(tree_v, to_cell, token)
+			if is_instance_valid(tile_n) and is_instance_valid(tree_v) and _fx_root != null:
+				var prop_cat: String = String(tree_v.get_meta("prop_category", "trees"))
+				if prop_cat == "rocks":
+					var chips: CPUParticles3D = CBForestVisuals.create_rock_chip_particles(Vector3(float(-dir.x), 0.45, float(-dir.y)))
+					chips.position += tile_n.position
+					_fx_root.add_child(chips)
+					chips.emitting = true
+					chips.finished.connect(chips.queue_free)
+				elif tree_v.get_node_or_null("AmbientLeaves") != null:
+					var is_ny: bool = bool(tree_v.get_meta("is_new_year_tree", false))
+					var burst: CPUParticles3D = CBForestVisuals.create_leaf_particles(true, is_ny)
+					burst.position += tile_n.position
+					_fx_root.add_child(burst)
+					burst.emitting = true
+					burst.finished.connect(burst.queue_free)
+		)
+		_register_tween(tw)
+	else:
+		var token3d: int = _begin_lich_flight(tree_v)
+		tree_v.rotation_degrees = Vector3(float(dir.y) * 14.0, 0.0, float(-dir.x) * 14.0)
+		var tw3d: Tween = create_tween()
+		tw3d.tween_property(tree_v, "position:x", 0.0, dur).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tw3d.parallel().tween_property(tree_v, "position:z", 0.0, dur).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tw3d.parallel().tween_property(tree_v, "position:y", 0.18, half_dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw3d.parallel().tween_property(tree_v, "rotation_degrees", Vector3.ZERO, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw3d.tween_property(tree_v, "position:y", 0.0, half_dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw3d.tween_property(tree_v, "scale", Vector3(1.12, 0.86, 1.12), 0.045)
+		tw3d.tween_property(tree_v, "scale", Vector3.ONE, 0.06)
+		tw3d.tween_callback(func() -> void:
+			_end_lich_flight(tree_v, to_cell, token3d)
+		)
+		_register_tween(tw3d)
 	_spawn_spark_burst(CBMeshFactory.tile_to_world(to_cell, 0.25), CBPalette.TELEGRAPH_DANGER_ACCENT)
 
 
-func _animate_swap_arc(cell_a: Vector2i, cell_b: Vector2i) -> void:
+func _animate_swap_arc(cell_a: Vector2i, cell_b: Vector2i, biome: CBTypes.Biome = CBTypes.Biome.FOREST) -> void:
 	if not is_inside_tree():
 		return
 	var dur: float = get_anim_dur("swap_arc_dur", 0.17)
@@ -993,6 +1472,8 @@ func _animate_swap_arc(cell_a: Vector2i, cell_b: Vector2i) -> void:
 		var src: Vector2i = pair[0] as Vector2i
 		var dst: Vector2i = pair[1] as Vector2i
 		if not _tile_nodes.has(dst):
+			if _tree_moved_to_cells.has(dst):
+				_spawn_moved_tree_abyss_fx(src, dst, Vector2i.ZERO, biome, true)
 			continue
 		var tile_n: Node3D = _tile_nodes[dst] as Node3D
 		if tile_n == null or not is_instance_valid(tile_n):
@@ -1002,18 +1483,49 @@ func _animate_swap_arc(cell_a: Vector2i, cell_b: Vector2i) -> void:
 			_pop_tile(dst)
 			continue
 		var start_local: Vector3 = CBMeshFactory.tile_to_world(src) - CBMeshFactory.tile_to_world(dst)
+		var is_25d_sprite: bool = (tree_v.get_node_or_null("ForestProp") != null)
 		tree_v.position = start_local
-		var tw: Tween = create_tween()
-		tw.tween_property(tree_v, "position:x", 0.0, dur).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
-		tw.parallel().tween_property(tree_v, "position:z", 0.0, dur).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
-		tw.parallel().tween_property(tree_v, "position:y", arc_h, half_dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		tw.parallel().tween_property(tree_v, "rotation_degrees:y", 180.0, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
-		tw.tween_property(tree_v, "position:y", 0.0, half_dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		tw.tween_callback(func() -> void:
-			if is_instance_valid(tree_v):
-				tree_v.rotation_degrees.y = 0.0
-		)
-		_register_tween(tw)
+
+		if is_25d_sprite:
+			var token: int = _begin_lich_flight(tree_v)
+			var move_world: Vector2i = dst - src
+			var s_delta: Vector2i = CBTypes.rotate_input_dir(Vector2i(signi(move_world.x), signi(move_world.y)), posmod(-_camera_side, 4))
+			var lean_deg: float = clampf(float(-s_delta.x) * 10.0, -10.0, 10.0)
+			var yaw_rad: float = deg_to_rad(_camera_yaw_deg)
+			var lean_rot := Vector3(sin(yaw_rad), 0.0, cos(yaw_rad)) * lean_deg
+			tree_v.rotation_degrees = Vector3.ZERO
+			tree_v.scale = Vector3(0.92, 1.12, 1.0)
+
+			var tw_y: Tween = create_tween()
+			tw_y.tween_property(tree_v, "position:y", arc_h, half_dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			tw_y.tween_property(tree_v, "position:y", 0.0, half_dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			_register_tween(tw_y)
+
+			var tw: Tween = create_tween()
+			tw.tween_property(tree_v, "position:x", 0.0, dur).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+			tw.parallel().tween_property(tree_v, "position:z", 0.0, dur).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+			tw.parallel().tween_property(tree_v, "rotation_degrees", lean_rot, half_dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			tw.tween_property(tree_v, "rotation_degrees", Vector3.ZERO, 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			tw.parallel().tween_property(tree_v, "scale", Vector3(1.14, 0.86, 1.0), 0.045)
+			tw.tween_property(tree_v, "scale", Vector3.ONE, 0.06)
+			tw.tween_callback(func() -> void:
+				_end_lich_flight(tree_v, dst, token)
+			)
+			_register_tween(tw)
+		else:
+			var token3d: int = _begin_lich_flight(tree_v)
+			var tw3d: Tween = create_tween()
+			tw3d.tween_property(tree_v, "position:x", 0.0, dur).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+			tw3d.parallel().tween_property(tree_v, "position:z", 0.0, dur).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+			tw3d.parallel().tween_property(tree_v, "position:y", arc_h, half_dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			tw3d.parallel().tween_property(tree_v, "rotation_degrees:y", 180.0, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+			tw3d.tween_property(tree_v, "position:y", 0.0, half_dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			tw3d.tween_callback(func() -> void:
+				if is_instance_valid(tree_v):
+					tree_v.rotation_degrees.y = 0.0
+				_end_lich_flight(tree_v, dst, token3d)
+			)
+			_register_tween(tw3d)
 
 
 func _animate_player_jump(target_world: Vector3) -> void:
@@ -1037,7 +1549,7 @@ func _animate_player_bump(dir: Vector2i, base: Vector3) -> void:
 	_register_tween(tw)
 
 
-func _shake_tree(cell: Vector2i) -> void:
+func _shake_tree(cell: Vector2i, bump_dir: Vector2i = Vector2i.ZERO) -> void:
 	if not _tile_nodes.has(cell):
 		return
 	var tile_n: Node3D = _tile_nodes[cell] as Node3D
@@ -1051,6 +1563,25 @@ func _shake_tree(cell: Vector2i) -> void:
 	tw.tween_property(tree_v, "rotation_degrees:z", -7.0, 0.04)
 	tw.tween_property(tree_v, "rotation_degrees:z", 0.0, 0.05)
 	_register_tween(tw)
+	if _fx_root == null:
+		return
+	var prop_cat: String = String(tree_v.get_meta("prop_category", "trees"))
+	if prop_cat == "rocks":
+		var toward_player := Vector3(float(-bump_dir.x), 0.45, float(-bump_dir.y))
+		var chips: CPUParticles3D = CBForestVisuals.create_rock_chip_particles(toward_player)
+		chips.position += tile_n.position
+		_fx_root.add_child(chips)
+		chips.emitting = true
+		chips.finished.connect(chips.queue_free)
+	elif tree_v.get_node_or_null("AmbientLeaves") != null:
+		var is_ny: bool = bool(tree_v.get_meta("is_new_year_tree", false))
+		var burst: CPUParticles3D = CBForestVisuals.create_leaf_particles(true, is_ny)
+		burst.position += tile_n.position
+		_fx_root.add_child(burst)
+		burst.emitting = true
+		burst.finished.connect(burst.queue_free)
+		if is_ny:
+			CBForestVisuals.trigger_winter_palette(self)
 
 
 func _ripple_tile(cell: Vector2i) -> void:
@@ -1096,7 +1627,39 @@ func _flash_enemy(enemy_id: int) -> void:
 	_register_tween(tw)
 
 
+func _get_screen_move_dir() -> Vector2i:
+	return CBTypes.rotate_input_dir(_player_move_dir, posmod(-_camera_side, 4))
+
+
+func _get_hero_scarf_anchor() -> Vector3:
+	return CBHeroVisuals.get_scarf_anchor(_player_node, _get_screen_move_dir(), _camera_yaw_deg)
+
+
+func _set_player_direction(dir: Vector2i) -> void:
+	if dir == Vector2i.ZERO:
+		return
+	_player_move_dir = dir
+	var screen_dir: Vector2i = _get_screen_move_dir()
+	if screen_dir.x != 0:
+		_player_facing_left = (screen_dir.x < 0)
+	if _player_hit_tween != null and is_instance_valid(_player_hit_tween) and _player_hit_tween.is_running():
+		return
+	CBHeroVisuals.apply_idle_state(_player_node, screen_dir)
+
+
+func _play_player_hit() -> void:
+	if _player_hit_tween != null and is_instance_valid(_player_hit_tween):
+		_player_hit_tween.kill()
+	_player_hit_tween = CBHeroVisuals.play_hit_state(_player_node, _get_screen_move_dir(), self)
+	if _player_hit_tween != null:
+		_register_tween(_player_hit_tween)
+
+
 func _flash_player() -> void:
+	var tw_s: Tween = CBHeroVisuals.flash_player(_player_node, _hero_scarf, self)
+	if tw_s != null:
+		_register_tween(tw_s)
+		return
 	var body: MeshInstance3D = _player_node.get_node_or_null("Body") as MeshInstance3D
 	if body == null:
 		return

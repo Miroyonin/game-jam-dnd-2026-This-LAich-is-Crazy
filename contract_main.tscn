@@ -1,4 +1,4 @@
-[gd_scene load_steps=14 format=3]
+[gd_scene load_steps=16 format=3]
 
 [ext_resource type="Script" path="res://scripts/presentation/cb_master_controller.gd" id="1_master"]
 [ext_resource type="Script" path="res://scripts/presentation/cb_input_gateway.gd" id="2_input"]
@@ -11,6 +11,7 @@
 [ext_resource type="Script" path="res://scripts/presentation/cb_lich_voice.gd" id="9_voice"]
 [ext_resource type="Script" path="res://scripts/presentation/cb_stage_director.gd" id="10_director"]
 [ext_resource type="Script" path="res://scripts/presentation/cb_main_menu_ui.gd" id="11_menu"]
+[ext_resource type="Shader" path="res://shaders/cb_pixelate_crt.gdshader" id="12_pixcrt"]
 
 [sub_resource type="Environment" id="Environment_contract_abyss"]
 background_mode = 1
@@ -20,6 +21,16 @@ ambient_light_color = Color(0.45, 0.43, 0.50, 1)
 ambient_light_energy = 0.72
 
 [sub_resource type="CameraAttributesPractical" id="CameraAttributesPractical_contract"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_pixcrt"]
+shader = ExtResource("12_pixcrt")
+shader_parameter/u_pixel_size = 2.0
+shader_parameter/u_enabled = 1.0
+shader_parameter/u_crt_strength = 0.35
+shader_parameter/u_curvature = 0.03
+shader_parameter/u_aberration = 0.0008
+shader_parameter/u_scanline_strength = 0.14
+shader_parameter/u_vignette = 0.2
 
 [node name="ContractMain" type="Node3D"]
 script = ExtResource("1_master")
@@ -51,6 +62,18 @@ script = ExtResource("4_lich")
 
 [node name="SfxPlayer" type="Node" parent="."]
 script = ExtResource("5_sfx")
+
+[node name="PixelPostProcess" type="CanvasLayer" parent="."]
+layer = 0
+
+[node name="PixelateRect" type="ColorRect" parent="PixelPostProcess"]
+material = SubResource("ShaderMaterial_pixcrt")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
 
 [node name="MinimalHud" type="CanvasLayer" parent="."]
 script = ExtResource("6_hud")

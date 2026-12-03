@@ -9,25 +9,20 @@ static func tile_to_world(cell: Vector2i, y: float = 0.0) -> Vector3:
 
 
 static func create_player_node() -> Node3D:
-	var root := Node3D.new()
-	root.name = "PlayerCube"
-	var mesh_inst := MeshInstance3D.new()
-	mesh_inst.name = "Body"
-	var box := BoxMesh.new()
-	box.size = Vector3(0.62, 0.72, 0.62)
-	mesh_inst.mesh = box
-	mesh_inst.position = Vector3(0.0, 0.36, 0.0)
-	mesh_inst.material_override = CBPalette.make_mat(CBPalette.PLAYER, 0.20)
-	root.add_child(mesh_inst)
-	return root
+	return CBHeroVisuals.create_player_rig()
 
 
 static func create_tile_node(
 	tile_type: int,
 	stage: CBTypes.Stage,
-	biome: CBTypes.Biome = CBTypes.Biome.FOREST
+	biome: CBTypes.Biome = CBTypes.Biome.FOREST,
+	cell: Vector2i = Vector2i.ZERO,
+	grid: Dictionary = {},
+	seed_val: int = 0,
+	prop_spec_override: Dictionary = {}
 ) -> Node3D:
 	var root := Node3D.new()
+	var use_forest_visuals: bool = (biome == CBTypes.Biome.FOREST and stage != CBTypes.Stage.INTERMISSION_FIELD)
 	var floor_color: Color = CBPalette.FLOOR_FOREST
 	if stage == CBTypes.Stage.INTERMISSION_FIELD:
 		floor_color = CBPalette.FLOOR_INTERMISSION
@@ -42,12 +37,42 @@ static func create_tile_node(
 
 	var floor_mesh := MeshInstance3D.new()
 	floor_mesh.name = "Floor"
-	var floor_box := BoxMesh.new()
-	floor_box.size = Vector3(0.94, 0.16, 0.94)
-	floor_mesh.mesh = floor_box
-	floor_mesh.position = Vector3(0.0, -0.08, 0.0)
-	floor_mesh.material_override = CBPalette.make_mat(floor_color)
-	root.add_child(floor_mesh)
+	if use_forest_visuals:
+		var floor_spec: Dictionary = CBForestVisuals.get_cell_floor_spec(cell, grid, seed_val)
+		floor_mesh.mesh = CBForestVisuals.get_floor_mesh()
+		floor_mesh.material_override = CBForestVisuals.get_floor_material(
+			int(floor_spec["col"]),
+			int(floor_spec["variation"]),
+			int(floor_spec["rot"]),
+			tile_type == int(CBTypes.TileType.SKIP_WARNING)
+		)
+		root.add_child(floor_mesh)
+		if tile_type == int(CBTypes.TileType.FLOOR):
+			var decor_specs: Array[Dictionary] = CBForestVisuals.get_cell_decor_specs(cell, int(floor_spec["variation"]), seed_val)
+			for d_spec: Dictionary in decor_specs:
+				var decor_mesh := MeshInstance3D.new()
+				decor_mesh.name = "ForestDecor"
+				decor_mesh.set_meta("is_forest_decor", true)
+				decor_mesh.mesh = CBForestVisuals.get_decor_mesh()
+				decor_mesh.material_override = CBForestVisuals.get_decor_material(
+					int(d_spec["sprite"]),
+					float(d_spec["phase"]),
+					bool(d_spec["is_grass"])
+				)
+				decor_mesh.position = d_spec["offset"] as Vector3
+				decor_mesh.rotation_order = EULER_ORDER_YXZ
+				decor_mesh.rotation_degrees = Vector3(CBForestVisuals.PROP_TILT_DEG, 0.0, 0.0)
+				var ds: float = float(d_spec["scale"])
+				var dsx: float = -ds if bool(d_spec["flip_x"]) else ds
+				decor_mesh.scale = Vector3(dsx, ds, ds)
+				root.add_child(decor_mesh)
+	else:
+		var floor_box := BoxMesh.new()
+		floor_box.size = Vector3(0.94, 0.16, 0.94)
+		floor_mesh.mesh = floor_box
+		floor_mesh.position = Vector3(0.0, -0.08, 0.0)
+		floor_mesh.material_override = CBPalette.make_mat(floor_color)
+		root.add_child(floor_mesh)
 
 	match tile_type:
 		CBTypes.TileType.WALL:
@@ -116,28 +141,29 @@ static func create_tile_node(
 				ob_cap.material_override = CBPalette.make_mat(CBPalette.DUNGEON_OBELISK_TRIM, 0.28)
 				tree_root.add_child(ob_cap)
 			else:
-				var trunk := MeshInstance3D.new()
-				var trunk_cyl := CylinderMesh.new()
-				trunk_cyl.top_radius = 0.14
-				trunk_cyl.bottom_radius = 0.18
-				trunk_cyl.height = 0.42
-				trunk_cyl.radial_segments = 10
-				trunk.mesh = trunk_cyl
-				trunk.position = Vector3(0.0, 0.21, 0.0)
-				trunk.material_override = CBPalette.make_mat(CBPalette.TREE_TRUNK)
-				tree_root.add_child(trunk)
-
-				var canopy := MeshInstance3D.new()
-				var cone := CylinderMesh.new()
-				cone.top_radius = 0.02
-				cone.bottom_radius = 0.38
-				cone.height = 0.74
-				cone.radial_segments = 4
-				canopy.mesh = cone
-				canopy.position = Vector3(0.0, 0.70, 0.0)
-				canopy.rotation_degrees = Vector3(0.0, 45.0, 0.0)
-				canopy.material_override = CBPalette.make_mat(CBPalette.TREE_CANOPY, 0.06)
-				tree_root.add_child(canopy)
+				var prop_spec: Dictionary = prop_spec_override if not prop_spec_override.is_empty() else CBForestVisuals.get_cell_tree_prop_spec(cell, seed_val)
+				var prop_mesh := MeshInstance3D.new()
+				prop_mesh.name = "ForestProp"
+				prop_mesh.mesh = CBForestVisuals.get_prop_mesh()
+				prop_mesh.material_override = CBForestVisuals.get_prop_material(
+					int(prop_spec["sprite"]),
+					float(prop_spec["phase"]),
+					float(prop_spec["wind"]),
+					String(prop_spec["category"])
+				)
+				prop_mesh.rotation_order = EULER_ORDER_YXZ
+				prop_mesh.rotation_degrees = Vector3(CBForestVisuals.PROP_TILT_DEG, 0.0, 0.0)
+				var s: float = float(prop_spec["scale"])
+				var sx: float = -s if bool(prop_spec["flip_x"]) else s
+				prop_mesh.scale = Vector3(sx, s, s)
+				tree_root.add_child(prop_mesh)
+				var prop_cat: String = String(prop_spec["category"])
+				tree_root.set_meta("prop_category", prop_cat)
+				root.set_meta("prop_spec_key", CBForestVisuals.get_prop_spec_key(prop_spec))
+				if prop_cat == "trees":
+					var is_ny: bool = (int(prop_spec["sprite"]) == 4)
+					tree_root.set_meta("is_new_year_tree", is_ny)
+					tree_root.add_child(CBForestVisuals.create_leaf_particles(false, is_ny))
 			root.add_child(tree_root)
 		CBTypes.TileType.TUTORIAL_BEACON, CBTypes.TileType.FOREST_BEACON:
 			var beacon_root := Node3D.new()

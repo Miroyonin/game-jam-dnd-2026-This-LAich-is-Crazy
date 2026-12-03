@@ -317,6 +317,7 @@ func _process_lich_feedback(events: Array[CBTypes.TurnEvent]) -> void:
 			_arena_view.rebuild_from_state(sequencer.state, false)
 			_lich_presence.frame_for_board(sequencer.state, false)
 			_frame_camera(sequencer.state, false)
+			_arena_view.set_camera_orbit(_camera_side, _camera_yaw_deg)
 		elif ev.type == CBTypes.EventType.LICH_POISED:
 			_lich_presence.play_whisper_syllable()
 		elif ev.type == CBTypes.EventType.LICH_PERCH_MOVED:
@@ -361,6 +362,7 @@ func _rebuild_all(cascade_in: bool) -> void:
 	_minimal_hud.sync_state(sequencer.state, sequencer.get_current_biome_display_name())
 	_minimal_hud.sync_mind_state(sequencer.state)
 	_frame_camera(sequencer.state, true)
+	_arena_view.set_camera_orbit(_camera_side, _camera_yaw_deg)
 	_sync_contract_table_state(true)
 	if _main_menu_ui != null:
 		if sequencer.state.stage == CBTypes.Stage.MAIN_MENU:
@@ -469,6 +471,8 @@ func _apply_camera_orbit_yaw(yaw_deg: float) -> void:
 		_camera.global_position = _camera_current_pos
 	else:
 		_camera.position = _camera_current_pos
+	if _arena_view != null:
+		_arena_view.set_camera_orbit(_camera_side, yaw_deg)
 
 
 func _on_camera_rotate_requested(delta: int) -> void:
