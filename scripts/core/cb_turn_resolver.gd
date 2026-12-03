@@ -769,6 +769,8 @@ static func step_world(
 		_update_goal_progress(state)
 		CBContractEffects.tick_landscape_effects(state, state.prev_player_pos, events)
 		CBContractEffects.tick_glitch_effects(state, events)
+		if state.rules.signed_contracts.size() > 1:
+			CBForestBuilder._prune_unreachable_cells_for_connectivity(state)
 
 	# Contract hooks: Close-Call tempo, Counterplay (stun/CD/backfire), Abyss heal
 	if state.player_hp > 0 and state.stage == CBTypes.Stage.ON_GAME:
@@ -1609,6 +1611,25 @@ static func _execute_lich_move(
 	var new_danger: bool = false
 	match mv.move:
 		CBTypes.LichMove.SWAP_BLOCKS:
+			if bool(mv.params.get("relocate_player", false)):
+				var dest: Vector2i = mv.target_b
+				if not state.is_cell_free_for_actor(dest):
+					dest = CBContractEffects.find_safe_teleport_cell(state)
+				if dest != state.player_pos:
+					state.prev_player_pos = state.player_pos
+					state.player_pos = dest
+					_refresh_goal_bfs_baseline(state)
+					events.append(CBTypes.TurnEvent.new(
+						CBTypes.EventType.SWAP_EXECUTED,
+						state.prev_player_pos,
+						dest,
+						Vector2i.ZERO,
+						-1,
+						mv.cause_id,
+						"",
+						{"relocate_player": true}
+					))
+				return false
 			var hit_player: bool = (mv.target_a == state.player_pos) or (mv.target_b == state.player_pos)
 			var hit_enemy: bool = (state.get_enemy_at(mv.target_a) != null) or (state.get_enemy_at(mv.target_b) != null)
 			var hit_goal: bool = CBLichCausality._is_goal_tile(state.get_tile(mv.target_a)) or CBLichCausality._is_goal_tile(state.get_tile(mv.target_b))

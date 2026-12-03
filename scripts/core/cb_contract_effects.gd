@@ -251,6 +251,7 @@ static func _crumble_trail_at(
 		return
 	state.grid.erase(prev_pos)
 	if _keeps_connectivity(state):
+		state.permanent_holes[prev_pos] = true
 		state.recompute_bounds()
 		events.append(CBTypes.TurnEvent.new(
 			CBTypes.EventType.TILES_CRUMBLED,
@@ -298,6 +299,7 @@ static func _decay_edge_floor(
 	for cell: Vector2i in candidates:
 		state.grid.erase(cell)
 		if _keeps_connectivity(state):
+			state.permanent_holes[cell] = true
 			state.recompute_bounds()
 			events.append(CBTypes.TurnEvent.new(
 				CBTypes.EventType.TILES_CRUMBLED,
@@ -456,16 +458,24 @@ static func _relocate_player(
 	var dest: Vector2i = find_safe_teleport_cell(state)
 	if dest == state.player_pos:
 		return
-	var old_pos: Vector2i = state.player_pos
-	state.prev_player_pos = old_pos
-	state.player_pos = dest
+	var mv := CBTypes.PendingLichMove.new(
+		CBTypes.LichMove.SWAP_BLOCKS,
+		CBTypes.CauseId.CAUSE_FREE_ROAM_OR_STALL,
+		state.player_pos,
+		dest,
+		Vector2i.ZERO,
+		[state.player_pos, dest]
+	)
+	mv.params = {"relocate_player": true}
+	mv.countdown = 1
+	state.pending_lich_move = mv
 	events.append(CBTypes.TurnEvent.new(
-		CBTypes.EventType.LICH_TRICKSTER_ACT,
-		old_pos,
+		CBTypes.EventType.LICH_TELEGRAPHED,
+		state.player_pos,
 		dest,
 		Vector2i.ZERO,
 		-1,
-		CBTypes.CauseId.NONE,
+		CBTypes.CauseId.CAUSE_FREE_ROAM_OR_STALL,
 		"",
-		{"glitch": "RELOCATE", "from": old_pos, "to": dest}
+		{"relocate_player": true}
 	))

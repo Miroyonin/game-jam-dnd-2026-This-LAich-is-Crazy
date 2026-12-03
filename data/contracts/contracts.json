@@ -10,7 +10,7 @@
       "hp_sacrifice_cost": 0,
       "category": "LANDSCAPE",
       "benefit_bbcode": "",
-      "cost_bbcode": "В полу зияют провалы. Камень истлел ещё до тебя.",
+      "cost_bbcode": "Арена изрешечена провалами: часть пола обрушена с самого начала.",
       "lich_sign_taunt": "Пол ненадёжен. Как и ты.",
       "ops": {
         "pre_holes_ratio": 0.12
@@ -25,8 +25,8 @@
       "mutex_group": "",
       "hp_sacrifice_cost": 1,
       "category": "LANDSCAPE",
-      "benefit_bbcode": "Маяки вдвое ближе.",
-      "cost_bbcode": "Бездна подступает вплотную.",
+      "benefit_bbcode": "Маяки появляются вдвое ближе.",
+      "cost_bbcode": "Арена на один слой уже, и бездна подступает вплотную.",
       "lich_sign_taunt": "Короче путь — меньше места для ошибки.",
       "ops": {
         "window_radius_delta": -1,
@@ -43,7 +43,7 @@
       "hp_sacrifice_cost": 0,
       "category": "LANDSCAPE",
       "benefit_bbcode": "",
-      "cost_bbcode": "Шипы ждут на каждом перекрёстке. Из камня торчат шипы.",
+      "cost_bbcode": "На арене с самого начала стоят шипы. Наступишь — потеряешь здоровье.",
       "lich_sign_taunt": "Смотри под ноги, смертный.",
       "ops": {
         "spawn_traps_on_gen": true
@@ -58,8 +58,8 @@
       "mutex_group": "",
       "hp_sacrifice_cost": 0,
       "category": "LANDSCAPE",
-      "benefit_bbcode": "Мир шире на шаг во все стороны.",
-      "cost_bbcode": "Путь завален деревьями и колоннами.",
+      "benefit_bbcode": "Арена на один слой шире во все стороны.",
+      "cost_bbcode": "Деревьев и завалов на арене заметно больше.",
       "lich_sign_taunt": "Больше пространства — больше преград.",
       "ops": {
         "window_radius_delta": 1,
@@ -76,7 +76,7 @@
       "hp_sacrifice_cost": 0,
       "category": "LANDSCAPE",
       "benefit_bbcode": "",
-      "cost_bbcode": "Каждая третья плитка за спиной рушится. Пол трескается под твоим шагом.",
+      "cost_bbcode": "Каждая третья клетка, которую ты покидаешь, обрушивается в бездну.",
       "lich_sign_taunt": "Оглянись — и увидишь пустоту.",
       "ops": {
         "crumble_trail_interval": 3
@@ -92,7 +92,7 @@
       "hp_sacrifice_cost": 0,
       "category": "LANDSCAPE",
       "benefit_bbcode": "",
-      "cost_bbcode": "Разломы расползаются по краям сами по себе. Земля больше не ждёт команды Лича.",
+      "cost_bbcode": "Каждые 4 хода край арены сам обрушивается в бездну.",
       "lich_sign_taunt": "Арена дышит. И голодна.",
       "ops": {
         "ambient_decay_interval": 4
@@ -107,8 +107,8 @@
       "mutex_group": "",
       "hp_sacrifice_cost": 2,
       "category": "LANDSCAPE",
-      "benefit_bbcode": "Любая преграда рассыпается под твоим шагом.",
-      "cost_bbcode": "Каждый облом мгновенно привлекает взгляд Лича.",
+      "benefit_bbcode": "Любое дерево рассыпается, если ты шагаешь в него.",
+      "cost_bbcode": "Каждый разрушенный завал усиливает внимание Лича.",
       "lich_sign_taunt": "Ломай всё. Я всё вижу.",
       "ops": {
         "player_breaks_obstacles": true,
@@ -125,7 +125,7 @@
       "hp_sacrifice_cost": 0,
       "category": "COMBAT",
       "benefit_bbcode": "",
-      "cost_bbcode": "Твари подземелья стали живучее. Двух ударов им больше мало.",
+      "cost_bbcode": "У всех врагов +1 здоровье.",
       "lich_sign_taunt": "Бей крепче. Или не бей вовсе.",
       "ops": {
         "enemy_hp_bonus": 1
@@ -140,8 +140,8 @@
       "mutex_group": "",
       "hp_sacrifice_cost": 2,
       "category": "COMBAT",
-      "benefit_bbcode": "Каждая поверженная тварь возвращает +1 здоровья.",
-      "cost_bbcode": "Лич призывает их чаще.",
+      "benefit_bbcode": "Убийство врага восстанавливает +1 здоровья.",
+      "cost_bbcode": "Лич призывает врагов заметно чаще.",
       "lich_sign_taunt": "Кровь за кровь. Только её будет больше.",
       "ops": {
         "heal_on_kill": 1,
@@ -157,8 +157,8 @@
       "mutex_group": "",
       "hp_sacrifice_cost": 2,
       "category": "COMBAT",
-      "benefit_bbcode": "Ты бьёшь вдвое сильнее (2 урона).",
-      "cost_bbcode": "Твари выходят с двух сторон сразу.",
+      "benefit_bbcode": "Ты наносишь 2 урона вместо 1.",
+      "cost_bbcode": "Враги выходят с двух сторон сразу.",
       "lich_sign_taunt": "Сила есть. А вот тишины не будет.",
       "ops": {
         "player_damage_bonus": 1,
@@ -174,8 +174,8 @@
       "mutex_group": "",
       "hp_sacrifice_cost": 1,
       "category": "COMBAT",
-      "benefit_bbcode": "Твои удары отбрасывают врага на шаг назад.",
-      "cost_bbcode": "Твари стали живучее.",
+      "benefit_bbcode": "Твои удары отбрасывают врага на одну клетку.",
+      "cost_bbcode": "У всех врагов +1 здоровье.",
       "lich_sign_taunt": "Толкай их. Пусть падают.",
       "ops": {
         "player_attack_knockback": 1,
@@ -191,8 +191,8 @@
       "mutex_group": "",
       "hp_sacrifice_cost": 1,
       "category": "COMBAT",
-      "benefit_bbcode": "Когда твари калечат друг друга — удар смертелен сразу.",
-      "cost_bbcode": "Их замах достаёт дальше.",
+      "benefit_bbcode": "Враги убивают друг друга с одного удара.",
+      "cost_bbcode": "Враги бьют на одну клетку дальше.",
       "lich_sign_taunt": "Пусть рвут друг друга. И тебя.",
       "ops": {
         "friendly_fire_lethal": true,
@@ -209,7 +209,7 @@
       "hp_sacrifice_cost": 0,
       "category": "LICH_GLITCH",
       "benefit_bbcode": "",
-      "cost_bbcode": "Время от времени Лич сам переставляет тебя по доске. Ты забыл, кто двигает фигурки.",
+      "cost_bbcode": "Время от времени Лич поднимает тебя и переставляет на другую клетку после 1 хода подготовки.",
       "lich_sign_taunt": "Не ты выбираешь, где стоять.",
       "ops": {
         "lich_can_relocate_player": true
@@ -224,8 +224,8 @@
       "mutex_group": "",
       "hp_sacrifice_cost": 1,
       "category": "LICH_GLITCH",
-      "benefit_bbcode": "Твари случайно замирают в глитче.",
-      "cost_bbcode": "[ПАМЯТЬ_ПОВРЕЖДЕНА] Они превращаются в твёрдые глыбы.",
+      "benefit_bbcode": "Враги иногда замирают и теряют замах.",
+      "cost_bbcode": "[СБОЙ_СЕКТОРОВ] Другие глитч-контракты будут попадаться чаще.",
       "lich_sign_taunt": "Ошибка. Но не моя.",
       "ops": {
         "glitch_freeze_enemies": true,
@@ -241,8 +241,8 @@
       "mutex_group": "",
       "hp_sacrifice_cost": 1,
       "category": "LICH_GLITCH",
-      "benefit_bbcode": "Среди тварей прячутся фальшивки.",
-      "cost_bbcode": "Удар по ним перебрасывает тебя в случайную точку.",
+      "benefit_bbcode": "Удар по фантому убирает его с поля.",
+      "cost_bbcode": "[ДУБЛИКАТ_ОБЪЕКТА] Но сначала перебрасывает тебя в случайную безопасную клетку.",
       "lich_sign_taunt": "[ДУБЛИКАТ_ОБЪЕКТА]. Ты тоже был копией?",
       "ops": {
         "glitch_phantom_spawns": true,
@@ -258,8 +258,8 @@
       "mutex_group": "",
       "hp_sacrifice_cost": 1,
       "category": "LICH_GLITCH",
-      "benefit_bbcode": "Маяки вдвое ближе.",
-      "cost_bbcode": "Камни и твари внезапно меняются местами прямо посреди боя.",
+      "benefit_bbcode": "Маяки появляются вдвое ближе.",
+      "cost_bbcode": "[ПОДМЕНА] Деревья и пол внезапно меняются местами прямо посреди боя.",
       "lich_sign_taunt": "Всё не на своих местах. Как и ты.",
       "ops": {
         "beacon_distance_mult": 0.5,
@@ -276,8 +276,8 @@
       "mutex_group": "",
       "hp_sacrifice_cost": 2,
       "category": "LICH_GLITCH",
-      "benefit_bbcode": "Срыв магии Лича лечит +1 здоровья.",
-      "cost_bbcode": "После сбоя Лич бьёт дважды и притягивает новые сбои.",
+      "benefit_bbcode": "Срыв магии Лича восстанавливает +1 здоровья.",
+      "cost_bbcode": "[КРИТИЧЕСКИЙ_СБОЙ] После срыва Лич впадает в ярость, а глитч-карты выпадают чаще.",
       "lich_sign_taunt": "[КРИТИЧЕСКИЙ_СБОЙ]. Наслаждайся.",
       "ops": {
         "heal_on_cast_break": 1,

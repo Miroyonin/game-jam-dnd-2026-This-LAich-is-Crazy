@@ -275,6 +275,7 @@ static func _carve_pre_holes(state: CBWorldState, rng_seed: int) -> void:
 		state.grid.erase(cell)
 		if _holes_keep_connectivity(state):
 			holes_made += 1
+			state.permanent_holes[cell] = true
 		else:
 			state.set_tile(cell, int(CBTypes.TileType.FLOOR))
 
@@ -447,7 +448,9 @@ static func sync_window_around_center(
 			var p := Vector2i(x, y)
 			if state.has_active_goal and p == state.active_goal_pos and state.torn_cells.has(p):
 				state.torn_cells.erase(p)
-			if not state.grid.has(p) and not state.torn_cells.has(p) and is_cell_in_organic_window(p, state.window_center, radius, shape_seed):
+			if state.has_active_goal and p == state.active_goal_pos and state.permanent_holes.has(p):
+				state.permanent_holes.erase(p)
+			if not state.grid.has(p) and not state.torn_cells.has(p) and not state.permanent_holes.has(p) and is_cell_in_organic_window(p, state.window_center, radius, shape_seed):
 				var tile_val: int = int(CBTypes.TileType.FLOOR)
 				if state.has_active_goal and p == state.active_goal_pos:
 					tile_val = int(state.active_goal_tile_type)
@@ -479,9 +482,12 @@ static func sync_window_around_center(
 			fell_enemies.append(enemy)
 
 	_crumble_isolated_edge_pockets(state, crumbled, crumbled_set, grown, grown_set)
+	_restore_permanent_holes_for_connectivity(state)
 	var repaired_trees: Array[Vector2i] = _repair_connectivity_after_crumble(state)
 	_seed_trees_on_grown_cells(state, grown, rng_seed)
 	_carve_pre_holes_on_grown(state, grown, rng_seed)
+	_restore_permanent_holes_for_connectivity(state)
+	_prune_unreachable_cells_for_connectivity(state)
 	if state.pending_lich_move != null:
 		if not CBLichAbilities.resync_pending_move_for_grid(state, state.pending_lich_move, crumbled_set):
 			state.pending_lich_move = null
@@ -716,6 +722,96 @@ static func _repair_connectivity_after_crumble(state: CBWorldState) -> Array[Vec
 	return repaired_trees
 
 
+static func _restore_permanent_holes_for_connectivity(state: CBWorldState) -> void:
+	var total_passable: int = count_passable_cells(state.grid)
+	var dists: Dictionary = bfs_distances(state.grid, state.player_pos)
+	if dists.size() >= total_passable:
+		return
+
+	var candidates: Array[Vector2i] = []
+	for key: Variant in state.permanent_holes.keys():
+		var cell: Vector2i = key as Vector2i
+		if state.grid.has(cell):
+			continue
+		if not is_cell_in_organic_window(cell, state.window_center, state.window_radius, state.window_shape_seed):
+			continue
+		candidates.append(cell)
+	if candidates.is_empty():
+		return
+
+	var restored_any: bool = false
+	while not candidates.is_empty():
+		total_passable = count_passable_cells(state.grid)
+		dists = bfs_distances(state.grid, state.player_pos)
+		if dists.size() >= total_passable:
+			break
+		var bridge_cells: Array[Vector2i] = []
+		for cell: Vector2i in candidates:
+			var touches_reachable: bool = false
+			var touches_unreachable: bool = false
+			for d: Vector2i in CBTypes.DIRS:
+				var n: Vector2i = cell + d
+				if not state.grid.has(n):
+					continue
+				if not CBWorldState.is_passable_tile(int(state.grid[n])):
+					continue
+				if dists.has(n):
+					touches_reachable = true
+				else:
+					touches_unreachable = true
+			if touches_reachable and touches_unreachable:
+				bridge_cells.append(cell)
+		if bridge_cells.is_empty():
+			break
+		for cell: Vector2i in bridge_cells:
+			state.set_tile(cell, int(CBTypes.TileType.FLOOR))
+			state.permanent_holes.erase(cell)
+			candidates.erase(cell)
+			restored_any = true
+
+	total_passable = count_passable_cells(state.grid)
+	dists = bfs_distances(state.grid, state.player_pos)
+	if dists.size() < total_passable:
+		for cell: Vector2i in candidates:
+			state.set_tile(cell, int(CBTypes.TileType.FLOOR))
+			state.permanent_holes.erase(cell)
+			restored_any = true
+
+	if restored_any:
+		state.recompute_bounds()
+
+
+static func _prune_unreachable_cells_for_connectivity(state: CBWorldState) -> void:
+	var total_passable: int = count_passable_cells(state.grid)
+	var dists: Dictionary = bfs_distances(state.grid, state.player_pos)
+	if dists.size() >= total_passable:
+		return
+
+	var unreachable: Array[Vector2i] = []
+	for key: Variant in state.grid.keys():
+		var cell: Vector2i = key as Vector2i
+		if not CBWorldState.is_passable_tile(int(state.grid[cell])):
+			continue
+		if dists.has(cell):
+			continue
+		unreachable.append(cell)
+	if unreachable.is_empty():
+		return
+
+	for cell: Vector2i in unreachable:
+		state.grid.erase(cell)
+		state.primed_blasts.erase(cell)
+		state.torn_cells.erase(cell)
+		state.permanent_holes.erase(cell)
+
+	var remaining_enemies: Array[CBTypes.EnemyState] = []
+	for enemy: CBTypes.EnemyState in state.enemies:
+		if enemy != null and enemy.hp > 0 and state.grid.has(enemy.pos):
+			remaining_enemies.append(enemy)
+	state.enemies = remaining_enemies
+	state.recompute_bounds()
+
+
 static func _seed_trees_on_grown_cells(
 	state: CBWorldState,
 	grown: Array[Vector2i],
@@ -826,6 +922,7 @@ static func _carve_pre_holes_on_grown(
 		state.grid.erase(cell)
 		if _holes_keep_connectivity(state):
 			holes_made += 1
+			state.permanent_holes[cell] = true
 			var g_idx: int = grown.find(cell)
 			if g_idx != -1:
 				grown.remove_at(g_idx)

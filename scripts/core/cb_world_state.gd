@@ -51,6 +51,7 @@ var last_shift_dir: Vector2i = Vector2i.ZERO
 var last_shift_line: int = 0
 var last_lich_move: CBTypes.LichMove = CBTypes.LichMove.NONE
 var torn_cells: Dictionary = {}
+var permanent_holes: Dictionary = {}
 var primed_blasts: Dictionary = {}
 var last_tear_cells: Array[Vector2i] = []
 var chasm_active: bool = false
@@ -131,6 +132,7 @@ func clear_for_new_board() -> void:
 	last_shift_line = 0
 	last_lich_move = CBTypes.LichMove.NONE
 	torn_cells.clear()
+	permanent_holes.clear()
 	primed_blasts.clear()
 	last_tear_cells.clear()
 	queued_lich_moves.clear()
