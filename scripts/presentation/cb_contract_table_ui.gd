@@ -1,11 +1,13 @@
 class_name CBContractTableUi
 extends CanvasLayer
 
-## Native 2D contract cards & STS-style glossary tooltips in CanvasLayer (zero SubViewports or physics).
+## Native 2D contract cards, LichHandRig2D, LookUpZone/PokeButton (zero physics/area nodes), and STS tooltips.
 
 signal card_hovered(screen_center: Vector2, card_index: int)
 signal card_unhovered()
 signal card_selected(card_index: int)
+signal look_up_requested(looking_up: bool)
+signal lich_poked(poke_count: int)
 
 const CLASS_COLORS: Dictionary = {
 	CBTypes.ContractClass.VOW: Color("#a25ddc"),
@@ -15,38 +17,227 @@ const CLASS_COLORS: Dictionary = {
 	CBTypes.ContractClass.TEMPERAMENT: Color("#41a6f6"),
 }
 
+const HAND_SIZE: Vector2 = Vector2(180.0, 320.0)
+const HAND_PIVOT_NORM: Vector2 = Vector2(0.5, 0.92)
+const LOOK_ZONE_HEIGHT: float = 48.0
+
+var theme: CBTableTheme = null
+
 var _root: Control = null
 var _dim_rect: ColorRect = null
+var _table_content: Control = null
 var _title_label: Label = null
+var _hint_label: Label = null
 var _cards_box: HBoxContainer = null
 var _tooltip_panel: PanelContainer = null
 var _tooltip_label: RichTextLabel = null
 var _card_panels: Array[PanelContainer] = []
+var _card_defs: Array[CBContractDef] = []
 var _selected_idx: int = 0
 var _active: bool = false
+
+# LichHandRig2D
+var _hand_rig: Control = null
+var _hand_tex_rect: TextureRect = null
+var _hand_fallback_rect: ColorRect = null
+var _hand_sleeve_rect: ColorRect = null
+var _hand_bubble_panel: PanelContainer = null
+var _hand_bubble_label: Label = null
+var _hand_current_pos: Vector2 = Vector2(640.0, 140.0)
+var _hand_target_pos: Vector2 = Vector2(640.0, 140.0)
+var _hand_press_timer: float = 0.0
+var _hand_anim_time: float = 0.0
+var _mind_mood: int = CBLichMind.Mood.OBSERVE
+var _mind_respect: float = 0.0
+
+# Look-Up & PokeButton (zero physics/area nodes)
+var _look_up_zone: Control = null
+var _look_down_zone: Control = null
+var _poke_button: TextureButton = null
+var _is_looking_up: bool = false
+var _poke_count: int = 0
+var _fade_tween: Tween = null
+var _cam_tween: Tween = null
+
+# Isolated 3D SubViewport for the Table & LichGazeRig3D
+var _viewport_container: SubViewportContainer = null
+var _sub_viewport: SubViewport = null
+var _table_camera: Camera3D = null
+var _table_3d: CBOldTable3D = null
+
+const TABLE_CAM_POS: Vector3 = Vector3(0.0, 6.8, 0.0)
+const TABLE_CAM_PITCH: float = -90.0
+const LOOKUP_CAM_POS: Vector3 = Vector3(0.0, 2.2, 3.8)
+const LOOKUP_CAM_PITCH: float = 0.0
 
 
 func _ready() -> void:
 	layer = 4
+	if theme == null:
+		theme = CBTableTheme.load_or_default()
 	ensure_ui()
 	hide_cards()
+
+
+func _exit_tree() -> void:
+	_kill_fade_tween()
+	_kill_cam_tween()
+	_clear_cards()
+
+
+func set_theme(p_theme: CBTableTheme) -> void:
+	theme = p_theme if p_theme != null else CBTableTheme.new()
+	_apply_hand_texture(false)
+	if _table_3d != null:
+		_table_3d.set_theme(theme)
+
+
+func get_table_camera() -> Camera3D:
+	return _table_camera
+
+
+func get_table_3d() -> CBOldTable3D:
+	return _table_3d
+
+
+func get_subviewport_texture() -> Texture2D:
+	if _sub_viewport != null:
+		return _sub_viewport.get_texture()
+	return null
+
+
+func update_gaze_eyes(norm_cursor: Vector2) -> void:
+	if _table_3d != null:
+		_table_3d.update_eye_tracking(norm_cursor)
+
+
+func set_gaze_mood(mood: int, poke_count: int) -> void:
+	if _table_3d != null:
+		_table_3d.set_gaze_mood(mood, poke_count)
+
+
+func pulse_gaze_jaw(speaking: bool) -> void:
+	if _table_3d != null:
+		_table_3d.pulse_jaw(speaking)
+
+
+func apply_mind_state(mood: int, respect: float) -> void:
+	_mind_mood = mood
+	_mind_respect = respect
+
+
+func is_looking_up() -> bool:
+	return _is_looking_up
+
+
+func get_hand_target_pos() -> Vector2:
+	return _hand_target_pos
+
+
+func get_poke_button() -> TextureButton:
+	return _poke_button
+
+
+func _process(delta: float) -> void:
+	if not _active or _hand_rig == null:
+		return
+	_hand_anim_time += delta
+	if _hand_press_timer > 0.0:
+		_hand_press_timer = maxf(0.0, _hand_press_timer - delta)
+		if _hand_press_timer <= 0.0:
+			_apply_hand_texture(false)
+
+	var sway_x: float = 0.0
+	var tap_y: float = 0.0
+	var sway_rot: float = 0.0
+	if _mind_mood == CBLichMind.Mood.HERD or _mind_mood == CBLichMind.Mood.AMBUSH:
+		sway_x = sin(_hand_anim_time * 4.5) * 4.0
+		tap_y = absf(sin(_hand_anim_time * 9.0)) * -10.0
+		sway_rot = sin(_hand_anim_time * 4.5) * 0.04
+	elif _mind_respect >= 0.5:
+		sway_x = sin(_hand_anim_time * 1.4) * 3.0
+		tap_y = sin(_hand_anim_time * 1.8) * 3.0
+		sway_rot = sin(_hand_anim_time * 1.2) * 0.02
+	else:
+		sway_x = sin(_hand_anim_time * 2.1) * 5.0
+		tap_y = sin(_hand_anim_time * 2.6) * 4.0
+		sway_rot = sin(_hand_anim_time * 2.0) * 0.03
+
+	var press_offset_y: float = 16.0 if _hand_press_timer > 0.0 else 0.0
+	_hand_current_pos = _hand_current_pos.lerp(_hand_target_pos, clampf(delta * 14.0, 0.0, 1.0))
+	var tip_offset: Vector2 = Vector2(HAND_SIZE.x * HAND_PIVOT_NORM.x, HAND_SIZE.y * HAND_PIVOT_NORM.y)
+	_hand_rig.position = _hand_current_pos - tip_offset + Vector2(sway_x, tap_y + press_offset_y)
+	_hand_rig.rotation = sway_rot
 
 
 func ensure_ui() -> void:
 	if _root != null:
 		return
+	if theme == null:
+		theme = CBTableTheme.load_or_default()
+
 	_root = Control.new()
 	_root.name = "ContractTableRoot"
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_root)
 
+	_viewport_container = SubViewportContainer.new()
+	_viewport_container.name = "TableSubViewportContainer"
+	_viewport_container.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_viewport_container.stretch = true
+	_viewport_container.mouse_filter = Control.MOUSE_FILTER_STOP
+	_root.add_child(_viewport_container)
+
+	_sub_viewport = SubViewport.new()
+	_sub_viewport.name = "TableSubViewport"
+	_sub_viewport.own_world_3d = true
+	_sub_viewport.transparent_bg = false
+	_sub_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_viewport_container.add_child(_sub_viewport)
+
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.055, 0.047, 0.075, 1.0)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.55, 0.52, 0.60, 1.0)
+	env.ambient_light_energy = 0.9
+	var we := WorldEnvironment.new()
+	we.name = "TableWorldEnv"
+	we.environment = env
+	_sub_viewport.add_child(we)
+
+	var dir_light := DirectionalLight3D.new()
+	dir_light.name = "TableLight"
+	dir_light.rotation_degrees = Vector3(-55.0, 20.0, 0.0)
+	dir_light.light_energy = 0.9
+	_sub_viewport.add_child(dir_light)
+
+	_table_camera = Camera3D.new()
+	_table_camera.name = "TableCamera3D"
+	_table_camera.fov = 42.0
+	_table_camera.position = TABLE_CAM_POS
+	_table_camera.rotation_degrees = Vector3(TABLE_CAM_PITCH, 0.0, 0.0)
+	_sub_viewport.add_child(_table_camera)
+
+	_table_3d = CBOldTable3D.new()
+	_table_3d.name = "IsolatedTable3D"
+	_table_3d.set_theme(theme)
+	_sub_viewport.add_child(_table_3d)
+	_table_3d.visible = true
+
 	_dim_rect = ColorRect.new()
 	_dim_rect.name = "TableDim"
 	_dim_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_dim_rect.color = Color(0.04, 0.03, 0.06, 0.56)
-	_dim_rect.mouse_filter = Control.MOUSE_FILTER_STOP
-	_root.add_child(_dim_rect)
+	_dim_rect.color = Color(0.04, 0.03, 0.06, 0.14)
+	_dim_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_sub_viewport.add_child(_dim_rect)
+
+	_table_content = Control.new()
+	_table_content.name = "TableContent"
+	_table_content.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_table_content.mouse_filter = Control.MOUSE_FILTER_PASS
+	_sub_viewport.add_child(_table_content)
 
 	var vbox := VBoxContainer.new()
 	vbox.name = "TableLayout"
@@ -55,7 +246,7 @@ func ensure_ui() -> void:
 	vbox.grow_vertical = Control.GROW_DIRECTION_BOTH
 	vbox.add_theme_constant_override("separation", 18)
 	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	_root.add_child(vbox)
+	_table_content.add_child(vbox)
 
 	_title_label = Label.new()
 	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -69,18 +260,19 @@ func ensure_ui() -> void:
 	_cards_box.add_theme_constant_override("separation", 24)
 	vbox.add_child(_cards_box)
 
-	var hint_lbl := Label.new()
-	hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint_lbl.text = "Клик или A / D + Enter для подписи"
-	hint_lbl.add_theme_font_size_override("font_size", 14)
-	hint_lbl.add_theme_color_override("font_color", Color("#948c84"))
-	vbox.add_child(hint_lbl)
+	_hint_label = Label.new()
+	_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint_label.text = "Клик или A / D + Enter для подписи  |  W / ↑ — взгляд вверх"
+	_hint_label.add_theme_font_size_override("font_size", 14)
+	_hint_label.add_theme_color_override("font_color", Color("#948c84"))
+	vbox.add_child(_hint_label)
 
 	_tooltip_panel = PanelContainer.new()
 	_tooltip_panel.name = "StsTooltip"
 	_tooltip_panel.visible = false
 	_tooltip_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tooltip_panel.custom_minimum_size = Vector2(240.0, 0.0)
+	_tooltip_panel.z_index = 25
 	var tt_style := StyleBoxFlat.new()
 	tt_style.bg_color = Color(0.08, 0.07, 0.12, 0.96)
 	tt_style.border_color = Color("#f4b41b")
@@ -91,7 +283,7 @@ func ensure_ui() -> void:
 	tt_style.content_margin_top = 8
 	tt_style.content_margin_bottom = 8
 	_tooltip_panel.add_theme_stylebox_override("panel", tt_style)
-	_root.add_child(_tooltip_panel)
+	_table_content.add_child(_tooltip_panel)
 
 	_tooltip_label = RichTextLabel.new()
 	_tooltip_label.bbcode_enabled = true
@@ -102,14 +294,141 @@ func ensure_ui() -> void:
 	_tooltip_label.add_theme_font_size_override("normal_font_size", 14)
 	_tooltip_panel.add_child(_tooltip_label)
 
+	# LichHandRig2D strictly above cards (z_index = 20)
+	_hand_rig = Control.new()
+	_hand_rig.name = "LichHandRig2D"
+	_hand_rig.custom_minimum_size = HAND_SIZE
+	_hand_rig.size = HAND_SIZE
+	_hand_rig.pivot_offset = Vector2(HAND_SIZE.x * HAND_PIVOT_NORM.x, HAND_SIZE.y * HAND_PIVOT_NORM.y)
+	_hand_rig.z_index = 20
+	_hand_rig.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_table_content.add_child(_hand_rig)
+
+	_hand_sleeve_rect = ColorRect.new()
+	_hand_sleeve_rect.name = "HandSleeveFallback"
+	_hand_sleeve_rect.color = theme.hand_sleeve_color
+	_hand_sleeve_rect.position = Vector2(46.0, -280.0)
+	_hand_sleeve_rect.size = Vector2(88.0, 440.0)
+	_hand_sleeve_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hand_rig.add_child(_hand_sleeve_rect)
+
+	_hand_fallback_rect = ColorRect.new()
+	_hand_fallback_rect.name = "HandBoneFallback"
+	_hand_fallback_rect.color = theme.hand_bone_color
+	_hand_fallback_rect.position = Vector2(68.0, 140.0)
+	_hand_fallback_rect.size = Vector2(44.0, 156.0)
+	_hand_fallback_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hand_rig.add_child(_hand_fallback_rect)
+
+	_hand_tex_rect = TextureRect.new()
+	_hand_tex_rect.name = "HandTexture"
+	_hand_tex_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_hand_tex_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_hand_tex_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_hand_tex_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hand_rig.add_child(_hand_tex_rect)
+	_apply_hand_texture(false)
+
+	_hand_bubble_panel = PanelContainer.new()
+	_hand_bubble_panel.name = "HandSpeechBubble"
+	_hand_bubble_panel.visible = false
+	_hand_bubble_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hand_bubble_panel.position = Vector2(HAND_SIZE.x + 8.0, 180.0)
+	var hb_style := StyleBoxFlat.new()
+	hb_style.bg_color = Color(0.10, 0.08, 0.16, 0.94)
+	hb_style.border_color = Color("#a25ddc")
+	hb_style.set_border_width_all(2)
+	hb_style.set_corner_radius_all(6)
+	hb_style.content_margin_left = 8
+	hb_style.content_margin_right = 8
+	hb_style.content_margin_top = 4
+	hb_style.content_margin_bottom = 4
+	_hand_bubble_panel.add_theme_stylebox_override("panel", hb_style)
+	_hand_rig.add_child(_hand_bubble_panel)
+
+	_hand_bubble_label = Label.new()
+	_hand_bubble_label.add_theme_font_size_override("font_size", 13)
+	_hand_bubble_label.add_theme_color_override("font_color", Color("#f4f0ea"))
+	_hand_bubble_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hand_bubble_panel.add_child(_hand_bubble_label)
+
+	# LookUpZone (top 48px) & LookDownZone (bottom 48px)
+	_look_up_zone = Control.new()
+	_look_up_zone.name = "LookUpZone"
+	_look_up_zone.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_look_up_zone.offset_bottom = LOOK_ZONE_HEIGHT
+	_look_up_zone.mouse_filter = Control.MOUSE_FILTER_PASS
+	_look_up_zone.mouse_entered.connect(_on_look_up_zone_entered)
+	_root.add_child(_look_up_zone)
+
+	_look_down_zone = Control.new()
+	_look_down_zone.name = "LookDownZone"
+	_look_down_zone.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_look_down_zone.offset_top = -LOOK_ZONE_HEIGHT
+	_look_down_zone.visible = false
+	_look_down_zone.mouse_filter = Control.MOUSE_FILTER_PASS
+	_look_down_zone.mouse_entered.connect(_on_look_down_zone_entered)
+	_root.add_child(_look_down_zone)
+
+	# PokeButton (TextureButton over Lich center when looking up, zero physics/area nodes)
+	_poke_button = TextureButton.new()
+	_poke_button.name = "PokeButton"
+	_poke_button.set_anchors_preset(Control.PRESET_CENTER)
+	_poke_button.offset_left = -160.0
+	_poke_button.offset_right = 160.0
+	_poke_button.offset_top = -180.0
+	_poke_button.offset_bottom = 180.0
+	_poke_button.visible = false
+	_poke_button.mouse_filter = Control.MOUSE_FILTER_STOP
+	_poke_button.pressed.connect(_on_poke_button_pressed)
+	_root.add_child(_poke_button)
+
+
+func _apply_hand_texture(pressed: bool) -> void:
+	if _hand_tex_rect == null or theme == null:
+		return
+	var tex: Texture2D = theme.hand_press_tex if pressed else theme.hand_point_tex
+	if tex != null:
+		_hand_tex_rect.texture = tex
+		_hand_tex_rect.visible = true
+		if _hand_fallback_rect != null:
+			_hand_fallback_rect.visible = false
+		if _hand_sleeve_rect != null:
+			_hand_sleeve_rect.visible = false
+	else:
+		_hand_tex_rect.texture = null
+		_hand_tex_rect.visible = false
+		if _hand_fallback_rect != null:
+			_hand_fallback_rect.visible = true
+			_hand_fallback_rect.color = theme.hand_bone_color.lightened(0.15) if pressed else theme.hand_bone_color
+		if _hand_sleeve_rect != null:
+			_hand_sleeve_rect.visible = true
+			_hand_sleeve_rect.color = theme.hand_sleeve_color
+
 
 func show_cards(cards: Array[CBContractDef], table_mode: String) -> void:
 	ensure_ui()
 	_clear_cards()
 	_active = true
+	_is_looking_up = false
+	_poke_count = 0
 	_selected_idx = 0
+	_card_defs = cards.duplicate()
 	_root.visible = true
+	if _sub_viewport != null:
+		_sub_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	if _table_3d != null:
+		_table_3d.play_flip_in(Vector3.ZERO, true)
+	if _table_camera != null:
+		_table_camera.position = TABLE_CAM_POS
+		_table_camera.rotation_degrees = Vector3(TABLE_CAM_PITCH, 0.0, 0.0)
+	_table_content.visible = true
+	_table_content.modulate.a = 1.0
 	_tooltip_panel.visible = false
+	_look_up_zone.visible = true
+	_look_down_zone.visible = false
+	_poke_button.visible = false
+
 	if table_mode == "VOW":
 		_title_label.text = "ПЕРВЫЙ ОБЕТ ЛИЧА"
 	elif table_mode == "ENDING":
@@ -128,6 +447,7 @@ func show_cards(cards: Array[CBContractDef], table_mode: String) -> void:
 		var cls_col: Color = CLASS_COLORS.get(cdef.contract_class, Color("#a25ddc")) as Color
 		card.set_meta("card_idx", i)
 		card.set_meta("cls_color", cls_col)
+		card.set_meta("is_vow", cdef.tier == 0)
 		_apply_card_style(card, cls_col, i == 0)
 
 		var inner := VBoxContainer.new()
@@ -152,6 +472,16 @@ func show_cards(cards: Array[CBContractDef], table_mode: String) -> void:
 		title_l.add_theme_color_override("font_color", Color("#f4f0ea"))
 		title_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		header.add_child(title_l)
+
+		var wax_tex: Texture2D = theme.get_wax_seal(cdef.contract_class) if theme != null else null
+		if wax_tex != null:
+			var wax_icon := TextureRect.new()
+			wax_icon.texture = wax_tex
+			wax_icon.custom_minimum_size = Vector2(28.0, 28.0)
+			wax_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			wax_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			wax_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			header.add_child(wax_icon)
 
 		var tier_l := Label.new()
 		if table_mode == "ENDING":
@@ -189,25 +519,110 @@ func show_cards(cards: Array[CBContractDef], table_mode: String) -> void:
 		_cards_box.add_child(card)
 		_card_panels.append(card)
 
+	_update_hand_target_for_index(0, true)
+
 
 func hide_cards() -> void:
 	_active = false
+	_is_looking_up = false
+	_kill_fade_tween()
+	_kill_cam_tween()
+	if _sub_viewport != null:
+		_sub_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	if _table_camera != null:
+		_table_camera.position = TABLE_CAM_POS
+		_table_camera.rotation_degrees = Vector3(TABLE_CAM_PITCH, 0.0, 0.0)
 	if _root != null:
 		_root.visible = false
 	if _tooltip_panel != null:
 		_tooltip_panel.visible = false
+	if _hand_bubble_panel != null:
+		_hand_bubble_panel.visible = false
+	if _poke_button != null:
+		_poke_button.visible = false
+	if _look_down_zone != null:
+		_look_down_zone.visible = false
 	_clear_cards()
 
 
+func set_looking_up(looking_up: bool, instant: bool = false) -> void:
+	if not _active or _table_content == null:
+		return
+	_is_looking_up = looking_up
+	_kill_fade_tween()
+	_kill_cam_tween()
+	if _look_up_zone != null:
+		_look_up_zone.visible = not looking_up
+	if _look_down_zone != null:
+		_look_down_zone.visible = looking_up
+	if _poke_button != null:
+		_poke_button.visible = looking_up
+	if _tooltip_panel != null and looking_up:
+		_tooltip_panel.visible = false
+	_table_content.mouse_filter = Control.MOUSE_FILTER_IGNORE if looking_up else Control.MOUSE_FILTER_PASS
+	for p: PanelContainer in _card_panels:
+		if p != null and is_instance_valid(p):
+			p.mouse_filter = Control.MOUSE_FILTER_IGNORE if looking_up else Control.MOUSE_FILTER_STOP
+
+	var target_pitch: float = LOOKUP_CAM_PITCH if looking_up else TABLE_CAM_PITCH
+	var target_pos: Vector3 = LOOKUP_CAM_POS if looking_up else TABLE_CAM_POS
+	var target_alpha: float = 0.0 if looking_up else 1.0
+	if instant or not is_inside_tree():
+		_table_content.modulate.a = target_alpha
+		_table_content.visible = not looking_up
+		if _table_camera != null:
+			_table_camera.rotation_degrees.x = target_pitch
+			_table_camera.position = target_pos
+		return
+	if not looking_up:
+		_table_content.visible = true
+	_fade_tween = create_tween()
+	_fade_tween.tween_property(_table_content, "modulate:a", target_alpha, 0.20)
+	if looking_up:
+		_fade_tween.tween_callback(func() -> void:
+			if _table_content != null and _is_looking_up:
+				_table_content.visible = false
+		)
+	if _table_camera != null:
+		_cam_tween = create_tween()
+		_cam_tween.tween_property(_table_camera, "rotation_degrees:x", target_pitch, 0.28).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+		_cam_tween.parallel().tween_property(_table_camera, "position", target_pos, 0.28).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+
+
+func play_sign_stamp(card_index: int) -> void:
+	_hand_press_timer = 0.18
+	_apply_hand_texture(true)
+	if card_index < 0 or card_index >= _card_panels.size():
+		return
+	var p: PanelContainer = _card_panels[card_index]
+	if p == null or not is_instance_valid(p):
+		return
+	if theme != null and theme.stamp_signed_tex != null:
+		var stamp := TextureRect.new()
+		stamp.texture = theme.stamp_signed_tex
+		stamp.set_anchors_preset(Control.PRESET_CENTER)
+		stamp.custom_minimum_size = Vector2(96.0, 96.0)
+		stamp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		p.add_child(stamp)
+
+
+func trigger_poke() -> int:
+	if not _active or not _is_looking_up:
+		return _poke_count
+	_poke_count += 1
+	lich_poked.emit(_poke_count)
+	return _poke_count
+
+
 func navigate(delta: int) -> void:
-	if not _active or _card_panels.is_empty():
+	if not _active or _is_looking_up or _card_panels.is_empty():
 		return
 	var next_idx: int = posmod(_selected_idx + delta, _card_panels.size())
 	select_index(next_idx)
 
 
 func select_index(idx: int) -> void:
-	if not _active or _card_panels.is_empty():
+	if not _active or _is_looking_up or _card_panels.is_empty():
 		return
 	_selected_idx = clampi(idx, 0, _card_panels.size() - 1)
 	_refresh_hover_visuals()
@@ -215,8 +630,9 @@ func select_index(idx: int) -> void:
 
 
 func confirm_selected() -> void:
-	if not _active or _card_panels.is_empty():
+	if not _active or _is_looking_up or _card_panels.is_empty():
 		return
+	play_sign_stamp(_selected_idx)
 	card_selected.emit(_selected_idx)
 
 
@@ -225,19 +641,34 @@ func _clear_cards() -> void:
 		if p != null and is_instance_valid(p):
 			p.queue_free()
 	_card_panels.clear()
+	_card_defs.clear()
 
 
 func _apply_card_style(card: PanelContainer, cls_col: Color, hovered: bool) -> void:
-	var st := StyleBoxFlat.new()
-	st.bg_color = Color(0.14, 0.12, 0.19, 0.96) if hovered else Color(0.10, 0.09, 0.14, 0.94)
-	st.border_color = cls_col if hovered else Color(0.32, 0.28, 0.40, 0.9)
-	st.set_border_width_all(3 if hovered else 2)
-	st.set_corner_radius_all(8)
-	st.content_margin_left = 12
-	st.content_margin_right = 12
-	st.content_margin_top = 10
-	st.content_margin_bottom = 12
-	card.add_theme_stylebox_override("panel", st)
+	var is_vow: bool = bool(card.get_meta("is_vow", false))
+	var bg_tex: Texture2D = null
+	if theme != null:
+		bg_tex = theme.card_vow_tex if is_vow else theme.card_contract_tex
+	if bg_tex != null:
+		var sb_tex := StyleBoxTexture.new()
+		sb_tex.texture = bg_tex
+		sb_tex.content_margin_left = 14
+		sb_tex.content_margin_right = 14
+		sb_tex.content_margin_top = 12
+		sb_tex.content_margin_bottom = 14
+		card.add_theme_stylebox_override("panel", sb_tex)
+	else:
+		var st := StyleBoxFlat.new()
+		var base_bg: Color = theme.card_vow_bg_color if (theme != null and is_vow) else (theme.card_bg_color if theme != null else Color("#181425"))
+		st.bg_color = base_bg.lightened(0.08) if hovered else base_bg
+		st.border_color = cls_col if hovered else Color(0.32, 0.28, 0.40, 0.9)
+		st.set_border_width_all(3 if hovered else 2)
+		st.set_corner_radius_all(8)
+		st.content_margin_left = 12
+		st.content_margin_right = 12
+		st.content_margin_top = 10
+		st.content_margin_bottom = 12
+		card.add_theme_stylebox_override("panel", st)
 	card.position.y = -10.0 if hovered else 0.0
 
 
@@ -249,9 +680,49 @@ func _refresh_hover_visuals() -> void:
 			_apply_card_style(p, col, i == _selected_idx)
 
 
+func _update_hand_target_for_index(idx: int, snap: bool = false) -> void:
+	var vp_size: Vector2 = get_viewport().get_visible_rect().size if get_viewport() != null else Vector2(1280.0, 720.0)
+	var fallback_x: float = vp_size.x * 0.5 + float(idx - 1) * 260.0
+	if _card_panels.size() == 1:
+		fallback_x = vp_size.x * 0.5
+	var target := Vector2(fallback_x, vp_size.y * 0.5 - 125.0)
+	if idx >= 0 and idx < _card_panels.size():
+		var p: PanelContainer = _card_panels[idx]
+		if p != null and is_instance_valid(p):
+			var r: Rect2 = p.get_global_rect()
+			if is_inside_tree() and r.size.x > 1.0:
+				target = Vector2(r.position.x + r.size.x * 0.5, r.position.y + 8.0)
+	_hand_target_pos = target
+	if snap:
+		_hand_current_pos = target
+		if _hand_rig != null:
+			var tip_offset: Vector2 = Vector2(HAND_SIZE.x * HAND_PIVOT_NORM.x, HAND_SIZE.y * HAND_PIVOT_NORM.y)
+			_hand_rig.position = _hand_current_pos - tip_offset
+	_update_hand_bubble(idx)
+
+
+func _update_hand_bubble(idx: int) -> void:
+	if _hand_bubble_panel == null or _hand_bubble_label == null:
+		return
+	if idx < 0 or idx >= _card_defs.size():
+		_hand_bubble_panel.visible = false
+		return
+	var cdef: CBContractDef = _card_defs[idx]
+	if cdef.tier == 0:
+		_hand_bubble_label.text = "Подпиши, смертный."
+	elif _mind_respect >= 0.5:
+		_hand_bubble_label.text = "Любопытный выбор..."
+	elif _mind_mood == CBLichMind.Mood.HERD or _mind_mood == CBLichMind.Mood.AMBUSH:
+		_hand_bubble_label.text = "Решайся быстрее!"
+	else:
+		_hand_bubble_label.text = "Сделка честна."
+	_hand_bubble_panel.visible = true
+
+
 func _emit_hover_for(idx: int) -> void:
 	if idx < 0 or idx >= _card_panels.size():
 		return
+	_update_hand_target_for_index(idx, not is_inside_tree())
 	var p: PanelContainer = _card_panels[idx]
 	if p == null or not is_instance_valid(p):
 		return
@@ -261,7 +732,7 @@ func _emit_hover_for(idx: int) -> void:
 
 
 func _on_card_mouse_entered(idx: int) -> void:
-	if not _active:
+	if not _active or _is_looking_up:
 		return
 	_selected_idx = idx
 	_refresh_hover_visuals()
@@ -269,18 +740,33 @@ func _on_card_mouse_entered(idx: int) -> void:
 
 
 func _on_card_mouse_exited(_idx: int) -> void:
-	if not _active:
+	if not _active or _is_looking_up:
 		return
 	card_unhovered.emit()
 
 
 func _on_card_gui_input(event: InputEvent, idx: int) -> void:
-	if not _active:
+	if not _active or _is_looking_up:
 		return
 	if event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
+			play_sign_stamp(idx)
 			card_selected.emit(idx)
+
+
+func _on_look_up_zone_entered() -> void:
+	if _active and not _is_looking_up:
+		look_up_requested.emit(true)
+
+
+func _on_look_down_zone_entered() -> void:
+	if _active and _is_looking_up:
+		look_up_requested.emit(false)
+
+
+func _on_poke_button_pressed() -> void:
+	trigger_poke()
 
 
 func _on_meta_hover_started(meta: Variant, card: PanelContainer) -> void:
@@ -300,3 +786,15 @@ func _on_meta_hover_started(meta: Variant, card: PanelContainer) -> void:
 func _on_meta_hover_ended(_meta: Variant) -> void:
 	if _tooltip_panel != null:
 		_tooltip_panel.visible = false
+
+
+func _kill_fade_tween() -> void:
+	if _fade_tween != null and is_instance_valid(_fade_tween):
+		_fade_tween.kill()
+	_fade_tween = null
+
+
+func _kill_cam_tween() -> void:
+	if _cam_tween != null and is_instance_valid(_cam_tween):
+		_cam_tween.kill()
+	_cam_tween = null

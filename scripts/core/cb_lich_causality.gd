@@ -21,6 +21,7 @@ static func _is_goal_tile(t: int) -> bool:
 		or t == int(CBTypes.TileType.NEXT_ROUND_PORTAL)
 		or t == int(CBTypes.TileType.TUTORIAL_BEACON)
 		or t == int(CBTypes.TileType.SKIP_PORTAL)
+		or t == int(CBTypes.TileType.BOSS_BEACON)
 	)
 
 

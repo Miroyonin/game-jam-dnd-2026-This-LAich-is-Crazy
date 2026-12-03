@@ -82,6 +82,15 @@ flowchart LR
 | **Debug (Boss)** | [cb_boss_verification_runner.gd](file:///a:/Игры/Godot/Эксперименты/Эксперимент-2/dungeon/contract_branch/scripts/debug/cb_boss_verification_runner.gd) | 455 | Изолированный headless-раннер босса и студии (**10 автотестов** для `BOSS_SANCTUM` и `CBBossStudio`) |
 | **Аудио** | [AUDIO_MANIFEST.md](file:///a:/Игры/Godot/Эксперименты/Эксперимент-2/dungeon/contract_branch/AUDIO_MANIFEST.md) + `audio/sfx/*.wav` | 80 | Спецификация, генератор [generate_sfx.py](file:///a:/Игры/Godot/Эксперименты/Эксперимент-2/dungeon/contract_branch/audio/generate_sfx.py) (`441` строка) и `18` сгенерированных 8-битных `.wav` файлов |
 
+### Графическая подсистема (изолированная зона художника)
+
+Графическая интеграция ведётся художником обособленно; геймплейная и архитектурная разработка **не изменяет** следующие каталоги и визуальные модули:
+- **`assets/`** (`assets/forest/`, `assets/hero/`) — атласы пола/декора леса и спрайтшиты героя (`idle`, `hit` по 4 направлениям).
+- **`shaders/`** — шейдеры тайлов, пропсов, спрайта/фейк-света/шарфа героя, частиц и постпроцесса (`cb_forest_floor_tile.gdshader`, `cb_forest_prop_crossed.gdshader`, `cb_hero_fakelight.gdshader`, `cb_hero_sprite.gdshader`, `cb_ny_confetti_particle.gdshader`, `cb_pixelate_crt.gdshader`, `cb_scarf_ribbon.gdshader`).
+- **`scripts/presentation/` (визуальные модули художника):** `cb_forest_visuals.gd`, `cb_hero_visuals.gd`, `cb_hero_scarf.gd`, а также визуальная подсистема Старого стола (`cb_table_theme.gd`, `cb_old_table_3d.gd`, `cb_flip_transition.gd`, `cb_contract_table_ui.gd` — дальнейшая полировка визуала и переворота стола передана художнику).
+- **`docs/`** (`docs/forest/`, `docs/hero/`, `docs/postprocess/`) — технические спецификации визуальных модулей.
+- **`plan_for_visuals/PLAN.md`** — личный план развития графики художника.
+
 ---
 
 ## 2. Жизненный цикл, стадии и прогрессия биомов
@@ -192,12 +201,13 @@ flowchart LR
 | **v1.9.7** | «Живой Трикстер»: двухшлюзовый темп (`TempoState`: `QUIET`/`POISED`/`ACT`/`BURST`, шкала `attention`, 6 событийных триггеров, `BURST` с Леса 2 с обнулением внимания), фаза `POISED` (0 значков, `HandPose.POISED_HOVER`, шёпот) + Блеф (~60% внимания, `APPLAUSE_SHRUG`), 3-сторонняя орбита осмотра (`NORTH`/`WEST`/`EAST` без вращения камеры, 3 замка), 3 Трикстер-жеста (`<= 1`/раунд), память `dodge_side_streak`, удаление `RUG_PULL` из `ON_GAME` и строка `TEMPO` в `F5`. |
 | **v1.9.8** | Первая мини-игра перехода «Мост к Замку» (`FOREST 2 -> CASTLE 1` в `Stage.SCRIPTED_SCENARIO`): 4-тактный сценарий (`_CastleBridgeScenario`), немой показ `SHIFT_ROW`, 2 волны врагов из-за ворот (`BRIDGE_GATE_SPAWN`), адаптивный `SHIFT_ROW`/`SHEAR` с гарантией `>= 2` общих клеток между рядами, поклеточный `tile_visual_biome`, 2-клеточные ворота `NEXT_ROUND_PORTAL`, быстрый `RESTART_SCENARIO` и хоткей `Shift+F8`. |
 | **v1.9.9** | Вторая мини-игра перехода «Обвал в Темницу» (`CASTLE 2 -> DUNGEON 1` в `Stage.SCRIPTED_SCENARIO`): 3-фазный обвал зала `7×7` до `1×1` (`_DungeonCollapseScenario`), исполнение `CUSTOM_TEAR` в `CBTurnResolver`, нулевой урон HP (`SCENARIO_COLLAPSE_FALL`), две аутро-концовки (`COLLAPSE_EARLY` / `COLLAPSE_FULL` с `+0.20 respect` в `DUNGEON 1`), хоткей `Ctrl+F8` и фоллбэк тупикового кармана в Лесу. |
+| **v1.10.0** | Реформа стола «Обратная сторона доски»: изолированный `SubViewport` (`own_world_3d = true`, вид сверху `-90°`) внутри `CBContractTableUi`, 3D-меш толстой плиты `CBFlipTransition` (`layer = 9`, `1.15 с`), ресурс художника `CBTableTheme`, кисть `LichHandRig2D`, «Взгляд вверх» (`-90° -> 0°` на `LichGazeRig3D` + `PokeButton` без выбора карт) и 3-тактное проявление `play_staged_reveal()` (Лич -> герой на клетке -> поле). Дальнейшая визуальная доработка передана художнику. |
 
 ---
 
 ## 9. Текущее тестовое покрытие и статус верификации
 
-В основном раннере [cb_verification_runner.gd](file:///a:/Игры/Godot/Эксперименты/Эксперимент-2/dungeon/contract_branch/scripts/debug/cb_verification_runner.gd) реализовано и проходит **65 автоматических тестов** (не заходящих в босса):
+В основном раннере [cb_verification_runner.gd](file:///a:/Игры/Godot/Эксперименты/Эксперимент-2/dungeon/contract_branch/scripts/debug/cb_verification_runner.gd) реализовано и проходит **68 автоматических тестов** (не заходящих в босса):
 - `30` базовых тестов ядра, обучения, замка, темницы, `CBLichMind` и 3 стресс-прогонов (`1000` Лес, `500` Замок, `500+` Темница);
 - `7` тестов `v1.7.0` (развязка `step_player` + `step_world`, френдли-фаер, контракты, Старый стол);
 - `5` тестов `v1.8.0` (`CBLichVoice`, `CBScriptedSequence`, `CBTransitionScenario`, `CBStageDirector`);
@@ -205,7 +215,8 @@ flowchart LR
 - `6` тестов `v1.9.6`: единый слот чэннелинга (`countdown = 2 -> 1`, срыв, без наложений), спейсинг и клапан врагов, анти-стены (`detour_excess` / `local_trees_5x5` / `cluster <= 2`), терраформирующий `SWAP` и редкий `BAIT_SWAP_D1`, 2-шаговые атомарные связки с тихим сбросом + `bark_cooldown`, защита `0-dodge` и стресс-тест;
 - `6` тестов `v1.9.7`: непериодический темп и `BURST` с Леса 2 + обнуление внимания, `POISED` (0 значков) + Блеф (~60%), 3-сторонняя орбита без дёрганья и поворота камеры, 3 Трикстер-жеста + лимит `<= 1`/раунд, `dodge_side_streak` + маппинг контрактов, 500-ходовый стресс-прогон и синхронизация поз рук;
 - `3` теста `v1.9.8`: немой показ и 4-тактные волны «Моста к Замку» (`BRIDGE_GATE_SPAWN`, `CHARGER`, отключение спавна у ворот), адаптивный `SHIFT_ROW`/`SHEAR` с сохранением BFS и завершение через ворота в `CASTLE 1`, `RESTART_SCENARIO` без повторной кат-сцены и `0` физики/`0` orphan-нод;
-- `4` теста `v1.9.8/v1.9.9`: фикс тупикового кармана в Лесу (`_build_deadend_unclutter_fallback`), ранний срыв в «Обвале в Темницу» (`COLLAPSE_EARLY`, `0` урона HP), выживание до `1×1` (`COLLAPSE_FULL`, `+0.20 respect` в `DUNGEON 1`), единый слот телеграфа и `0` физики/`0` orphan-нод.
+- `4` теста `v1.9.8/v1.9.9`: фикс тупикового кармана в Лесу (`_build_deadend_unclutter_fallback`), ранний срыв в «Обвале в Темницу» (`COLLAPSE_EARLY`, `0` урона HP), выживание до `1×1` (`COLLAPSE_FULL`, `+0.20 respect` в `DUNGEON 1`), единый слот телеграфа и `0` физики/`0` orphan-нод;
+- `3` теста `v1.10.0`: переворот монеты `VOW`/`DRAFT` и скрытие 3D-Лича, fallback пустого `CBTableTheme` + синхронизация `LichHandRig2D`, «Взгляд вверх» + `5` кликов `PokeButton` (`+10 attention`, `0` физики/`0` orphan-нод).
 
 В изолированном раннере босса [cb_boss_verification_runner.gd](file:///a:/Игры/Godot/Эксперименты/Эксперимент-2/dungeon/contract_branch/scripts/debug/cb_boss_verification_runner.gd) реализовано и проходит **10 автоматических тестов** для `BOSS_SANCTUM` и `CBBossStudio`:
 - `6` тестов босс-локации `v1.9.0` (профиль, 5 масок `CBBossArenaMorpher`, `countdown`, 5-фазный «Сонет» и порядок разрыва 4 контрактов, чекпоинты Фаз 3–4, сцена с 3D-орбитой/разрывом/концовкой);

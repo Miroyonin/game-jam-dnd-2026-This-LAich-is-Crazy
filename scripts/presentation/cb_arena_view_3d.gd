@@ -584,6 +584,57 @@ func _end_lich_flight(tree_v: Node3D, dst: Vector2i, token: int) -> void:
 	_register_tween(tw_fade)
 
 
+func play_staged_reveal(state: CBWorldState) -> void:
+	rebuild_from_state(state, false)
+	if not is_inside_tree() or DisplayServer.get_name() == "headless":
+		return
+	var p_pos: Vector2i = state.player_pos
+	for cell_v: Variant in _tile_nodes.keys():
+		var cell: Vector2i = cell_v as Vector2i
+		var tn: Node3D = _tile_nodes[cell] as Node3D
+		if tn == null or not is_instance_valid(tn):
+			continue
+		var base_y: float = tn.position.y
+		tn.scale = Vector3(0.001, 0.001, 0.001)
+		tn.position.y = base_y - 0.45
+		var is_player_tile: bool = (cell == p_pos)
+		var dist: int = absi(cell.x - p_pos.x) + absi(cell.y - p_pos.y)
+		var delay: float = 0.28 if is_player_tile else (0.56 + float(dist) * 0.035)
+		var dur: float = 0.26 if is_player_tile else 0.28
+		var trans: int = Tween.TRANS_BACK if is_player_tile else Tween.TRANS_CUBIC
+		var tw: Tween = create_tween()
+		tw.tween_interval(delay)
+		tw.tween_property(tn, "scale", Vector3.ONE, dur).set_trans(trans).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(tn, "position:y", base_y, dur).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		_register_tween(tw)
+
+	if _player_node != null and is_instance_valid(_player_node):
+		var p_base_y: float = _player_node.position.y
+		_player_node.scale = Vector3(0.001, 0.001, 0.001)
+		_player_node.position.y = p_base_y + 0.35
+		var tw_p: Tween = create_tween()
+		tw_p.tween_interval(0.30)
+		tw_p.tween_property(_player_node, "scale", Vector3.ONE, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw_p.parallel().tween_property(_player_node, "position:y", p_base_y, 0.28).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		_register_tween(tw_p)
+
+	for eid_v: Variant in _enemy_nodes.keys():
+		var en: Node3D = _enemy_nodes[eid_v] as Node3D
+		if en == null or not is_instance_valid(en):
+			continue
+		var e_cell: Vector2i = Vector2i.ZERO
+		for e: CBTypes.EnemyState in state.enemies:
+			if e.id == int(eid_v):
+				e_cell = e.pos
+				break
+		var e_dist: int = absi(e_cell.x - p_pos.x) + absi(e_cell.y - p_pos.y)
+		en.scale = Vector3(0.001, 0.001, 0.001)
+		var tw_e: Tween = create_tween()
+		tw_e.tween_interval(0.60 + float(e_dist) * 0.035)
+		tw_e.tween_property(en, "scale", Vector3.ONE, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_register_tween(tw_e)
+
+
 func play_sweep_animation(duration: float = 0.45) -> void:
 	ensure_layers()
 	kill_all_tweens()
@@ -771,8 +822,11 @@ func _extract_crumbled_and_fallen_visuals(events: Array[CBTypes.TurnEvent]) -> v
 			_actors_root.remove_child(en_n)
 			_fx_root.add_child(en_n)
 			var tw_e: Tween = create_tween()
-			tw_e.tween_property(en_n, "position:y", -9.5, 0.36).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-			tw_e.parallel().tween_property(en_n, "rotation_degrees:x", 38.0, 0.36)
+			if ev.target != ev.pos:
+				var fall_edge_world: Vector3 = CBMeshFactory.tile_to_world(ev.target, en_n.position.y)
+				tw_e.tween_property(en_n, "position", fall_edge_world, 0.15).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			tw_e.tween_property(en_n, "position:y", -9.5, 0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			tw_e.parallel().tween_property(en_n, "rotation_degrees:x", 38.0, 0.32)
 			tw_e.tween_callback(func() -> void:
 				if is_instance_valid(en_n):
 					if en_n.get_parent() == _fx_root:

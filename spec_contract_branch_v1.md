@@ -409,7 +409,27 @@
 
 ---
 
-## 26. Дорожная карта дальнейшего развития (v2.0+)
+## 26. Дельта-расширение v1.10.0: Реформа стола — «Обратная сторона доски» (2.5D)
+
+1. **Единый ресурс темы художника (`scripts/presentation/cb_table_theme.gd`):**
+   - Введён ресурс `CBTableTheme extends Resource` (по умолчанию загружается из `res://assets/table/table_theme_default.tres`, при отсутствии — процедурный fallback в палитре Zughy 32).
+   - Экспортирует слоты текстур для 2.5D-стола (`table_cloth_tex`, `table_frame_tex`), карт (`card_vow_tex`, `card_contract_tex`), печатей (`stamp_signed_tex`, `wax_seal_*`), кисти (`hand_point_tex`, `hand_press_tex`) и крупного плана Лича (`lich_torso_tex`, `lich_head_*`, `lich_eyes_tex`, `lich_jaw_tex`).
+2. **Переворот доски («Монета» `0° -> -180°`) и изолированный 2.5D-стол (`CBFlipTransition`, `CBOldTable3D`, `CBContractTableUi`, `CBMasterController`):**
+   - Стол вынесен в изолированный полноэкранный `SubViewport` (`own_world_3d = true`, вид сверху `-90°`, `UPDATE_DISABLED` вне стола), содержащий `CBOldTable3D` + `LichGazeRig3D` и 2D-карточки контрактов с `LichHandRig2D`.
+   - Полноэкранный переворот справа налево (`1.15 с`) выполняет `CBFlipTransition` (`CanvasLayer layer = 9`, `own_world_3d = true`) на 3D-меше толстой плиты (`SlabCore` + `FrontFace` + `BackFace`) с закреплённой центральной осью `Y`.
+   - При возврате на игровое поле запускается 3-тактное проявление (`play_staged_reveal()`): боевой 3D-Лич → герой на стартовой клетке → волна остальных тайлов и врагов. В автотестах при `instant = true` переходы выполняются без задержек.
+   - *Передача художнику:* дальнейшая визуальная полировка ассетов стола, освещения и анимации переворота ведётся художником через `CBTableTheme` и презентационный слой стола.
+3. **Костлявая кисть `LichHandRig2D` и «Взгляд вверх» (`CBContractTableUi`, `CBInputGateway`):**
+   - В `CanvasLayer (layer = 4)` поверх карт добавлен `LichHandRig2D` (`z_index = 20`, pivot `(0.5, 0.92)`), отслеживающий выбранную карту и реагирующий на `CBLichMind.mood` и `respect`, с коротким облачком речи и оттиском `play_sign_stamp()` при подписи.
+   - За северной кромкой стола в `CBOldTable3D` размещён вертикальный 2.5D-риг `LichGazeRig3D` (`TorsoSprite3D`, `HeadSprite3D`, `EyesSprite3D` с трекингом курсора `±0.08 м`, `JawSprite3D`).
+   - Верхняя зона `LookUpZone` (`48 px`) и клавиши `W` / `↑` (`S` / `↓` для возврата) плавно поднимают угол камеры с `-52°` до `0°` (`set_table_look_up()`), открывая прозрачную 2D-кнопку `PokeButton` (`0` физических/Area нод). На `5`-й клик Лич принудительно возвращает камеру к столу и добавляет `+10.0 attention` в `CBLichMind`.
+4. **Верификация (`68 + 10 = 78` автотестов):**
+   - Добавлены `3` новых автотеста `v1.10.0` в `cb_verification_runner.gd` (`_test_v110_table_coin_flip_and_lich_visibility`, `_test_v110_table_theme_fallback_and_hand_sync`, `_test_v110_table_look_up_poke_and_no_physics`).
+   - Итого: `68` основных + `10` босс/студийных автотестов, `100% PASSED`, `stderr` пуст, `scripts/core/` не изменён.
+
+---
+
+## 27. Дорожная карта дальнейшего развития (v2.0+)
 
 1. **v2.0 — Режим `ARCADE` (`CBPacingProfile.create_arcade_slot()`), предметы/инвентарь и полировка баланса:**
    - Активация кнопки `АРКАДА` в Главном меню, настройка кривых `stress` / `boredom` / `boldness`.

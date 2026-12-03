@@ -23,6 +23,7 @@ var _contract_table_ui: CBContractTableUi = null
 var _lich_voice: CBLichVoice = null
 var _stage_director: CBStageDirector = null
 var _main_menu_ui: CBMainMenuUi = null
+var _flip_transition: CBFlipTransition = null
 
 var _is_transitioning: bool = false
 var _pending_collapse_outro: bool = false
@@ -31,6 +32,10 @@ var _camera_anchor: Vector2 = Vector2.ZERO
 var _camera_base_pos: Vector3 = Vector3(0.0, 18.9, 14.8)
 var _camera_current_pos: Vector3 = Vector3(0.0, 18.9, 14.8)
 var _camera_pan_tween: Tween = null
+var _flip_tween: Tween = null
+var _look_up_tween: Tween = null
+var _is_looking_up: bool = false
+var _table_poke_count: int = 0
 var _camera_director_active: bool = false
 var _camera_side: int = 0
 var _camera_yaw_deg: float = 0.0
@@ -40,6 +45,12 @@ func _exit_tree() -> void:
 	if _camera_pan_tween != null and is_instance_valid(_camera_pan_tween):
 		_camera_pan_tween.kill()
 		_camera_pan_tween = null
+	if _flip_tween != null and is_instance_valid(_flip_tween):
+		_flip_tween.kill()
+		_flip_tween = null
+	if _look_up_tween != null and is_instance_valid(_look_up_tween):
+		_look_up_tween.kill()
+		_look_up_tween = null
 
 
 func get_camera_anchor() -> Vector2:
@@ -120,12 +131,18 @@ func _ready() -> void:
 		_input_gateway.table_select_index_requested.connect(_on_table_select_index)
 	if not _input_gateway.table_confirm_requested.is_connected(_on_table_confirm):
 		_input_gateway.table_confirm_requested.connect(_on_table_confirm)
+	if not _input_gateway.table_look_up_requested.is_connected(_on_table_look_up_requested):
+		_input_gateway.table_look_up_requested.connect(_on_table_look_up_requested)
 	if not _contract_table_ui.card_hovered.is_connected(_on_table_card_hovered):
 		_contract_table_ui.card_hovered.connect(_on_table_card_hovered)
 	if not _contract_table_ui.card_unhovered.is_connected(_on_table_card_unhovered):
 		_contract_table_ui.card_unhovered.connect(_on_table_card_unhovered)
 	if not _contract_table_ui.card_selected.is_connected(_on_table_card_selected):
 		_contract_table_ui.card_selected.connect(_on_table_card_selected)
+	if not _contract_table_ui.look_up_requested.is_connected(_on_table_look_up_requested):
+		_contract_table_ui.look_up_requested.connect(_on_table_look_up_requested)
+	if not _contract_table_ui.lich_poked.is_connected(_on_table_lich_poked):
+		_contract_table_ui.lich_poked.connect(_on_table_lich_poked)
 
 	_lich_presence.set_camera(_camera)
 	_lich_presence.set_voice_and_sfx(_lich_voice, _sfx_player)
@@ -139,6 +156,12 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if _camera != null and _arena_view != null and _camera.is_inside_tree():
 		_camera.global_position = _camera_current_pos + _arena_view.get_camera_shake_offset()
+	if _is_looking_up and _contract_table_ui != null and is_inside_tree() and get_viewport() != null:
+		var vp_size: Vector2 = get_viewport().get_visible_rect().size
+		if vp_size.x > 1.0 and vp_size.y > 1.0:
+			var mp: Vector2 = get_viewport().get_mouse_position()
+			var norm := Vector2((mp.x / vp_size.x) * 2.0 - 1.0, (mp.y / vp_size.y) * 2.0 - 1.0)
+			_contract_table_ui.update_gaze_eyes(norm)
 
 
 func _resolve_children() -> void:
@@ -207,6 +230,12 @@ func _resolve_children() -> void:
 		_main_menu_ui = CBMainMenuUi.new()
 		_main_menu_ui.name = "MainMenuUi"
 		add_child(_main_menu_ui)
+
+	_flip_transition = get_node_or_null("FlipTransition") as CBFlipTransition
+	if _flip_transition == null:
+		_flip_transition = CBFlipTransition.new()
+		_flip_transition.name = "FlipTransition"
+		add_child(_flip_transition)
 
 
 func _on_move_requested(dir: Vector2i) -> void:
@@ -863,7 +892,7 @@ func _on_table_card_unhovered() -> void:
 
 
 func _on_table_card_selected(card_index: int) -> void:
-	if _is_transitioning or sequencer.state.stage != CBTypes.Stage.CONTRACT_TABLE:
+	if _is_transitioning or _is_looking_up or sequencer.state.stage != CBTypes.Stage.CONTRACT_TABLE:
 		return
 	if sequencer.state.table_mode == "ENDING":
 		_is_transitioning = true
@@ -899,27 +928,142 @@ func _finish_contract_table_close() -> void:
 	_input_gateway.clear_buffer()
 
 
+func _capture_viewport_snapshot() -> Texture2D:
+	if not is_inside_tree() or DisplayServer.get_name() == "headless":
+		return null
+	var vp: Viewport = get_viewport()
+	if vp == null or vp.get_texture() == null:
+		return null
+	var img: Image = vp.get_texture().get_image()
+	if img == null or img.is_empty():
+		return null
+	return ImageTexture.create_from_image(img)
+
+
 func _sync_contract_table_force_close() -> void:
+	if _flip_tween != null and is_instance_valid(_flip_tween):
+		_flip_tween.kill()
+		_flip_tween = null
+	if _look_up_tween != null and is_instance_valid(_look_up_tween):
+		_look_up_tween.kill()
+		_look_up_tween = null
+	if _flip_transition != null:
+		_flip_transition.visible = false
+	_is_looking_up = false
+	_table_poke_count = 0
 	if _input_gateway != null:
 		_input_gateway.input_mode = CBInputGateway.InputMode.ARENA
 	if _contract_table_ui != null:
 		_contract_table_ui.hide_cards()
 	if _old_table != null:
-		_old_table.hide_table(true)
+		_old_table.visible = false
+	if _arena_view != null:
+		_arena_view.visible = true
+		_arena_view.rotation_degrees.x = 0.0
+	if _lich_presence != null:
+		_lich_presence.visible = true
+
+
+func set_table_look_up(looking_up: bool, instant: bool = false) -> void:
+	if sequencer.state.stage != CBTypes.Stage.CONTRACT_TABLE and looking_up:
+		return
+	_is_looking_up = looking_up
+	if _contract_table_ui != null:
+		_contract_table_ui.set_looking_up(looking_up, instant)
+
+
+func _on_table_look_up_requested(looking_up: bool) -> void:
+	if _is_transitioning or sequencer.state.stage != CBTypes.Stage.CONTRACT_TABLE:
+		return
+	set_table_look_up(looking_up, not is_inside_tree())
+
+
+func _on_table_lich_poked(poke_count: int) -> void:
+	_table_poke_count = poke_count
+	if _contract_table_ui != null:
+		_contract_table_ui.set_gaze_mood(sequencer.state.mind.mood, poke_count)
+		_contract_table_ui.pulse_gaze_jaw(true)
+	if _lich_voice != null:
+		_lich_voice.play_blip(CBTypes.VoiceTone.ANNOYED if poke_count < 4 else CBTypes.VoiceTone.DRAMATIC, _sfx_player)
+	if poke_count >= 5:
+		sequencer.state.mind.attention = clampf(sequencer.state.mind.attention + 10.0, 0.0, 100.0)
+		set_table_look_up(false, not is_inside_tree())
 
 
 func _sync_contract_table_state(immediate: bool = false) -> void:
+	if _flip_tween != null and is_instance_valid(_flip_tween):
+		_flip_tween.kill()
+		_flip_tween = null
+	if _old_table != null:
+		_old_table.visible = false
 	if sequencer.state.stage == CBTypes.Stage.CONTRACT_TABLE:
+		_is_looking_up = false
+		_table_poke_count = 0
 		_input_gateway.input_mode = CBInputGateway.InputMode.TABLE
 		_input_gateway.clear_buffer()
-		_old_table.show_table(Vector3(_camera_anchor.x, 0.0, _camera_anchor.y), immediate)
-		_contract_table_ui.show_cards(sequencer.state.table_cards, sequencer.state.table_mode)
+		if _contract_table_ui != null:
+			_contract_table_ui.apply_mind_state(sequencer.state.mind.mood, sequencer.state.mind.respect)
+			_contract_table_ui.set_gaze_mood(sequencer.state.mind.mood, 0)
+		var front_tex: Texture2D = null if immediate else _capture_viewport_snapshot()
+		var do_instant: bool = immediate or front_tex == null or _flip_transition == null
+		_flip_transition.play_flip(
+			front_tex,
+			func() -> void:
+				if _lich_presence != null:
+					_lich_presence.visible = false
+				if _arena_view != null:
+					_arena_view.visible = false
+				if _contract_table_ui != null:
+					_contract_table_ui.show_cards(sequencer.state.table_cards, sequencer.state.table_mode),
+			func() -> Texture2D:
+				return _contract_table_ui.get_subviewport_texture() if _contract_table_ui != null else null,
+			Callable(),
+			do_instant
+		)
 	else:
+		var was_table_open: bool = _contract_table_ui != null and _contract_table_ui._active
+		var front_tex: Texture2D = null if (immediate or not was_table_open) else _capture_viewport_snapshot()
+		var do_instant: bool = immediate or not was_table_open or front_tex == null or _flip_transition == null
+		var target_mode: CBInputGateway.InputMode = CBInputGateway.InputMode.ARENA
 		if sequencer.state.stage == CBTypes.Stage.MAIN_MENU:
-			_input_gateway.input_mode = CBInputGateway.InputMode.MENU
+			target_mode = CBInputGateway.InputMode.MENU
 		elif _stage_director != null and _stage_director.is_playing():
-			_input_gateway.input_mode = CBInputGateway.InputMode.CUTSCENE
+			target_mode = CBInputGateway.InputMode.CUTSCENE
+		_input_gateway.input_mode = target_mode
+		if _flip_transition != null:
+			_flip_transition.play_flip(
+				front_tex,
+				func() -> void:
+					if _contract_table_ui != null:
+						_contract_table_ui.hide_cards()
+					if do_instant:
+						if _arena_view != null:
+							_arena_view.visible = true
+							_arena_view.rotation_degrees.x = 0.0
+						if _lich_presence != null:
+							_lich_presence.visible = true,
+				func() -> Texture2D:
+					return CBTableTheme.make_solid_texture(Vector2i(16, 16), Color(0.078, 0.071, 0.094, 1.0)),
+				func() -> void:
+					if not do_instant:
+						if _lich_presence != null:
+							_lich_presence.visible = true
+							if is_inside_tree():
+								_lich_presence.scale = Vector3(0.01, 0.01, 0.01)
+								var tw_lich: Tween = create_tween()
+								tw_lich.tween_property(_lich_presence, "scale", Vector3.ONE, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+								_lich_presence.play_action_gesture()
+						if _arena_view != null:
+							_arena_view.visible = true
+							_arena_view.rotation_degrees.x = 0.0
+							_arena_view.play_staged_reveal(sequencer.state),
+				do_instant
+			)
 		else:
-			_input_gateway.input_mode = CBInputGateway.InputMode.ARENA
-		_contract_table_ui.hide_cards()
-		_old_table.hide_table(immediate)
+			if _contract_table_ui != null:
+				_contract_table_ui.hide_cards()
+			if _arena_view != null:
+				_arena_view.visible = true
+				_arena_view.rotation_degrees.x = 0.0
+			if _lich_presence != null:
+				_lich_presence.visible = true

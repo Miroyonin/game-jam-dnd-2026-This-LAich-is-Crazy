@@ -1555,6 +1555,7 @@ static func _execute_lich_move(
 		CBTypes.LichMove.SWAP_BLOCKS:
 			var hit_player: bool = (mv.target_a == state.player_pos) or (mv.target_b == state.player_pos)
 			var hit_enemy: bool = (state.get_enemy_at(mv.target_a) != null) or (state.get_enemy_at(mv.target_b) != null)
+			var hit_goal: bool = CBLichCausality._is_goal_tile(state.get_tile(mv.target_a)) or CBLichCausality._is_goal_tile(state.get_tile(mv.target_b))
 			if hit_player:
 				events.append(CBTypes.TurnEvent.new(
 					CBTypes.EventType.SWAP_BLOCKED,
@@ -1565,7 +1566,7 @@ static func _execute_lich_move(
 					mv.cause_id,
 					CBLichTaunts.get_special("SWAP_BLOCKED")
 				))
-			elif hit_enemy:
+			elif hit_enemy or hit_goal:
 				events.append(CBTypes.TurnEvent.new(
 					CBTypes.EventType.SWAP_BLOCKED,
 					mv.target_a,
@@ -1713,7 +1714,7 @@ static func _execute_lich_move(
 				if state.stage == CBTypes.Stage.TUTORIAL and tutorial != null:
 					tutorial.on_lich_move_executed(state, mv, events)
 		CBTypes.LichMove.SUMMON_RARE_ENEMY:
-			if state.is_cell_free_for_actor(mv.target_a):
+			if state.is_cell_free_for_actor(mv.target_a) and not CBLichCausality._is_goal_tile(state.get_tile(mv.target_a)):
 				var arch: CBTypes.EnemyArchetype = CBTypes.EnemyArchetype.STALKER
 				var arch_override: int = int(mv.params.get("archetype", -1))
 				if arch_override >= 0:
@@ -1774,6 +1775,8 @@ static func _execute_lich_move(
 			if bool(mv.params.get("ignore_connectivity", false)) or CBLichCausality.is_move_connectivity_safe(state, mv):
 				var torn_now: Array[Vector2i] = mv.preview_cells.duplicate()
 				for tc: Vector2i in torn_now:
+					if state.grid.has(tc) and CBLichCausality._is_goal_tile(state.get_tile(tc)):
+						continue
 					if state.grid.has(tc) and state.get_tile(tc) == int(CBTypes.TileType.TREE):
 						events.append(CBTypes.TurnEvent.new(
 							CBTypes.EventType.TREE_FELL_ABYSS,
@@ -2640,7 +2643,7 @@ static func _execute_shift_row(
 					events.append(CBTypes.TurnEvent.new(
 						CBTypes.EventType.ENEMY_FELL_ABYSS,
 						e_cell,
-						e_cell + ldir,
+						e_cell + ldir * dist,
 						ldir,
 						edge_e.id
 					))

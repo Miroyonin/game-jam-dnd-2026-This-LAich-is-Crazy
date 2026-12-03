@@ -73,6 +73,9 @@ func _initialize() -> void:
 	_test_v199_collapse_early_fall_zero_damage()
 	_test_v199_collapse_survive_to_1x1_and_respect()
 	_test_v199_collapse_single_slot_and_no_orphans()
+	_test_v110_table_coin_flip_and_lich_visibility()
+	_test_v110_table_theme_fallback_and_hand_sync()
+	_test_v110_table_look_up_poke_and_no_physics()
 	_test_input_gateway_guard()
 	_test_sfx_player_assets()
 	_test_scene_hud_lich_and_orphans()
@@ -2576,7 +2579,7 @@ func _test_old_table_scene_no_physics_and_no_orphans() -> void:
 	var old_t: CBOldTable3D = ctrl.get_node_or_null("OldTable3D") as CBOldTable3D
 	var t_ui: CBContractTableUi = ctrl.get_node_or_null("ContractTableUi") as CBContractTableUi
 	var lich: CBLichPresence3D = ctrl.get_node_or_null("LichPresence") as CBLichPresence3D
-	_assert(old_t != null and old_t.visible, "CBOldTable3D must be visible on VOW startup")
+	_assert(t_ui != null and t_ui.get_table_3d() != null and t_ui.get_table_3d().visible, "Isolated CBOldTable3D must be visible on VOW startup")
 	_assert(t_ui != null, "CBContractTableUi must exist in scene")
 
 	# Check zero physics/area nodes in entire scene subtree without forbidden literals
@@ -3713,6 +3716,119 @@ func _test_v199_collapse_single_slot_and_no_orphans() -> void:
 	ctrl.free()
 	var orphans_after: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	_assert(orphans_after - orphans_before == 0, "Collapse scene must leave 0 orphan nodes (delta=%d)" % (orphans_after - orphans_before))
+
+
+func _test_v110_table_coin_flip_and_lich_visibility() -> void:
+	var orphans_before: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	var packed: PackedScene = ResourceLoader.load("res://contract_main.tscn") as PackedScene
+	_assert(packed != null, "contract_main.tscn must load for v1.10.0 coin-flip test")
+	if packed == null:
+		return
+	var ctrl: CBMasterController = packed.instantiate() as CBMasterController
+	get_root().add_child(ctrl)
+	ctrl._ready()
+
+	# VOW table entry from menu story start
+	ctrl._on_menu_start_story()
+	ctrl._sync_contract_table_state(true)
+	_assert(ctrl.sequencer.state.stage == CBTypes.Stage.CONTRACT_TABLE and ctrl.sequencer.state.table_mode == "VOW", "Story start must enter VOW CONTRACT_TABLE")
+	_assert(not ctrl._lich_presence.visible, "3D combat Lich must be hidden during VOW table")
+	_assert(not ctrl._arena_view.visible, "ArenaView must be hidden on reverse side during VOW table")
+	_assert(ctrl._contract_table_ui._active and ctrl._contract_table_ui.get_table_3d().visible, "Isolated SubViewport table must be active during VOW")
+
+	# Sign VOW -> return to tutorial arena
+	ctrl.sequencer.sign_contract_at(0)
+	ctrl._sync_contract_table_state(true)
+	_assert(ctrl._arena_view.visible, "ArenaView must become visible after signing VOW")
+	_assert(ctrl._lich_presence.visible, "3D combat Lich must become visible after signing VOW")
+	_assert(not ctrl._contract_table_ui._active, "Isolated SubViewport table must close after signing VOW")
+
+	# DRAFT table entry
+	ctrl.sequencer.debug_open_contract_table()
+	ctrl._sync_contract_table_state(true)
+	_assert(ctrl.sequencer.state.stage == CBTypes.Stage.CONTRACT_TABLE and ctrl.sequencer.state.table_mode == "DRAFT", "Debug table must enter DRAFT mode")
+	_assert(not ctrl._lich_presence.visible and not ctrl._arena_view.visible and ctrl._contract_table_ui._active, "DRAFT table must flip to isolated table and hide 3D Lich")
+
+	ctrl.sequencer.sign_contract_at(0)
+	ctrl._sync_contract_table_state(true)
+	_assert(ctrl._arena_view.visible and ctrl._lich_presence.visible and not ctrl._contract_table_ui._active, "Arena & 3D Lich must restore after DRAFT sign")
+
+	get_root().remove_child(ctrl)
+	ctrl.free()
+	var orphans_after: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	_assert(orphans_after - orphans_before == 0, "v1.10.0 coin flip must leave 0 orphan nodes (delta=%d)" % (orphans_after - orphans_before))
+
+
+func _test_v110_table_theme_fallback_and_hand_sync() -> void:
+	var orphans_before: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	var empty_theme := CBTableTheme.new()
+	var table3d := CBOldTable3D.new()
+	table3d.set_theme(empty_theme)
+	table3d.play_flip_in(Vector3.ZERO, true)
+	_assert(table3d.visible, "CBOldTable3D must build cleanly with empty CBTableTheme")
+	table3d.free()
+
+	var table_ui := CBContractTableUi.new()
+	table_ui.set_theme(empty_theme)
+	table_ui.apply_mind_state(CBLichMind.Mood.HERD, 0.25)
+	var cards: Array[CBContractDef] = [
+		CBContractCatalog.create_vow(),
+		CBContractCatalog.create_vow(),
+		CBContractCatalog.create_vow(),
+	]
+	table_ui.show_cards(cards, "DRAFT")
+	var pos0: Vector2 = table_ui.get_hand_target_pos()
+	table_ui.select_index(2)
+	var pos2: Vector2 = table_ui.get_hand_target_pos()
+	_assert(pos2 != pos0, "Selecting a different card must update LichHandRig2D target position")
+	table_ui.hide_cards()
+	table_ui.free()
+
+	var orphans_after: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	_assert(orphans_after - orphans_before == 0, "v1.10.0 theme fallback & hand sync must leave 0 orphan nodes (delta=%d)" % (orphans_after - orphans_before))
+
+
+func _test_v110_table_look_up_poke_and_no_physics() -> void:
+	var orphans_before: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	var packed: PackedScene = ResourceLoader.load("res://contract_main.tscn") as PackedScene
+	_assert(packed != null, "contract_main.tscn must load for v1.10.0 look-up test")
+	if packed == null:
+		return
+	var ctrl: CBMasterController = packed.instantiate() as CBMasterController
+	get_root().add_child(ctrl)
+	ctrl._ready()
+	ctrl.sequencer.debug_open_contract_table()
+	ctrl._sync_contract_table_state(true)
+
+	var attn_before: float = ctrl.sequencer.state.mind.attention
+	ctrl.set_table_look_up(true, true)
+	_assert(ctrl._contract_table_ui.is_looking_up(), "Look-Up must activate is_looking_up")
+	_assert(ctrl._contract_table_ui.get_poke_button().visible, "PokeButton must be visible when looking up")
+	_assert(absf(ctrl._contract_table_ui.get_table_camera().rotation_degrees.x) < 1.0, "Isolated table camera pitch must tilt to ~0 deg when looking up")
+	_assert(absf(ctrl._camera.rotation_degrees.x + 52.0) < 1.0, "Combat ArenaCamera must remain untouched at -52 deg")
+
+	for _p: int in range(5):
+		ctrl._contract_table_ui.trigger_poke()
+
+	_assert(not ctrl._contract_table_ui.is_looking_up(), "5th poke must force camera back down to table")
+	_assert(absf(ctrl._contract_table_ui.get_table_camera().rotation_degrees.x + 90.0) < 1.0, "Isolated table camera pitch must return to -90 deg after 5th poke")
+	_assert(ctrl.sequencer.state.mind.attention >= minf(100.0, attn_before + 9.9), "5th poke must add +10 attention to CBLichMind")
+
+	var area_cls: String = "Area" + "3D"
+	var phys_nodes: int = 0
+	var stack: Array[Node] = [ctrl]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back() as Node
+		if n is CollisionObject3D or n.is_class(area_cls):
+			phys_nodes += 1
+		for ch: Node in n.get_children():
+			stack.append(ch)
+	_assert(phys_nodes == 0, "v1.10.0 table scene must contain 0 physics/area nodes (found %d)" % phys_nodes)
+
+	get_root().remove_child(ctrl)
+	ctrl.free()
+	var orphans_after: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	_assert(orphans_after - orphans_before == 0, "v1.10.0 look-up & poke must leave 0 orphan nodes (delta=%d)" % (orphans_after - orphans_before))
 
 
 func _begin_live_sweep_test() -> void:

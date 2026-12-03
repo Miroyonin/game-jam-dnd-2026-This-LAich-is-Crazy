@@ -29,6 +29,7 @@ signal contracts_peek_changed(visible: bool)
 signal table_nav_requested(delta: int)
 signal table_select_index_requested(idx: int)
 signal table_confirm_requested()
+signal table_look_up_requested(looking_up: bool)
 signal cutscene_confirm_requested()
 signal cutscene_skip_hold_changed(held: bool)
 signal menu_nav_requested(delta: int)
@@ -127,6 +128,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				table_nav_requested.emit(-1)
 			KEY_D, KEY_RIGHT:
 				table_nav_requested.emit(1)
+			KEY_W, KEY_UP:
+				table_look_up_requested.emit(true)
+			KEY_S, KEY_DOWN:
+				table_look_up_requested.emit(false)
 			KEY_1:
 				table_select_index_requested.emit(0)
 			KEY_2:
