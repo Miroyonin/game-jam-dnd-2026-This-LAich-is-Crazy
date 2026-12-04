@@ -486,6 +486,30 @@ static func sync_window_around_center(
 	var repaired_trees: Array[Vector2i] = _repair_connectivity_after_crumble(state)
 	_seed_trees_on_grown_cells(state, grown, rng_seed)
 	_carve_pre_holes_on_grown(state, grown, rng_seed)
+	# v1.12.0: rare Incubator growth on freshly grown floor cells ("Bone Cradle" contract)
+	if state.rules.incubator_gen_chance > 0.0 and state.incubators.size() < 2 and not grown.is_empty():
+		var inc_candidates: Array[Vector2i] = []
+		var inc_max_dist: int = maxi(2, state.window_radius - 1)
+		for inc_cell: Vector2i in grown:
+			if not state.grid.has(inc_cell):
+				continue
+			if state.get_tile(inc_cell) != int(CBTypes.TileType.FLOOR):
+				continue
+			if state.has_active_goal and inc_cell == state.active_goal_pos:
+				continue
+			if CBLichAbilities.is_goal_tile(state.get_tile(inc_cell)):
+				continue
+			var inc_dist: int = CBTypes.manhattan(inc_cell, state.player_pos)
+			if inc_dist < 2 or inc_dist > inc_max_dist:
+				continue
+			inc_candidates.append(inc_cell)
+		if not inc_candidates.is_empty():
+			var inc_rng := RandomNumberGenerator.new()
+			inc_rng.seed = rng_seed + state.round_index * 7919 + 421
+			if inc_rng.randf() < state.rules.incubator_gen_chance:
+				var chosen_inc: Vector2i = inc_candidates[inc_rng.randi_range(0, inc_candidates.size() - 1)]
+				var inc_events: Array[CBTypes.TurnEvent] = []
+				CBJamHazards.spawn_incubator(state, chosen_inc, inc_events)
 	_restore_permanent_holes_for_connectivity(state)
 	_prune_unreachable_cells_for_connectivity(state)
 	if state.pending_lich_move != null:

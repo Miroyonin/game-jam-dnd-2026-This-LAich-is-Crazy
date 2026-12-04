@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "description": "Per-biome and per-round Lich ability weights and tempo multipliers for story-mode balancing.",
+  "default": {
+    "attn_gain_mult": 1.0,
+    "ability_weights": {
+      "SPAWN_RICOCHET": 1.0,
+      "SPAWN_INCUBATOR": 1.0,
+      "PUSH_TREE": 1.0,
+      "SWAP_OBSTACLE": 1.0,
+      "SUMMON_GUARD": 1.0,
+      "FOREST_WALL_GAMBIT": 1.0
+    }
+  },
+  "biomes": {
+    "FOREST": {
+      "attn_gain_mult": 0.95,
+      "ability_weights": {
+        "SPAWN_RICOCHET": 0.85,
+        "SPAWN_INCUBATOR": 1.05
+      }
+    },
+    "CASTLE": {
+      "attn_gain_mult": 1.05,
+      "ability_weights": {
+        "SPAWN_RICOCHET": 1.10,
+        "SPAWN_INCUBATOR": 1.00
+      }
+    },
+    "DUNGEON": {
+      "attn_gain_mult": 1.15,
+      "ability_weights": {
+        "SPAWN_RICOCHET": 1.25,
+        "SPAWN_INCUBATOR": 1.15
+      }
+    }
+  },
+  "rounds": {}
+}

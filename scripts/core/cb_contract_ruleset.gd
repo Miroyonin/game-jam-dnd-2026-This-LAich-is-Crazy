@@ -67,6 +67,15 @@ var heal_on_cast_break: int = 0
 var glitch_double_burst: bool = false
 var glitch_affinity: int = 0
 
+# Jam Hazards (v1.12.0)
+var ricochet_enemy_damage_bonus: int = 0
+var ricochet_ttl_delta: int = 0
+var ricochet_persist_offboard: bool = false
+var ricochet_grounded_player: bool = false
+var incubator_gen_chance: float = 0.0
+var incubator_crush_blast: bool = false
+var incubator_hatch_double: bool = false
+
 
 func _init() -> void:
 	reset_to_defaults()
@@ -125,6 +134,14 @@ func reset_to_defaults() -> void:
 	heal_on_cast_break = 0
 	glitch_double_burst = false
 	glitch_affinity = 0
+
+	ricochet_enemy_damage_bonus = 0
+	ricochet_ttl_delta = 0
+	ricochet_persist_offboard = false
+	ricochet_grounded_player = false
+	incubator_gen_chance = 0.0
+	incubator_crush_blast = false
+	incubator_hatch_double = false
 
 
 func clear_for_new_run(state: CBWorldState = null) -> void:
@@ -214,6 +231,10 @@ func recompute(state: CBWorldState = null) -> void:
 	enemy_reach_bonus = clampi(enemy_reach_bonus, 0, 2)
 	heal_on_cast_break = maxi(0, heal_on_cast_break)
 	glitch_affinity = maxi(0, glitch_affinity)
+
+	ricochet_enemy_damage_bonus = clampi(ricochet_enemy_damage_bonus, 0, 2)
+	ricochet_ttl_delta = clampi(ricochet_ttl_delta, -4, 6)
+	incubator_gen_chance = clampf(incubator_gen_chance, 0.0, 0.25)
 
 	if state != null:
 		var prev_max: int = state.player_max_hp
@@ -330,3 +351,18 @@ func _apply_ops(ops: Dictionary) -> void:
 		glitch_double_burst = true
 	if ops.has("glitch_affinity"):
 		glitch_affinity += int(ops["glitch_affinity"])
+
+	if ops.has("ricochet_enemy_damage_bonus"):
+		ricochet_enemy_damage_bonus += int(ops["ricochet_enemy_damage_bonus"])
+	if ops.has("ricochet_ttl_delta"):
+		ricochet_ttl_delta += int(ops["ricochet_ttl_delta"])
+	if bool(ops.get("ricochet_persist_offboard", false)):
+		ricochet_persist_offboard = true
+	if bool(ops.get("ricochet_grounded_player", false)):
+		ricochet_grounded_player = true
+	if ops.has("incubator_gen_chance"):
+		incubator_gen_chance += float(ops["incubator_gen_chance"])
+	if bool(ops.get("incubator_crush_blast", false)):
+		incubator_crush_blast = true
+	if bool(ops.get("incubator_hatch_double", false)):
+		incubator_hatch_double = true

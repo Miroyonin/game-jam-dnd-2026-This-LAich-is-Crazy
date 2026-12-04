@@ -36,6 +36,8 @@ extends Resource
 @export var allow_trickster_acts: bool = true
 @export var allow_perch_orbit: bool = true
 @export var perch_cooldown_turns: int = 5
+@export var ricochet_weight: float = 1.0
+@export var incubator_weight: float = 1.0
 
 
 static func create_default() -> CBLichMindConfig:
@@ -60,6 +62,8 @@ static func create_schemer() -> CBLichMindConfig:
 	cfg.allow_bluff = true
 	cfg.allow_trickster_acts = true
 	cfg.allow_perch_orbit = true
+	cfg.ricochet_weight = 1.10
+	cfg.incubator_weight = 1.15
 	return cfg
 
 
@@ -80,6 +84,8 @@ static func create_relentless() -> CBLichMindConfig:
 	cfg.allow_bluff = false
 	cfg.allow_trickster_acts = true
 	cfg.allow_perch_orbit = true
+	cfg.ricochet_weight = 1.25
+	cfg.incubator_weight = 0.90
 	return cfg
 
 

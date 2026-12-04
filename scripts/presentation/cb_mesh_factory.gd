@@ -589,6 +589,20 @@ static func create_telegraph_marker(kind: String, dir: Vector2i = Vector2i.ZERO)
 					corner.position = Vector3(cx, 0.006, cz)
 					corner.material_override = gold_mat
 					root.add_child(corner)
+		"SWAP_HERO":
+			root.set_meta("telegraph_channel", "LICH_MAGIC")
+			var green_mat := CBPalette.make_mat(Color("#33e67a"), 0.90, 0.94, true)
+			var green_accent_mat := CBPalette.make_mat(Color("#8cffb8"), 0.95, 0.96, true)
+			_add_frame_bars(root, 0.86, 0.10, green_mat)
+			for cx: float in [-0.35, 0.35]:
+				for cz: float in [-0.35, 0.35]:
+					var corner := MeshInstance3D.new()
+					var c_box := BoxMesh.new()
+					c_box.size = Vector3(0.14, 0.036, 0.14)
+					corner.mesh = c_box
+					corner.position = Vector3(cx, 0.006, cz)
+					corner.material_override = green_accent_mat
+					root.add_child(corner)
 		"SUMMON":
 			root.set_meta("telegraph_channel", "LICH_MAGIC")
 			var magic_mat := CBPalette.make_mat(CBPalette.TELEGRAPH_LICH_MAGIC, 0.90, 0.92, true)
@@ -953,3 +967,137 @@ static func add_countdown_pips(root: Node3D, countdown: int, pip_mat: Material =
 		p_m.position = Vector3(start_px + float(pi) * sp_x, 0.02, -0.34 if pip_mat == null else 0.0)
 		p_m.material_override = mat
 		root.add_child(p_m)
+
+
+static func create_ricochet_orb_mesh() -> Node3D:
+	var root := Node3D.new()
+	root.name = "RicochetOrb"
+
+	var glow := MeshInstance3D.new()
+	var glow_sphere := SphereMesh.new()
+	glow_sphere.radius = 0.26
+	glow_sphere.height = 0.52
+	glow_sphere.radial_segments = 12
+	glow_sphere.rings = 6
+	glow.mesh = glow_sphere
+	glow.material_override = CBPalette.make_mat(Color("#a25ddc"), 0.85, 0.34, true)
+	root.add_child(glow)
+
+	var core := MeshInstance3D.new()
+	var core_sphere := SphereMesh.new()
+	core_sphere.radius = 0.15
+	core_sphere.height = 0.30
+	core_sphere.radial_segments = 12
+	core_sphere.rings = 6
+	core.mesh = core_sphere
+	core.material_override = CBPalette.make_mat(Color("#7de2ff"), 1.65, 1.0, true)
+	root.add_child(core)
+
+	var spark_mat := CBPalette.make_mat(Color("#7de2ff"), 1.4, 1.0, true)
+	for sx: float in [-0.20, 0.20]:
+		var spark := MeshInstance3D.new()
+		var s_box := BoxMesh.new()
+		s_box.size = Vector3(0.06, 0.06, 0.06)
+		spark.mesh = s_box
+		spark.position = Vector3(sx, 0.0, 0.0)
+		spark.rotation_degrees = Vector3(35.0, 45.0, 35.0)
+		spark.material_override = spark_mat
+		root.add_child(spark)
+
+	return root
+
+
+static func create_ricochet_arc_mesh(
+	from_world: Vector3,
+	to_world: Vector3,
+	is_player_danger: bool = false
+) -> Node3D:
+	var root := Node3D.new()
+	root.name = "RicochetDangerArc" if is_player_danger else "RicochetArc"
+	root.position = from_world
+	var start := Vector3(0.0, 0.34, 0.0)
+	var end := to_world - from_world + Vector3(0.0, 0.34, 0.0)
+	var flat_dist: float = Vector2(end.x - start.x, end.z - start.z).length()
+	var arc_h: float = (0.52 if is_player_danger else 0.42) + flat_dist * 0.22
+	var mat_a := CBPalette.make_mat(
+		Color("#ff4d4d") if is_player_danger else CBPalette.TELEGRAPH_LICH_GOLD,
+		1.35 if is_player_danger else 1.0,
+		0.98 if is_player_danger else 0.94,
+		true
+	)
+	var mat_b := CBPalette.make_mat(
+		Color("#ff9933") if is_player_danger else CBPalette.TELEGRAPH_LICH_MAGIC,
+		1.25 if is_player_danger else 0.95,
+		0.98 if is_player_danger else 0.94,
+		true
+	)
+	var radius: float = 0.023 if is_player_danger else 0.017
+	var segments: int = 10
+	var prev: Vector3 = start
+	for i: int in range(1, segments + 1):
+		var t: float = float(i) / float(segments)
+		var pt: Vector3 = start.lerp(end, t)
+		pt.y += sin(t * PI) * arc_h
+		var seg_vec: Vector3 = pt - prev
+		var seg_len: float = seg_vec.length()
+		if seg_len > 0.0001:
+			var seg := MeshInstance3D.new()
+			var cyl := CylinderMesh.new()
+			cyl.top_radius = radius
+			cyl.bottom_radius = radius
+			cyl.height = seg_len
+			cyl.radial_segments = 6
+			seg.mesh = cyl
+			seg.material_override = mat_a if (i % 2 == 1) else mat_b
+			var q := Quaternion(Vector3.UP, seg_vec / seg_len)
+			seg.transform = Transform3D(Basis(q), (prev + pt) * 0.5)
+			root.add_child(seg)
+		prev = pt
+	return root
+
+
+static func create_incubator_mesh(countdown: int) -> Node3D:
+	var root := Node3D.new()
+	root.name = "Incubator"
+
+	var cocoon := MeshInstance3D.new()
+	var capsule := CapsuleMesh.new()
+	capsule.radius = 0.27
+	capsule.height = 0.70
+	capsule.radial_segments = 10
+	capsule.rings = 4
+	cocoon.mesh = capsule
+	cocoon.position = Vector3(0.0, 0.35, 0.0)
+	cocoon.material_override = CBPalette.make_mat(CBPalette.LICH_BONE, 0.14, 1.0)
+	root.add_child(cocoon)
+
+	var ring_mat := CBPalette.make_mat(CBPalette.TELEGRAPH_LICH_MAGIC, 0.62, 0.86)
+	for ry: float in [0.16, 0.35, 0.54]:
+		var ring := MeshInstance3D.new()
+		var torus := TorusMesh.new()
+		torus.inner_radius = 0.20
+		torus.outer_radius = 0.30
+		torus.rings = 12
+		torus.ring_segments = 6
+		ring.mesh = torus
+		ring.position = Vector3(0.0, ry, 0.0)
+		ring.material_override = ring_mat
+		root.add_child(ring)
+
+	var pip_count: int = clampi(countdown, 1, 3)
+	var pip_mat := CBPalette.make_mat(CBPalette.TELEGRAPH_LICH_GOLD, 1.25, 1.0, true)
+	var sp_x: float = 0.18
+	var start_px: float = -0.5 * float(pip_count - 1) * sp_x
+	for pi: int in range(pip_count):
+		var pip := MeshInstance3D.new()
+		var pip_sphere := SphereMesh.new()
+		pip_sphere.radius = 0.055
+		pip_sphere.height = 0.11
+		pip_sphere.radial_segments = 8
+		pip_sphere.rings = 4
+		pip.mesh = pip_sphere
+		pip.position = Vector3(start_px + float(pi) * sp_x, 0.82, 0.0)
+		pip.material_override = pip_mat
+		root.add_child(pip)
+
+	return root

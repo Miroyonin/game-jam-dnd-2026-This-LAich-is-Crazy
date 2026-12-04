@@ -449,6 +449,7 @@ func observe_turn(state: CBWorldState, events: Array[CBTypes.TurnEvent]) -> void
 			gain = maxf(2.0, gain - 3.0)
 		if state.enemies.size() >= 2 or _has_adjacent_enemy(state):
 			gain *= 0.45
+		gain *= CBLichBalance.get_attn_gain_mult(state)
 		attention = clampf(attention + gain, 0.0, 100.0)
 
 		# Event-driven attention spikes (each gated by individual 3-4 turn CD)
@@ -1453,6 +1454,27 @@ func _gather_candidates(state: CBWorldState, pacing: CBPacingProfile, clutter: D
 			"is_spectacle": "false",
 		})
 
+	# 3.5. v1.12.0 jam hazards (Ricochet lightning & Incubator cocoons)
+	if state.stage == CBTypes.Stage.ON_GAME:
+		var ricochet_mv: CBTypes.PendingLichMove = CBLichAbilities.build_spawn_ricochet(state)
+		if ricochet_mv != null:
+			cands.append({
+				"label": "SPAWN_RICOCHET",
+				"move": ricochet_mv,
+				"vec": [0.70, 0.55, 0.35, 0.75, 0.55, 0.0],
+				"reason": "lightning_anchor",
+				"is_spectacle": "false",
+			})
+		var incubator_mv: CBTypes.PendingLichMove = CBLichAbilities.build_spawn_incubator(state)
+		if incubator_mv != null:
+			cands.append({
+				"label": "SPAWN_INCUBATOR",
+				"move": incubator_mv,
+				"vec": [0.35, 0.45, 0.30, 0.90, 0.30, 0.0],
+				"reason": "cocoon_setup",
+				"is_spectacle": "false",
+			})
+
 	# 4. Biome-specific Tricks, Variations & Signature Gambits (gated by gambit_cooldown & clutter)
 	var allow_gambits: bool = (gambit_cooldown <= 0) or (pending_event_trigger == "BEACON_CLAIMED")
 	if state.biome == CBTypes.Biome.FOREST:
@@ -2008,7 +2030,17 @@ func _score_candidate(
 	for i: int in range(AXIS_COUNT):
 		dot_score += target_vec[i] * mvec[i]
 
-	var total_score: float = (-999.0 if rejected else (dot_score + lookahead_bonus - repeat_pen))
+	var cand_label: String = String(cand.get("label", ""))
+	var balance_weight: float = CBLichBalance.get_ability_weight(state, cand_label)
+	if cand_label == "SPAWN_RICOCHET":
+		balance_weight *= (config.ricochet_weight if config != null else 1.0)
+	elif cand_label == "SPAWN_INCUBATOR":
+		balance_weight *= (config.incubator_weight if config != null else 1.0)
+	if mv != null and balance_weight <= 0.0:
+		rejected = true
+
+	var weighted_utility: float = (dot_score + lookahead_bonus) * (balance_weight if mv != null else 1.0)
+	var total_score: float = (-999.0 if rejected else (weighted_utility - repeat_pen))
 	var out: Dictionary = cand.duplicate()
 	out["score"] = total_score
 	out["reason"] = reason

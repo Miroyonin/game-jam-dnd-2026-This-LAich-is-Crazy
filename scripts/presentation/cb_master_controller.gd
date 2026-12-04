@@ -22,6 +22,8 @@ var _old_table: CBOldTable3D = null
 var _contract_table_ui: CBContractTableUi = null
 var _lich_voice: CBLichVoice = null
 var _stage_director: CBStageDirector = null
+var _cutscene_director: CBCutsceneDirector = null
+var _boss_intro_shown: bool = false
 var _main_menu_ui: CBMainMenuUi = null
 var _flip_transition: CBFlipTransition = null
 
@@ -37,6 +39,7 @@ var _look_up_tween: Tween = null
 var _is_looking_up: bool = false
 var _table_poke_count: int = 0
 var _camera_director_active: bool = false
+var _camera_director: CBCameraDirector = null
 var _camera_side: int = 0
 var _camera_yaw_deg: float = 0.0
 
@@ -155,6 +158,8 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
+	if _camera_director != null and _camera_director.is_active():
+		return
 	if _camera != null and _arena_view != null and _camera.is_inside_tree():
 		_camera.global_position = _camera_current_pos + _arena_view.get_camera_shake_offset()
 	if _is_looking_up and _contract_table_ui != null and is_inside_tree() and get_viewport() != null:
@@ -238,6 +243,111 @@ func _resolve_children() -> void:
 		_flip_transition.name = "FlipTransition"
 		add_child(_flip_transition)
 
+	_camera_director = get_node_or_null("CameraDirector") as CBCameraDirector
+	if _camera_director == null:
+		_camera_director = CBCameraDirector.new()
+		_camera_director.name = "CameraDirector"
+		add_child(_camera_director)
+	if _camera != null:
+		_camera_director.bind(_camera, 12.2, Vector3(-52.0, 0.0, 0.0), CAMERA_DIST)
+
+	_cutscene_director = get_node_or_null("CutsceneDirector") as CBCutsceneDirector
+	if _cutscene_director == null:
+		_cutscene_director = CBCutsceneDirector.new()
+		_cutscene_director.name = "CutsceneDirector"
+		add_child(_cutscene_director)
+	_cutscene_director.bind(
+		_lich_presence,
+		_camera_director,
+		_stage_director,
+		_lich_voice,
+		_sfx_player,
+		_input_gateway
+	)
+	_cutscene_director.set_resolvers(_resolve_cutscene_anchor, _resolve_cutscene_cell)
+	_cutscene_director.set_board_command_handler(_on_director_arena_signal)
+
+
+func _resolve_cutscene_hero_pos() -> Vector3:
+	if _arena_view != null:
+		var player_node: Node3D = _arena_view._player_node
+		if player_node != null and is_instance_valid(player_node) and player_node.is_inside_tree():
+			return player_node.global_position
+	return CBMeshFactory.tile_to_world(sequencer.state.player_pos, 0.25)
+
+
+func _resolve_cutscene_board_center() -> Vector3:
+	var grid: Dictionary = sequencer.state.grid
+	if grid.is_empty():
+		return Vector3.ZERO
+	var min_x: int = 2147483647
+	var min_y: int = 2147483647
+	var max_x: int = -2147483648
+	var max_y: int = -2147483648
+	for key: Variant in grid.keys():
+		var cell: Vector2i = key as Vector2i
+		min_x = mini(min_x, cell.x)
+		min_y = mini(min_y, cell.y)
+		max_x = maxi(max_x, cell.x)
+		max_y = maxi(max_y, cell.y)
+	return CBMeshFactory.tile_to_world(Vector2i(int((min_x + max_x) / 2), int((min_y + max_y) / 2)), 0.2)
+
+
+func _resolve_cutscene_anchor(target: String, cell: Vector2i) -> Vector3:
+	match target:
+		"LICH":
+			if _lich_presence != null:
+				return _lich_presence.get_face_anchor_world_pos()
+			return Vector3.ZERO
+		"HERO":
+			return _resolve_cutscene_hero_pos()
+		"MIDPOINT":
+			var hero_pos: Vector3 = _resolve_cutscene_hero_pos()
+			if _lich_presence != null:
+				return hero_pos.lerp(_lich_presence.get_face_anchor_world_pos(), 0.52)
+			return hero_pos
+		"CELL":
+			return CBMeshFactory.tile_to_world(cell, 0.2)
+		"BOARD_CENTER":
+			return _resolve_cutscene_board_center()
+	return CBMeshFactory.tile_to_world(cell, 0.2)
+
+
+func _resolve_cutscene_cell(cell: Vector2i) -> Vector3:
+	return CBMeshFactory.tile_to_world(cell, 0.2)
+
+
+func _play_transition_cutscene(scenario_id: String) -> bool:
+	if _cutscene_director == null:
+		return false
+	match scenario_id:
+		"transition_to_castle":
+			_cutscene_director.play_cutscene(
+				CBCutsceneLibrary.build_bridge_intro(Vector2i(0, -3)),
+				func() -> void: _on_director_sequence_finished(scenario_id)
+			)
+			return true
+		"transition_to_dungeon":
+			_cutscene_director.play_cutscene(
+				CBCutsceneLibrary.build_dungeon_drop_intro(Vector2i.ZERO),
+				func() -> void: _on_director_sequence_finished(scenario_id)
+			)
+			return true
+		"boss_intro":
+			_cutscene_director.play_cutscene(
+				CBCutsceneLibrary.build_boss_intro(Vector2i.ZERO),
+				func() -> void: _on_director_sequence_finished(scenario_id)
+			)
+			return true
+	return false
+
+
+func _abort_active_cutscenes() -> void:
+	if _stage_director != null and _stage_director.is_playing():
+		_stage_director.abort_sequence()
+	if _cutscene_director != null and _cutscene_director.is_playing():
+		_cutscene_director.stop_cutscene()
+
 
 func _on_move_requested(dir: Vector2i) -> void:
 	if _is_transitioning:
@@ -295,17 +405,27 @@ func _on_move_requested(dir: Vector2i) -> void:
 func _begin_transition_deferred(transition_id: String) -> void:
 	if not is_inside_tree():
 		return
-	if transition_id == "NEXT_ROUND" and sequencer.state.stage == CBTypes.Stage.INTERMISSION_FIELD and sequencer.pacing.play_transition_scenarios:
-		var next_b: CBTypes.Biome = sequencer._biome_for_round(sequencer.state.round_index + 1)
-		var peek_sc: CBTransitionScenario = sequencer.check_transition_scenario(sequencer.state.biome, next_b, sequencer.state.round_index + 1)
-		if peek_sc != null:
-			sequencer.apply_transition("NEXT_ROUND")
-			var seq_steps: Array[Dictionary] = peek_sc.build_intro_sequence(sequencer.state)
-			_input_gateway.input_mode = CBInputGateway.InputMode.CUTSCENE
-			_is_transitioning = false
-			_input_gateway.external_blocked = false
-			_stage_director.play_sequence(peek_sc.id, seq_steps)
-			return
+	if transition_id == "NEXT_ROUND" and sequencer.pacing.play_transition_scenarios:
+		var will_advance: bool = false
+		if sequencer.state.stage == CBTypes.Stage.ON_GAME:
+			will_advance = not sequencer.should_open_contract_table_after_round(sequencer.state.round_index)
+		elif sequencer.state.stage == CBTypes.Stage.INTERMISSION_FIELD:
+			will_advance = true
+		if will_advance:
+			var next_b: CBTypes.Biome = sequencer._biome_for_round(sequencer.state.round_index + 1)
+			var peek_sc: CBTransitionScenario = sequencer.check_transition_scenario(sequencer.state.biome, next_b, sequencer.state.round_index + 1)
+			if peek_sc != null:
+				sequencer.apply_transition("NEXT_ROUND")
+				var seq_steps: Array[Dictionary] = peek_sc.build_intro_sequence(sequencer.state)
+				_input_gateway.input_mode = CBInputGateway.InputMode.CUTSCENE
+				_is_transitioning = false
+				_input_gateway.external_blocked = false
+				if _cutscene_director != null and (peek_sc.id == "transition_to_castle" or peek_sc.id == "transition_to_dungeon"):
+					_rebuild_all(false)
+					_play_transition_cutscene(peek_sc.id)
+				else:
+					_stage_director.play_sequence(peek_sc.id, seq_steps)
+				return
 	_sfx_player.play_file("sfx_sweep.wav")
 	_lich_presence.play_sweep_pose()
 	_arena_view.play_sweep_animation(0.45)
@@ -381,7 +501,10 @@ func _process_lich_feedback(events: Array[CBTypes.TurnEvent]) -> void:
 	else:
 		var mv: CBTypes.PendingLichMove = sequencer.state.pending_lich_move
 		if mv != null:
-			_lich_presence.sync_hands(true, CBMeshFactory.tile_to_world(mv.target_a, 0.25), mv.move)
+			if mv.move == CBTypes.LichMove.SWAP_BLOCKS and bool(mv.params.get("relocate_player", false)):
+				_lich_presence.sync_hands(true, CBMeshFactory.tile_to_world(sequencer.state.player_pos, 0.25), mv.move)
+			else:
+				_lich_presence.sync_hands(true, CBMeshFactory.tile_to_world(mv.target_a, 0.25), mv.move)
 		elif executed_lich_action:
 			_lich_presence.play_action_gesture(executed_hand_anim)
 		else:
@@ -407,10 +530,18 @@ func _rebuild_all(cascade_in: bool) -> void:
 			_input_gateway.input_mode = CBInputGateway.InputMode.MENU
 		else:
 			_main_menu_ui.hide_menu(false)
+	if sequencer.state.stage == CBTypes.Stage.BOSS_FIGHT:
+		if not _boss_intro_shown and _cutscene_director != null and not _cutscene_director.is_playing():
+			_boss_intro_shown = true
+			_play_transition_cutscene("boss_intro")
+	else:
+		_boss_intro_shown = false
 
 
 func _frame_camera(state: CBWorldState, immediate: bool = true) -> void:
-	if _camera_director_active and not immediate:
+	if _camera_director != null and _camera_director.is_active():
+		return
+	if (_camera_director_active or (_camera_director != null and _camera_director.is_active())) and not immediate:
 		return
 	_camera_side = posmod(state.camera_side, 4)
 	if immediate:
@@ -536,8 +667,7 @@ func _on_director_camera_mode(mode: int) -> void:
 func _on_debug_reset() -> void:
 	if _is_transitioning:
 		return
-	if _stage_director != null and _stage_director.is_playing():
-		_stage_director.abort_sequence()
+	_abort_active_cutscenes()
 	_camera_director_active = false
 	sequencer.debug_reset_current_stage()
 	_rebuild_all(true)
@@ -558,8 +688,7 @@ func _on_debug_complete_beacons() -> void:
 func _on_debug_skip_tutorial() -> void:
 	if _is_transitioning or (sequencer.state.stage != CBTypes.Stage.TUTORIAL and sequencer.state.stage != CBTypes.Stage.CONTRACT_TABLE and sequencer.state.stage != CBTypes.Stage.CUTSCENE):
 		return
-	if _stage_director != null and _stage_director.is_playing():
-		_stage_director.abort_sequence()
+	_abort_active_cutscenes()
 	_camera_director_active = false
 	_sync_contract_table_force_close()
 	_is_transitioning = true
@@ -571,8 +700,7 @@ func _on_debug_skip_tutorial() -> void:
 func _on_debug_jump_castle() -> void:
 	if _is_transitioning:
 		return
-	if _stage_director != null and _stage_director.is_playing():
-		_stage_director.abort_sequence()
+	_abort_active_cutscenes()
 	_camera_director_active = false
 	_sync_contract_table_force_close()
 	_is_transitioning = true
@@ -584,8 +712,7 @@ func _on_debug_jump_castle() -> void:
 func _on_debug_jump_dungeon() -> void:
 	if _is_transitioning:
 		return
-	if _stage_director != null and _stage_director.is_playing():
-		_stage_director.abort_sequence()
+	_abort_active_cutscenes()
 	_camera_director_active = false
 	_sync_contract_table_force_close()
 	_is_transitioning = true
@@ -612,8 +739,7 @@ func _on_debug_cycle_mind_preset() -> void:
 func _on_debug_open_table() -> void:
 	if _is_transitioning:
 		return
-	if _stage_director != null and _stage_director.is_playing():
-		_stage_director.abort_sequence()
+	_abort_active_cutscenes()
 	_camera_director_active = false
 	sequencer.debug_open_contract_table()
 	_sync_contract_table_state(false)
@@ -633,8 +759,7 @@ func _on_debug_test_cutscene() -> void:
 func _on_debug_start_bridge() -> void:
 	if _is_transitioning:
 		return
-	if _stage_director != null and _stage_director.is_playing():
-		_stage_director.abort_sequence()
+	_abort_active_cutscenes()
 	_camera_director_active = false
 	_pending_collapse_outro = false
 	_sync_contract_table_force_close()
@@ -647,8 +772,7 @@ func _on_debug_start_bridge() -> void:
 func _on_debug_start_collapse() -> void:
 	if _is_transitioning:
 		return
-	if _stage_director != null and _stage_director.is_playing():
-		_stage_director.abort_sequence()
+	_abort_active_cutscenes()
 	_camera_director_active = false
 	_pending_collapse_outro = false
 	_sync_contract_table_force_close()
@@ -661,8 +785,7 @@ func _on_debug_start_collapse() -> void:
 func _on_debug_jump_boss() -> void:
 	if _is_transitioning:
 		return
-	if _stage_director != null and _stage_director.is_playing():
-		_stage_director.abort_sequence()
+	_abort_active_cutscenes()
 	_camera_director_active = false
 	_sync_contract_table_force_close()
 	var evs: Array[CBTypes.TurnEvent] = sequencer.debug_jump_to_boss()
@@ -715,8 +838,7 @@ func return_to_main_menu() -> void:
 	_is_transitioning = true
 	_input_gateway.external_blocked = true
 	_input_gateway.clear_buffer()
-	if _stage_director != null and _stage_director.is_playing():
-		_stage_director.abort_sequence()
+	_abort_active_cutscenes()
 	if _arena_view != null:
 		_arena_view.kill_all_tweens()
 	_camera_director_active = false
@@ -729,11 +851,17 @@ func return_to_main_menu() -> void:
 
 
 func _on_cutscene_confirm() -> void:
+	if _cutscene_director != null and _cutscene_director.is_playing():
+		_cutscene_director.on_confirm_pressed()
+		return
 	if _stage_director != null:
 		_stage_director.on_confirm_pressed()
 
 
 func _on_cutscene_skip_hold_changed(held: bool) -> void:
+	if _cutscene_director != null and _cutscene_director.is_playing():
+		_cutscene_director.set_skip_held(held)
+		return
 	if _stage_director != null:
 		_stage_director.set_skip_held(held)
 
@@ -837,6 +965,8 @@ func _on_director_arena_signal(action: String, payload: Dictionary) -> void:
 
 func _on_director_sequence_finished(seq_id: String) -> void:
 	_camera_director_active = false
+	if _camera != null and is_instance_valid(_camera) and _camera.is_inside_tree():
+		_camera_current_pos = _camera.global_position
 	if seq_id == "ENDING_EPILOGUE":
 		call_deferred("return_to_main_menu")
 		return
@@ -853,12 +983,37 @@ func _on_director_sequence_finished(seq_id: String) -> void:
 			sequencer.complete_active_scenario()
 			_rebuild_all(true)
 		elif sequencer.state.stage == CBTypes.Stage.CUTSCENE:
+			if is_inside_tree() and DisplayServer.get_name() != "headless":
+				_is_transitioning = true
+				_input_gateway.external_blocked = true
+				_input_gateway.clear_buffer()
+				call_deferred("_sweep_into_active_scenario")
+				return
 			sequencer.active_scenario.setup_grid(sequencer.state)
 			_rebuild_all(true)
 	if sequencer.state.stage == CBTypes.Stage.CONTRACT_TABLE:
 		_input_gateway.input_mode = CBInputGateway.InputMode.TABLE
 	else:
 		_input_gateway.input_mode = CBInputGateway.InputMode.ARENA
+	_input_gateway.clear_buffer()
+
+
+func _sweep_into_active_scenario() -> void:
+	if not is_inside_tree():
+		return
+	_sfx_player.play_file("sfx_sweep.wav")
+	_lich_presence.play_sweep_pose()
+	_arena_view.play_sweep_animation(0.45)
+	var timer: SceneTreeTimer = get_tree().create_timer(0.45)
+	await timer.timeout
+	if not is_inside_tree():
+		return
+	if sequencer.active_scenario != null and sequencer.state.stage == CBTypes.Stage.CUTSCENE:
+		sequencer.active_scenario.setup_grid(sequencer.state)
+		_rebuild_all(true)
+	_is_transitioning = false
+	_input_gateway.external_blocked = false
+	_input_gateway.input_mode = CBInputGateway.InputMode.ARENA
 	_input_gateway.clear_buffer()
 
 
@@ -919,6 +1074,9 @@ func _on_table_card_selected(card_index: int) -> void:
 	_input_gateway.external_blocked = true
 	_input_gateway.clear_buffer()
 
+	var round_before: int = sequencer.state.round_index
+	var stage_before: CBTypes.Stage = sequencer.state.table_return_stage
+
 	var signed: CBContractDef = sequencer.sign_contract_at(card_index)
 	_lich_presence.play_table_stamp_gesture(_last_table_hover_world)
 	if signed != null and not signed.lich_sign_taunt.is_empty():
@@ -926,6 +1084,28 @@ func _on_table_card_selected(card_index: int) -> void:
 	_sfx_player.play_file("sfx_counterplay.wav")
 	_minimal_hud.sync_state(sequencer.state, sequencer.get_current_biome_display_name())
 	_minimal_hud.sync_mind_state(sequencer.state)
+	var advanced_after_sign: bool = signed != null and (
+		sequencer.state.round_index != round_before
+		or sequencer.state.stage != stage_before
+		or sequencer.state.stage == CBTypes.Stage.CUTSCENE
+		or sequencer.state.stage == CBTypes.Stage.BOSS_FIGHT
+	)
+	if advanced_after_sign:
+		_rebuild_all(true)
+		if sequencer.state.stage == CBTypes.Stage.CUTSCENE and sequencer.active_scenario != null:
+			_input_gateway.input_mode = CBInputGateway.InputMode.CUTSCENE
+			var scenario_id: String = sequencer.active_scenario.id
+			if _cutscene_director != null and (scenario_id == "transition_to_castle" or scenario_id == "transition_to_dungeon"):
+				_play_transition_cutscene(scenario_id)
+			else:
+				_stage_director.play_sequence(
+					scenario_id,
+					sequencer.active_scenario.build_intro_sequence(sequencer.state)
+				)
+			_is_transitioning = false
+			_input_gateway.external_blocked = false
+			_input_gateway.clear_buffer()
+			return
 	call_deferred("_finish_contract_table_close")
 
 
@@ -1035,7 +1215,10 @@ func _sync_contract_table_state(immediate: bool = false) -> void:
 		var target_mode: CBInputGateway.InputMode = CBInputGateway.InputMode.ARENA
 		if sequencer.state.stage == CBTypes.Stage.MAIN_MENU:
 			target_mode = CBInputGateway.InputMode.MENU
-		elif _stage_director != null and _stage_director.is_playing():
+		elif (
+			(_stage_director != null and _stage_director.is_playing())
+			or (_cutscene_director != null and _cutscene_director.is_playing())
+		):
 			target_mode = CBInputGateway.InputMode.CUTSCENE
 		_input_gateway.input_mode = target_mode
 		if _flip_transition != null:

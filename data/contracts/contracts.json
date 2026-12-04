@@ -284,6 +284,74 @@
         "glitch_double_burst": true,
         "glitch_affinity": 2
       }
+    },
+    {
+      "id": "lightning_rod",
+      "title": "ГРОМООТВОД",
+      "contract_class": "SABOTAGE",
+      "tier": 1,
+      "min_biome": "FOREST",
+      "mutex_group": "",
+      "hp_sacrifice_cost": 1,
+      "category": "LICH_GLITCH",
+      "benefit_bbcode": "Молния сжигает тварей вдвое сильнее (2 урона).",
+      "cost_bbcode": "Разряд живёт дольше и не угасает в пустоте за краем арены.",
+      "lich_sign_taunt": "Держи разряд ближе. Пусть жалит.",
+      "ops": {
+        "ricochet_enemy_damage_bonus": 1,
+        "ricochet_ttl_delta": 4,
+        "ricochet_persist_offboard": true
+      }
+    },
+    {
+      "id": "grounding",
+      "title": "ЗАЗЕМЛЕНИЕ",
+      "contract_class": "PREDATION",
+      "tier": 1,
+      "min_biome": "FOREST",
+      "mutex_group": "",
+      "hp_sacrifice_cost": 2,
+      "category": "COMBAT",
+      "benefit_bbcode": "Молния больше не ранит тебя — при касании она отскакивает дальше.",
+      "cost_bbcode": "Разряды угасают вдвое быстрее.",
+      "lich_sign_taunt": "Беги по проводам, смертный.",
+      "ops": {
+        "ricochet_grounded_player": true,
+        "ricochet_ttl_delta": -3
+      }
+    },
+    {
+      "id": "bone_cradle",
+      "title": "КОЛЫБЕЛЬ КОСТЕЙ",
+      "contract_class": "TECTONIC",
+      "tier": 1,
+      "min_biome": "FOREST",
+      "mutex_group": "",
+      "hp_sacrifice_cost": 0,
+      "category": "LANDSCAPE",
+      "benefit_bbcode": "",
+      "cost_bbcode": "Коконы иногда прорастают прямо из нового камня подземелья. Не успеешь растоптать — вылупится крепкая тварь.",
+      "lich_sign_taunt": "Камень помнит, как рождаются кости.",
+      "ops": {
+        "incubator_gen_chance": 0.035
+      }
+    },
+    {
+      "id": "shrapnel_clutch",
+      "title": "РАЗРЫВНАЯ КЛАДКА",
+      "contract_class": "PREDATION",
+      "tier": 1,
+      "min_biome": "CASTLE",
+      "mutex_group": "",
+      "hp_sacrifice_cost": 1,
+      "category": "COMBAT",
+      "benefit_bbcode": "Раздавленный кокон разлетается осколками — ранит (1 урон) и отбрасывает всех тварей вокруг.",
+      "cost_bbcode": "Созревший кокон выпускает сразу двух тварей.",
+      "lich_sign_taunt": "Ломай скорлупу. Осколки найдут всех.",
+      "ops": {
+        "incubator_crush_blast": true,
+        "incubator_hatch_double": true
+      }
     }
   ]
 }

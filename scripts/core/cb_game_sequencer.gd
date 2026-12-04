@@ -9,6 +9,7 @@ var tutorial: CBTutorialScript = CBTutorialScript.new()
 var base_seed: int = 104729
 var active_scenario: CBTransitionScenario = null
 var pending_next_round_after_scenario: bool = false
+var pending_next_round_after_contract: bool = false
 var pending_respect_bonus: float = 0.0
 
 
@@ -22,6 +23,7 @@ func start_new_game(
 	base_seed = p_seed
 	active_scenario = null
 	pending_next_round_after_scenario = false
+	pending_next_round_after_contract = false
 	pending_respect_bonus = 0.0
 	state.active_scenario_id = ""
 	state.active_sequence_id = ""
@@ -76,6 +78,7 @@ func start_tutorial_from_menu() -> void:
 func return_to_main_menu() -> void:
 	active_scenario = null
 	pending_next_round_after_scenario = false
+	pending_next_round_after_contract = false
 	pending_respect_bonus = 0.0
 	state.active_scenario_id = ""
 	state.active_sequence_id = ""
@@ -142,6 +145,10 @@ func sign_contract_at(card_index: int) -> CBContractDef:
 	state.table_cards.clear()
 	state.table_mode = ""
 	state.stage = state.table_return_stage
+	if pending_next_round_after_contract:
+		pending_next_round_after_contract = false
+		var _adv_ev: Array[CBTypes.TurnEvent] = []
+		_advance_after_round_end(_adv_ev)
 	if state.stage == CBTypes.Stage.ON_GAME:
 		state.beacons_required = maxi(1, pacing.beacons_per_round + state.rules.beacons_per_round_delta)
 	return chosen
@@ -239,50 +246,13 @@ func apply_transition(transition_id: String) -> Array[CBTypes.TurnEvent]:
 				events.append(CBTypes.TurnEvent.new(CBTypes.EventType.BOARD_SWEPT))
 			elif state.stage == CBTypes.Stage.ON_GAME:
 				var finished_round: int = state.round_index
-				CBForestBuilder.build_intermission_field(state)
 				if should_open_contract_table_after_round(finished_round):
-					open_draft_contract_table(CBTypes.Stage.INTERMISSION_FIELD)
-				events.append(CBTypes.TurnEvent.new(
-					CBTypes.EventType.BOARD_SWEPT,
-					Vector2i.ZERO,
-					Vector2i.ZERO,
-					Vector2i.ZERO,
-					-1,
-					CBTypes.CauseId.NONE,
-					CBLichTaunts.get_special("INTERMISSION_ENTER")
-				))
+					open_draft_contract_table(CBTypes.Stage.ON_GAME)
+					pending_next_round_after_contract = true
+					return events
+				return _advance_after_round_end(events)
 			elif state.stage == CBTypes.Stage.INTERMISSION_FIELD:
-				if pacing.enable_story_boss and state.round_index >= pacing.rounds_per_biome * 3:
-					return CBBossChoreographer.enter_boss_sanctum(state, false)
-				var prev_biome: CBTypes.Biome = state.biome
-				var next_biome: CBTypes.Biome = _biome_for_round(state.round_index + 1)
-				if pacing.play_transition_scenarios:
-					var sc: CBTransitionScenario = check_transition_scenario(prev_biome, next_biome, state.round_index + 1)
-					if sc != null:
-						active_scenario = sc
-						pending_next_round_after_scenario = true
-						state.return_stage_after_cutscene = CBTypes.Stage.ON_GAME
-						state.active_scenario_id = sc.id
-						state.active_sequence_id = sc.id
-						state.stage = CBTypes.Stage.CUTSCENE
-						return events
-				advance_to_next_round()
-				var taunt_text: String = ""
-				if state.biome != prev_biome and state.rules.full_heal_on_biome_change:
-					state.player_hp = state.player_max_hp
-				if state.biome == CBTypes.Biome.CASTLE and prev_biome != CBTypes.Biome.CASTLE:
-					taunt_text = CBLichTaunts.get_special("CASTLE_ENTER")
-				elif state.biome == CBTypes.Biome.DUNGEON and prev_biome != CBTypes.Biome.DUNGEON:
-					taunt_text = CBLichTaunts.get_special("DUNGEON_ENTER")
-				events.append(CBTypes.TurnEvent.new(
-					CBTypes.EventType.BOARD_SWEPT,
-					Vector2i.ZERO,
-					Vector2i.ZERO,
-					Vector2i.ZERO,
-					-1,
-					CBTypes.CauseId.NONE,
-					taunt_text
-				))
+				return _advance_after_round_end(events)
 		"COMPLETE_SCENARIO":
 			events = complete_active_scenario()
 		"COLLAPSE_EARLY":
@@ -309,6 +279,41 @@ func apply_transition(transition_id: String) -> Array[CBTypes.TurnEvent]:
 		"BOSS_VICTORY":
 			open_ending_table()
 			events.append(CBTypes.TurnEvent.new(CBTypes.EventType.BOSS_VICTORY))
+	return events
+
+
+func _advance_after_round_end(events: Array[CBTypes.TurnEvent]) -> Array[CBTypes.TurnEvent]:
+	if pacing.enable_story_boss and state.round_index >= pacing.rounds_per_biome * 3:
+		return CBBossChoreographer.enter_boss_sanctum(state, false)
+	var prev_biome: CBTypes.Biome = state.biome
+	var next_biome: CBTypes.Biome = _biome_for_round(state.round_index + 1)
+	if pacing.play_transition_scenarios:
+		var sc: CBTransitionScenario = check_transition_scenario(prev_biome, next_biome, state.round_index + 1)
+		if sc != null:
+			active_scenario = sc
+			pending_next_round_after_scenario = true
+			state.return_stage_after_cutscene = CBTypes.Stage.ON_GAME
+			state.active_scenario_id = sc.id
+			state.active_sequence_id = sc.id
+			state.stage = CBTypes.Stage.CUTSCENE
+			return events
+	advance_to_next_round()
+	var taunt_text: String = ""
+	if state.biome != prev_biome and state.rules.full_heal_on_biome_change:
+		state.player_hp = state.player_max_hp
+	if state.biome == CBTypes.Biome.CASTLE and prev_biome != CBTypes.Biome.CASTLE:
+		taunt_text = CBLichTaunts.get_special("CASTLE_ENTER")
+	elif state.biome == CBTypes.Biome.DUNGEON and prev_biome != CBTypes.Biome.DUNGEON:
+		taunt_text = CBLichTaunts.get_special("DUNGEON_ENTER")
+	events.append(CBTypes.TurnEvent.new(
+		CBTypes.EventType.BOARD_SWEPT,
+		Vector2i.ZERO,
+		Vector2i.ZERO,
+		Vector2i.ZERO,
+		-1,
+		CBTypes.CauseId.NONE,
+		taunt_text
+	))
 	return events
 
 
@@ -342,6 +347,7 @@ func debug_open_contract_table() -> void:
 func debug_jump_to_castle() -> Array[CBTypes.TurnEvent]:
 	active_scenario = null
 	pending_next_round_after_scenario = false
+	pending_next_round_after_contract = false
 	state.active_scenario_id = ""
 	state.active_sequence_id = ""
 	ensure_vow_signed()
@@ -366,6 +372,7 @@ func debug_jump_to_castle() -> Array[CBTypes.TurnEvent]:
 func debug_jump_to_dungeon() -> Array[CBTypes.TurnEvent]:
 	active_scenario = null
 	pending_next_round_after_scenario = false
+	pending_next_round_after_contract = false
 	state.active_scenario_id = ""
 	state.active_sequence_id = ""
 	ensure_vow_signed()
@@ -406,6 +413,7 @@ func debug_skip_tutorial() -> Array[CBTypes.TurnEvent]:
 func debug_jump_to_boss() -> Array[CBTypes.TurnEvent]:
 	active_scenario = null
 	pending_next_round_after_scenario = false
+	pending_next_round_after_contract = false
 	state.active_scenario_id = ""
 	state.active_sequence_id = ""
 	return CBBossChoreographer.enter_boss_sanctum(state, true)

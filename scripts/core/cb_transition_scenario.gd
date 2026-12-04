@@ -270,22 +270,21 @@ class _CastleBridgeScenario extends CBTransitionScenario:
 			_wave2_triggered = true
 			_spawn_from_gate(state, events, bridge_wave2_archetype, 1)
 
-		# Adaptive SHIFT_ROW every 2 turns after Tact 1
+		# Adaptive SHIFT_ROW on the very next turn after Tact 1 (every 1 turn)
 		if _demo_triggered and state.pending_lich_move == null:
 			_shift_turn_counter += 1
-			if _shift_turn_counter % 2 == 0:
-				var adaptive_mv: CBTypes.PendingLichMove = _pick_adaptive_shift(state)
-				if adaptive_mv != null:
-					state.pending_lich_move = adaptive_mv
-					events.append(CBTypes.TurnEvent.new(
-						CBTypes.EventType.LICH_TELEGRAPHED,
-						adaptive_mv.target_a,
-						adaptive_mv.target_b,
-						adaptive_mv.dir,
-						-1,
-						adaptive_mv.cause_id
-					))
-					new_danger = true
+			var adaptive_mv: CBTypes.PendingLichMove = _pick_adaptive_shift(state)
+			if adaptive_mv != null:
+				state.pending_lich_move = adaptive_mv
+				events.append(CBTypes.TurnEvent.new(
+					CBTypes.EventType.LICH_TELEGRAPHED,
+					adaptive_mv.target_a,
+					adaptive_mv.target_b,
+					adaptive_mv.dir,
+					-1,
+					adaptive_mv.cause_id
+				))
+				new_danger = true
 
 		return new_danger
 

@@ -82,6 +82,18 @@ func _initialize() -> void:
 	_test_v111_blood_harvest_and_ramming_step_knockback()
 	_test_v111_fragile_being_break_obstacle_and_attention()
 	_test_v111_phantom_safe_teleport()
+	_test_v112_ricochet_heuristic_and_lightning_rod()
+	_test_v112_ricochet_grounding_vs_base()
+	_test_v112_ricochet_offboard_and_persist()
+	_test_v112_incubator_crush_by_player_and_ricochet()
+	_test_v112_incubator_hatch_and_shrapnel_clutch()
+	_test_v112_bone_cradle_generation_limits()
+	_test_v113_bridge_cutscene_regression()
+	_test_v113_emotion_mapping_and_glitch()
+	_test_v113_auto_jaw_decay()
+	_test_v113_bubble_viewport_clamp()
+	_test_v113_transactional_skip_cutscene()
+	_test_lich_balance_and_hazard_weights()
 	_test_input_gateway_guard()
 	_test_sfx_player_assets()
 	_test_scene_hud_lich_and_orphans()
@@ -450,11 +462,11 @@ func _test_sliding_arena_scaling_beacons_and_intermission() -> void:
 		seq.step_direction(step1_dir)
 		_assert(seq.state.window_center == Vector2i.ZERO, "Moving within deadzone=1 must keep window_center stationary")
 
-	# Complete 3-act sliding Forest (distant Beacon 1 -> distant Beacon 2 -> distant Portal -> Intermission)
+	# Complete 3-act sliding Forest (distant Beacon 1 -> distant Beacon 2 -> distant Portal -> direct next round)
 	seq.debug_reset_current_stage()
 	var saw_crumble: bool = false
 	var saw_grow: bool = false
-	var reached_intermission: bool = false
+	var advanced_after_round: bool = false
 	var visit_counts: Dictionary = {}
 	var last_goal: Vector2i = seq.state.active_goal_pos
 
@@ -478,22 +490,15 @@ func _test_sliding_arena_scaling_beacons_and_intermission() -> void:
 			seq.apply_transition("NEXT_ROUND")
 			if seq.state.stage == CBTypes.Stage.CONTRACT_TABLE:
 				seq.sign_contract_at(0)
-			reached_intermission = true
+			advanced_after_round = true
 			break
 		elif tr == "RESPAWN_ROUND":
 			seq.apply_transition("RESPAWN_ROUND")
 
 	_assert(saw_crumble and saw_grow, "Crossing deadzone must emit TILES_CRUMBLED and TILES_GROWN")
-	_assert(reached_intermission and seq.state.stage == CBTypes.Stage.INTERMISSION_FIELD, "Must reach INTERMISSION_FIELD after Portal")
+	_assert(advanced_after_round and seq.state.stage == CBTypes.Stage.ON_GAME and seq.state.round_index == 2, "Portal must transition directly ON_GAME -> CONTRACT_TABLE -> ON_GAME (no INTERMISSION_FIELD)")
 
-	# Enter Round 2 -> window_radius scales to 4 (organic rounded < 81 tiles)
-	var portal_path: Array[Vector2i] = CBForestBuilder.bfs_shortest_path(seq.state.grid, seq.state.player_pos, Vector2i(0, -2))
-	for i: int in range(1, portal_path.size()):
-		var rp: Dictionary = seq.step_direction(portal_path[i] - seq.state.player_pos)
-		if String(rp["transition"]) == "NEXT_ROUND":
-			seq.apply_transition("NEXT_ROUND")
-			break
-	_assert(seq.state.stage == CBTypes.Stage.ON_GAME and seq.state.round_index == 2, "Must enter Round 2")
+	# Round 2 -> window_radius scales to 4 (organic rounded < 81 tiles)
 	var r2_size: int = seq.state.grid.size()
 	_assert(seq.state.window_radius == 4 and r2_size > r1_size and r2_size < 81, "Round 2 organic window (N=4) must grow beyond R1 and stay < 81, got %d" % r2_size)
 	for cx2: int in [-1, 1]:
@@ -1015,13 +1020,13 @@ func _test_1000_turn_sliding_stress() -> void:
 
 		for _step_i: int in range(200):
 			total_turns += 1
-			if seq.state.stage == CBTypes.Stage.INTERMISSION_FIELD:
-				var p_int: Array[Vector2i] = CBForestBuilder.bfs_shortest_path(seq.state.grid, seq.state.player_pos, Vector2i(0, -2))
-				_assert(p_int.size() >= 2, "Intermission portal must be reachable")
-				var ir: Dictionary = seq.step_direction(p_int[1] - seq.state.player_pos)
-				if String(ir["transition"]) == "NEXT_ROUND":
-					seq.apply_transition("NEXT_ROUND")
-					visits.clear()
+			if seq.state.stage == CBTypes.Stage.CONTRACT_TABLE:
+				seq.sign_contract_at(0)
+				visits.clear()
+				continue
+			if seq.state.stage == CBTypes.Stage.CUTSCENE:
+				seq.complete_active_scenario()
+				visits.clear()
 				continue
 
 			if seq.state.active_goal_pos != last_g:
@@ -1058,6 +1063,8 @@ func _test_1000_turn_sliding_stress() -> void:
 			var tr: String = String(res["transition"])
 			if tr != "":
 				seq.apply_transition(tr)
+				if tr == "NEXT_ROUND":
+					visits.clear()
 
 	_assert(total_turns == 1000, "Stress test must execute exactly 1000 turns")
 	_assert(total_lich_telegraphs > 10, "Stress test must trigger causal Lich telegraphs")
@@ -1084,13 +1091,13 @@ func _test_500_turn_castle_stress() -> void:
 			total_turns += 1
 			if total_turns > 540:
 				break
-			if seq.state.stage == CBTypes.Stage.INTERMISSION_FIELD:
-				var p_int: Array[Vector2i] = CBForestBuilder.bfs_shortest_path(seq.state.grid, seq.state.player_pos, Vector2i(0, -2))
-				_assert(p_int.size() >= 2, "Castle Intermission portal must be reachable")
-				var ir: Dictionary = seq.step_direction(p_int[1] - seq.state.player_pos)
-				if String(ir["transition"]) == "NEXT_ROUND":
-					seq.apply_transition("NEXT_ROUND")
-					visits.clear()
+			if seq.state.stage == CBTypes.Stage.CONTRACT_TABLE:
+				seq.sign_contract_at(0)
+				visits.clear()
+				continue
+			if seq.state.stage == CBTypes.Stage.CUTSCENE:
+				seq.complete_active_scenario()
+				visits.clear()
 				continue
 
 			if seq.state.active_goal_pos != last_g:
@@ -1140,6 +1147,8 @@ func _test_500_turn_castle_stress() -> void:
 			var tr: String = String(res["transition"])
 			if tr != "":
 				seq.apply_transition(tr)
+				if tr == "NEXT_ROUND":
+					visits.clear()
 
 	_assert(total_turns >= 500, "Castle stress test must run >= 500 turns")
 	_assert(row_shift_count >= 5, "Castle stress test must trigger SHIFT_ROW frequently (>= 5), got %d" % row_shift_count)
@@ -1411,13 +1420,13 @@ func _test_500_turn_dungeon_stress() -> void:
 			total_turns += 1
 			if total_turns > 540:
 				break
-			if seq.state.stage == CBTypes.Stage.INTERMISSION_FIELD:
-				var p_int: Array[Vector2i] = CBForestBuilder.bfs_shortest_path(seq.state.grid, seq.state.player_pos, Vector2i(0, -2))
-				_assert(p_int.size() >= 2, "Dungeon Intermission portal must be reachable")
-				var ir: Dictionary = seq.step_direction(p_int[1] - seq.state.player_pos)
-				if String(ir["transition"]) == "NEXT_ROUND":
-					seq.apply_transition("NEXT_ROUND")
-					visits.clear()
+			if seq.state.stage == CBTypes.Stage.CONTRACT_TABLE:
+				seq.sign_contract_at(0)
+				visits.clear()
+				continue
+			if seq.state.stage == CBTypes.Stage.CUTSCENE:
+				seq.complete_active_scenario()
+				visits.clear()
 				continue
 
 			if seq.state.active_goal_pos != last_g:
@@ -1472,6 +1481,8 @@ func _test_500_turn_dungeon_stress() -> void:
 			var tr: String = String(res["transition"])
 			if tr != "":
 				seq.apply_transition(tr)
+				if tr == "NEXT_ROUND":
+					visits.clear()
 
 	print("[DUNGEON_STRESS] turns=%d tears=%d compresses=%d blasts=%d leaper=%s sentinel=%s" % [total_turns, tear_count, compress_count, blast_count, str(saw_leaper), str(saw_sentinel)])
 	_assert(total_turns >= 500, "Dungeon stress test must run >= 500 turns")
@@ -2544,35 +2555,27 @@ func _test_contract_timing_in_sequencer() -> void:
 	seq.apply_transition("SKIP_TUTORIAL")
 	_assert(seq.state.stage == CBTypes.Stage.ON_GAME and seq.state.round_index == 1 and seq.state.biome == CBTypes.Biome.FOREST, "Skip must enter FOREST 1")
 
-	# R1 -> Table #2 -> R2 -> Intermission NO table -> R3 CASTLE 1 -> Table #3 -> R4 -> Intermission NO table -> R5 DUNGEON 1 -> Table #4 -> R6
+	# R1 -> Table #2 -> R2 directly (no INTERMISSION_FIELD) -> R3 CASTLE 1 -> Table #3 -> R4 -> R5 DUNGEON 1 -> Table #4 -> R6
 	seq.apply_transition("NEXT_ROUND")
 	_assert(seq.state.stage == CBTypes.Stage.CONTRACT_TABLE and seq.state.table_mode == "DRAFT", "After R1 must open Table #2")
 	seq.sign_contract_at(0)
-	_assert(seq.state.stage == CBTypes.Stage.INTERMISSION_FIELD, "Signing Table #2 must land in INTERMISSION_FIELD")
-	seq.apply_transition("NEXT_ROUND")
-	_assert(seq.state.round_index == 2 and seq.state.biome == CBTypes.Biome.FOREST, "Must enter FOREST 2")
+	_assert(seq.state.stage == CBTypes.Stage.ON_GAME and seq.state.round_index == 2 and seq.state.biome == CBTypes.Biome.FOREST, "Signing Table #2 must land directly in FOREST 2")
 
 	seq.apply_transition("NEXT_ROUND")
-	_assert(seq.state.stage == CBTypes.Stage.INTERMISSION_FIELD, "After R2 (FOREST 2) must NOT open contract table before CASTLE 1")
-	seq.apply_transition("NEXT_ROUND")
-	_assert(seq.state.round_index == 3 and seq.state.biome == CBTypes.Biome.CASTLE, "Must enter CASTLE 1")
+	_assert(seq.state.stage == CBTypes.Stage.ON_GAME and seq.state.round_index == 3 and seq.state.biome == CBTypes.Biome.CASTLE, "After R2 (FOREST 2) must enter CASTLE 1 directly without a table")
 
 	seq.apply_transition("NEXT_ROUND")
 	_assert(seq.state.stage == CBTypes.Stage.CONTRACT_TABLE, "After R3 (CASTLE 1) must open Table #3")
 	seq.sign_contract_at(0)
-	seq.apply_transition("NEXT_ROUND")
-	_assert(seq.state.round_index == 4 and seq.state.biome == CBTypes.Biome.CASTLE, "Must enter CASTLE 2")
+	_assert(seq.state.stage == CBTypes.Stage.ON_GAME and seq.state.round_index == 4 and seq.state.biome == CBTypes.Biome.CASTLE, "Signing Table #3 must land directly in CASTLE 2")
 
 	seq.apply_transition("NEXT_ROUND")
-	_assert(seq.state.stage == CBTypes.Stage.INTERMISSION_FIELD, "After R4 (CASTLE 2) must NOT open contract table before DUNGEON 1")
-	seq.apply_transition("NEXT_ROUND")
-	_assert(seq.state.round_index == 5 and seq.state.biome == CBTypes.Biome.DUNGEON, "Must enter DUNGEON 1")
+	_assert(seq.state.stage == CBTypes.Stage.ON_GAME and seq.state.round_index == 5 and seq.state.biome == CBTypes.Biome.DUNGEON, "After R4 (CASTLE 2) must enter DUNGEON 1 directly without a table")
 
 	seq.apply_transition("NEXT_ROUND")
 	_assert(seq.state.stage == CBTypes.Stage.CONTRACT_TABLE, "After R5 (DUNGEON 1) must open Table #4")
 	seq.sign_contract_at(0)
-	seq.apply_transition("NEXT_ROUND")
-	_assert(seq.state.round_index == 6 and seq.state.biome == CBTypes.Biome.DUNGEON, "Must enter DUNGEON 2")
+	_assert(seq.state.stage == CBTypes.Stage.ON_GAME and seq.state.round_index == 6 and seq.state.biome == CBTypes.Biome.DUNGEON, "Signing Table #4 must land directly in DUNGEON 2")
 	_assert(seq.state.rules.signed_contracts.size() == 4, "End of R6 must have exactly 4 signed contracts (Vow + 3)")
 
 
@@ -2601,8 +2604,8 @@ func _test_contracts_stress_1000_turns() -> void:
 			seq.apply_transition("NEXT_ROUND")
 			if seq.state.stage == CBTypes.Stage.CONTRACT_TABLE:
 				seq.sign_contract_at(0)
-			if seq.state.stage == CBTypes.Stage.INTERMISSION_FIELD:
-				seq.apply_transition("NEXT_ROUND")
+			if seq.state.stage == CBTypes.Stage.CUTSCENE:
+				seq.complete_active_scenario()
 		elif tr == "RESPAWN_ROUND":
 			seq.apply_transition("RESPAWN_ROUND")
 		var d_bfs: Dictionary = CBForestBuilder.bfs_distances(seq.state.grid, seq.state.player_pos)
@@ -2737,27 +2740,24 @@ func _test_transition_scenario_hook_biome_boundaries() -> void:
 
 	# R1 -> Table #2 -> R2 (same biome: NO transition scenario)
 	seq.apply_transition("NEXT_ROUND")
+	_assert(seq.state.stage == CBTypes.Stage.CONTRACT_TABLE, "After FOREST 1 must open Table #2")
 	seq.sign_contract_at(0)
-	seq.apply_transition("NEXT_ROUND")
 	_assert(seq.state.stage == CBTypes.Stage.ON_GAME and seq.state.round_index == 2, "FOREST 1 -> FOREST 2 must NOT trigger biome intro cutscene")
 
-	# R2 -> Intermission -> R3 (FOREST -> CASTLE boundary: MUST trigger CUTSCENE)
+	# R2 -> R3 (FOREST -> CASTLE boundary: MUST trigger CUTSCENE directly)
 	seq.apply_transition("NEXT_ROUND")
-	_assert(seq.state.stage == CBTypes.Stage.INTERMISSION_FIELD, "After FOREST 2 lands in INTERMISSION_FIELD")
-	seq.apply_transition("NEXT_ROUND")
-	_assert(seq.state.stage == CBTypes.Stage.CUTSCENE and seq.state.active_scenario_id == "transition_to_castle", "FOREST -> CASTLE must trigger transition_to_castle cutscene")
+	_assert(seq.state.stage == CBTypes.Stage.CUTSCENE and seq.state.active_scenario_id == "transition_to_castle", "FOREST -> CASTLE must trigger transition_to_castle cutscene directly from ON_GAME")
 	_assert(seq.state.rules.signed_contracts.size() == 2, "Signed contracts must stay preserved during transition cutscene")
 	seq.complete_active_scenario()
 	_assert(seq.state.stage == CBTypes.Stage.ON_GAME and seq.state.round_index == 3 and seq.state.biome == CBTypes.Biome.CASTLE, "Completing scenario must enter CASTLE 1")
 
-	# R3 -> Table #3 -> R4 -> Intermission -> R5 (CASTLE -> DUNGEON boundary: MUST trigger CUTSCENE)
+	# R3 -> Table #3 -> R4 -> R5 (CASTLE -> DUNGEON boundary: MUST trigger CUTSCENE directly)
 	seq.apply_transition("NEXT_ROUND")
+	_assert(seq.state.stage == CBTypes.Stage.CONTRACT_TABLE, "After CASTLE 1 must open Table #3")
 	seq.sign_contract_at(0)
-	seq.apply_transition("NEXT_ROUND")
 	_assert(seq.state.round_index == 4 and seq.state.biome == CBTypes.Biome.CASTLE, "Must enter CASTLE 2")
 	seq.apply_transition("NEXT_ROUND")
-	seq.apply_transition("NEXT_ROUND")
-	_assert(seq.state.stage == CBTypes.Stage.CUTSCENE and seq.state.active_scenario_id == "transition_to_dungeon", "CASTLE -> DUNGEON must trigger transition_to_dungeon cutscene")
+	_assert(seq.state.stage == CBTypes.Stage.CUTSCENE and seq.state.active_scenario_id == "transition_to_dungeon", "CASTLE -> DUNGEON must trigger transition_to_dungeon cutscene directly from ON_GAME")
 	seq.complete_active_scenario()
 	_assert(seq.state.stage == CBTypes.Stage.ON_GAME and seq.state.round_index == 5 and seq.state.biome == CBTypes.Biome.DUNGEON, "Completing scenario must enter DUNGEON 1")
 	_assert(seq.state.rules.signed_contracts.size() == 3, "All 3 contracts must remain intact after biome cutscenes")
@@ -3214,8 +3214,8 @@ func _test_v196_zero_dodge_guard_and_1000_turn_stress() -> void:
 		if seq_s.state.stage == CBTypes.Stage.CONTRACT_TABLE:
 			seq_s.sign_contract_at(0)
 			continue
-		if seq_s.state.stage == CBTypes.Stage.INTERMISSION_FIELD:
-			seq_s.apply_transition("NEXT_ROUND")
+		if seq_s.state.stage == CBTypes.Stage.CUTSCENE:
+			seq_s.complete_active_scenario()
 			continue
 		if seq_s.state.player_hp <= 1:
 			seq_s.state.player_hp = seq_s.state.player_max_hp
@@ -3427,8 +3427,8 @@ func _test_v197_stress_500_turns_and_hand_pose_sync() -> void:
 		if seq.state.stage == CBTypes.Stage.CONTRACT_TABLE:
 			seq.sign_contract_at(0)
 			continue
-		if seq.state.stage == CBTypes.Stage.INTERMISSION_FIELD:
-			seq.apply_transition("NEXT_ROUND")
+		if seq.state.stage == CBTypes.Stage.CUTSCENE:
+			seq.complete_active_scenario()
 			continue
 		if seq.state.player_hp <= 1:
 			seq.state.player_hp = seq.state.player_max_hp
@@ -4080,6 +4080,704 @@ func _test_v111_phantom_safe_teleport() -> void:
 			exits += 1
 	_assert(exits >= 1, "Phantom teleport must land on a cell with at least one exit")
 	_assert(_has_event(res["events"] as Array[CBTypes.TurnEvent], CBTypes.EventType.LICH_TRICKSTER_ACT), "Phantom teleport must emit LICH_TRICKSTER_ACT")
+
+
+func _test_v112_ricochet_heuristic_and_lightning_rod() -> void:
+	var anchor := Vector2i(3, 0)
+	var base := CBWorldState.new()
+	base.stage = CBTypes.Stage.ON_GAME
+	base.biome = CBTypes.Biome.FOREST
+	base.player_pos = Vector2i.ZERO
+	base.prev_player_pos = Vector2i.ZERO
+	for y: int in range(-4, 5):
+		for x: int in range(-4, 5):
+			base.set_tile(Vector2i(x, y), int(CBTypes.TileType.FLOOR))
+	var base_enemy: CBTypes.EnemyState = base.add_enemy(Vector2i(3, 1), 2, false, CBTypes.EnemyArchetype.STALKER)
+	var spawn_events: Array[CBTypes.TurnEvent] = []
+	_assert(CBJamHazards.spawn_ricochet(base, anchor, spawn_events), "Ricochet must spawn on a free anchor")
+	_assert(_has_event(spawn_events, CBTypes.EventType.RICOCHET_SPAWNED), "Spawning Ricochet must emit RICOCHET_SPAWNED")
+	var base_bolt: Dictionary = base.active_ricochet as Dictionary
+	_assert(not base_bolt.is_empty() and bool(base_bolt["has_next_target"]), "Ricochet must precompute a next target")
+	_assert(Vector2i(base_bolt["next_target"]) == base_enemy.pos, "Ricochet heuristic must jump to the nearest support (enemy)")
+	var jump_events: Array[CBTypes.TurnEvent] = []
+	CBJamHazards.tick_hazards(base, jump_events)
+	_assert(_has_event(jump_events, CBTypes.EventType.RICOCHET_HIT_ENEMY), "Ricochet jump must emit RICOCHET_HIT_ENEMY")
+	_assert(base_enemy.hp == 1, "Base Ricochet must deal -1 HP (got %d)" % base_enemy.hp)
+	_assert(not _has_event(jump_events, CBTypes.EventType.PLAYER_DAMAGED), "Enemy support outside Manhattan 1 must not damage the player")
+	_assert(base.active_ricochet != null and not bool((base.active_ricochet as Dictionary)["has_next_target"]), "Ricochet must remain active when no supports remain while TTL > 0")
+	var hold_events: Array[CBTypes.TurnEvent] = []
+	CBJamHazards.tick_hazards(base, hold_events)
+	_assert(not _has_event(hold_events, CBTypes.EventType.RICOCHET_FADED), "Support-less Ricochet must NOT fade before TTL expires")
+	_assert(base.active_ricochet != null and int((base.active_ricochet as Dictionary)["ttl"]) == 4, "Support-less Ricochet must decrement TTL while holding")
+	while base.active_ricochet != null:
+		var drain_events: Array[CBTypes.TurnEvent] = []
+		CBJamHazards.tick_hazards(base, drain_events)
+	_assert(base.active_ricochet == null, "Support-less Ricochet must fade once TTL reaches 0")
+
+	# Supports only: with no enemy/incubator/tree the bolt must never target the player or empty floor, and holds until TTL == 0.
+	var empty := CBWorldState.new()
+	empty.stage = CBTypes.Stage.ON_GAME
+	empty.biome = CBTypes.Biome.FOREST
+	empty.player_pos = Vector2i.ZERO
+	empty.prev_player_pos = Vector2i.ZERO
+	empty.player_hp = 5
+	empty.player_max_hp = 5
+	for ey: int in range(-4, 5):
+		for ex: int in range(-4, 5):
+			empty.set_tile(Vector2i(ex, ey), int(CBTypes.TileType.FLOOR))
+	var empty_spawn: Array[CBTypes.TurnEvent] = []
+	_assert(CBJamHazards.spawn_ricochet(empty, Vector2i(3, 0), empty_spawn), "Ricochet must still spawn without nearby supports")
+	var empty_bolt: Dictionary = empty.active_ricochet as Dictionary
+	_assert(not bool(empty_bolt["has_next_target"]), "Ricochet must not target empty floor or the player cell")
+	_assert(not bool(empty_bolt["threatens_player"]), "Ricochet outside Manhattan 2 must not threaten player")
+	var empty_events: Array[CBTypes.TurnEvent] = []
+	CBJamHazards.tick_hazards(empty, empty_events)
+	_assert(not _has_event(empty_events, CBTypes.EventType.RICOCHET_FADED), "Support-less Ricochet must hold on first tick while TTL > 0")
+	_assert(empty.player_hp == 5 and empty.active_ricochet != null, "Support-less Ricochet outside range must not damage the player")
+
+	# Waiting for Lich SWAP/PUSH/SHIFT + riding moved object.
+	var wait_s := CBWorldState.new()
+	wait_s.stage = CBTypes.Stage.ON_GAME
+	wait_s.biome = CBTypes.Biome.FOREST
+	wait_s.player_pos = Vector2i(-4, -4)
+	wait_s.prev_player_pos = Vector2i(-4, -4)
+	for wy: int in range(-4, 5):
+		for wx: int in range(-4, 5):
+			wait_s.set_tile(Vector2i(wx, wy), int(CBTypes.TileType.FLOOR))
+	wait_s.set_tile(Vector2i(0, 0), int(CBTypes.TileType.TREE))
+	wait_s.set_tile(Vector2i(1, 0), int(CBTypes.TileType.TREE))
+	var wait_spawn: Array[CBTypes.TurnEvent] = []
+	_assert(CBJamHazards.spawn_ricochet(wait_s, Vector2i(0, 0), wait_spawn), "Ricochet must spawn on tree")
+	wait_s.pending_lich_move = CBTypes.PendingLichMove.new(
+		CBTypes.LichMove.SWAP_BLOCKS,
+		CBTypes.CauseId.NONE,
+		Vector2i(0, 0),
+		Vector2i(2, 2)
+	)
+	_assert(CBJamHazards.is_bolt_waiting_for_lich(wait_s), "Bolt on SWAP_BLOCKS target must wait for Lich")
+	var wait_events: Array[CBTypes.TurnEvent] = []
+	CBJamHazards.tick_hazards(wait_s, wait_events)
+	_assert(not _has_event(wait_events, CBTypes.EventType.RICOCHET_JUMPED), "Waiting bolt must skip jumping in Phase 2.5")
+	_assert(Vector2i((wait_s.active_ricochet as Dictionary)["pos"]) == Vector2i(0, 0), "Waiting bolt must stay on its host cell")
+	CBJamHazards.on_object_moved(wait_s, Vector2i(0, 0), Vector2i(2, 2))
+	_assert(Vector2i((wait_s.active_ricochet as Dictionary)["pos"]) == Vector2i(2, 2), "Bolt must ride along with moved object")
+
+	# Player threat radius (Manhattan <= 2).
+	wait_s.player_pos = Vector2i(2, 0)
+	CBJamHazards.compute_ricochet_next_target(wait_s)
+	_assert(bool((wait_s.active_ricochet as Dictionary)["threatens_player"]), "Bolt within Manhattan 2 must set threatens_player = true")
+	wait_s.player_pos = Vector2i(-4, -4)
+	CBJamHazards.compute_ricochet_next_target(wait_s)
+	_assert(not bool((wait_s.active_ricochet as Dictionary)["threatens_player"]), "Bolt beyond Manhattan 2 must set threatens_player = false")
+
+	# No support within Manhattan 2 -> honest fade, never a board-wide fallback jump.
+	var far := CBWorldState.new()
+	far.stage = CBTypes.Stage.ON_GAME
+	far.biome = CBTypes.Biome.FOREST
+	far.player_pos = Vector2i.ZERO
+	far.prev_player_pos = Vector2i.ZERO
+	for fy: int in range(-6, 7):
+		for fx: int in range(-6, 7):
+			far.set_tile(Vector2i(fx, fy), int(CBTypes.TileType.FLOOR))
+	var far_enemy: CBTypes.EnemyState = far.add_enemy(Vector2i(5, 0), 2, false, CBTypes.EnemyArchetype.STALKER)
+	var far_spawn: Array[CBTypes.TurnEvent] = []
+	_assert(CBJamHazards.spawn_ricochet(far, Vector2i(0, 4), far_spawn), "Ricochet must spawn on an on-board anchor")
+	var far_bolt: Dictionary = far.active_ricochet as Dictionary
+	_assert(not bool(far_bolt["has_next_target"]), "Ricochet must NOT fall back to a support beyond Manhattan 2")
+	_assert(Vector2i(far_bolt["next_target"]) != far_enemy.pos, "Far support must never be targeted across the board")
+
+	# Attached enemy: the bolt must follow the enemy's post-move cell before jumping.
+	var ride := CBWorldState.new()
+	ride.stage = CBTypes.Stage.ON_GAME
+	ride.biome = CBTypes.Biome.FOREST
+	ride.player_pos = Vector2i.ZERO
+	ride.prev_player_pos = Vector2i.ZERO
+	for ry: int in range(-4, 5):
+		for rx: int in range(-4, 5):
+			ride.set_tile(Vector2i(rx, ry), int(CBTypes.TileType.FLOOR))
+	var rider_enemy: CBTypes.EnemyState = ride.add_enemy(Vector2i(2, 0), 5, false, CBTypes.EnemyArchetype.STALKER)
+	ride.set_tile(Vector2i(3, 0), int(CBTypes.TileType.TREE))
+	var ride_spawn: Array[CBTypes.TurnEvent] = []
+	_assert(CBJamHazards.spawn_ricochet(ride, Vector2i(2, 0), ride_spawn), "Ricochet must spawn on an enemy support")
+	_assert(Vector2i((ride.active_ricochet as Dictionary)["next_target"]) == Vector2i(3, 0), "Anchored Ricochet must target the nearby tree")
+	rider_enemy.pos = Vector2i(2, 1)
+	var ride_events: Array[CBTypes.TurnEvent] = []
+	CBJamHazards.tick_hazards(ride, ride_events)
+	var jump_from := Vector2i(-999, -999)
+	var jump_to := Vector2i(-999, -999)
+	for rev: CBTypes.TurnEvent in ride_events:
+		if rev.type == CBTypes.EventType.RICOCHET_JUMPED:
+			jump_from = rev.pos
+			jump_to = rev.target
+	_assert(jump_from == Vector2i(2, 1), "Attached Ricochet must ride the enemy to its new cell before jumping")
+	_assert(jump_to == Vector2i(3, 0), "Attached Ricochet must recompute its jump from the enemy's new cell")
+
+	var rod_card: CBContractDef = _contract_by_id("lightning_rod")
+	_assert(rod_card != null, "v1.12.0 catalog must expose lightning_rod")
+	if rod_card == null:
+		return
+	var rod := CBWorldState.new()
+	rod.stage = CBTypes.Stage.ON_GAME
+	rod.biome = CBTypes.Biome.FOREST
+	rod.player_pos = Vector2i.ZERO
+	rod.prev_player_pos = Vector2i.ZERO
+	for y2: int in range(-4, 5):
+		for x2: int in range(-4, 5):
+			rod.set_tile(Vector2i(x2, y2), int(CBTypes.TileType.FLOOR))
+	rod.rules.sign_contract(rod_card, rod)
+	_assert(rod.rules.ricochet_enemy_damage_bonus == 1, "lightning_rod must add +1 Ricochet enemy damage")
+	var rod_enemy: CBTypes.EnemyState = rod.add_enemy(Vector2i(3, 1), 3, false, CBTypes.EnemyArchetype.STALKER)
+	var rod_spawn: Array[CBTypes.TurnEvent] = []
+	_assert(CBJamHazards.spawn_ricochet(rod, anchor, rod_spawn), "Ricochet must spawn with lightning_rod")
+	var rod_ttl: int = int((rod.active_ricochet as Dictionary)["ttl"])
+	_assert(rod_ttl == 10, "lightning_rod must extend Ricochet ttl to 10 (got %d)" % rod_ttl)
+	var rod_hits: Array[CBTypes.TurnEvent] = []
+	CBJamHazards.tick_hazards(rod, rod_hits)
+	_assert(rod_enemy.hp == 1, "lightning_rod must deal -2 HP (got %d left)" % rod_enemy.hp)
+
+
+func _test_v112_ricochet_grounding_vs_base() -> void:
+	var base := CBWorldState.new()
+	base.stage = CBTypes.Stage.ON_GAME
+	base.biome = CBTypes.Biome.FOREST
+	base.player_pos = Vector2i.ZERO
+	base.prev_player_pos = Vector2i.ZERO
+	base.player_hp = 5
+	base.player_max_hp = 5
+	for y: int in range(-4, 5):
+		for x: int in range(-4, 5):
+			base.set_tile(Vector2i(x, y), int(CBTypes.TileType.FLOOR))
+	base.set_tile(Vector2i(1, 0), int(CBTypes.TileType.TREE))
+	base.add_enemy(Vector2i(2, 0), 2, false, CBTypes.EnemyArchetype.STALKER)
+	var spawn_events: Array[CBTypes.TurnEvent] = []
+	_assert(CBJamHazards.spawn_ricochet(base, Vector2i(3, 0), spawn_events), "Ricochet must spawn near the player")
+	_assert(Vector2i((base.active_ricochet as Dictionary)["next_target"]) == Vector2i(1, 0), "Ricochet must jump to the nearby tree support, never the player cell")
+	var base_events_1: Array[CBTypes.TurnEvent] = []
+	CBJamHazards.tick_hazards(base, base_events_1)
+	_assert(base.player_hp == 5, "Ricochet must NOT strike player on the same turn it first lands in range (got %d)" % base.player_hp)
+	_assert(base.active_ricochet != null and bool((base.active_ricochet as Dictionary)["threatens_player"]), "Ricochet landing in range must telegraph threatens_player = true for next turn")
+	var base_events: Array[CBTypes.TurnEvent] = []
+	CBJamHazards.tick_hazards(base, base_events)
+	_assert(base.player_hp == 4, "Base Ricochet strike after telegraphing within threat radius must deal -1 HP (got %d)" % base.player_hp)
+	_assert(base.active_ricochet == null, "Base Ricochet must vanish after striking the player")
+	_assert(_has_event(base_events, CBTypes.EventType.PLAYER_DAMAGED), "Base Ricochet hit must emit PLAYER_DAMAGED")
+	var base_source: String = ""
+	for bev: CBTypes.TurnEvent in base_events:
+		if bev.type == CBTypes.EventType.PLAYER_DAMAGED:
+			base_source = String(bev.extra.get("source", ""))
+	_assert(base_source == "ricochet", "Ricochet player damage source must be 'ricochet' (got '%s')" % base_source)
+
+	var grounding_card: CBContractDef = _contract_by_id("grounding")
+	_assert(grounding_card != null and grounding_card.hp_sacrifice_cost == 2, "grounding must cost 2 Max HP")
+	if grounding_card == null:
+		return
+	var grounded := CBWorldState.new()
+	grounded.stage = CBTypes.Stage.ON_GAME
+	grounded.biome = CBTypes.Biome.FOREST
+	grounded.player_pos = Vector2i.ZERO
+	grounded.prev_player_pos = Vector2i.ZERO
+	grounded.player_hp = 5
+	grounded.player_max_hp = 5
+	for y2: int in range(-4, 5):
+		for x2: int in range(-4, 5):
+			grounded.set_tile(Vector2i(x2, y2), int(CBTypes.TileType.FLOOR))
+	grounded.set_tile(Vector2i(1, 0), int(CBTypes.TileType.TREE))
+	grounded.add_enemy(Vector2i(2, 0), 2, false, CBTypes.EnemyArchetype.STALKER)
+	grounded.rules.sign_contract(grounding_card, grounded)
+	_assert(grounded.rules.ricochet_grounded_player, "grounding must set ricochet_grounded_player")
+	var grounded_spawn: Array[CBTypes.TurnEvent] = []
+	_assert(CBJamHazards.spawn_ricochet(grounded, Vector2i(3, 0), grounded_spawn), "Ricochet must spawn with grounding")
+	var grounded_bolt: Dictionary = grounded.active_ricochet as Dictionary
+	_assert(int(grounded_bolt["ttl"]) == 3, "grounding must shorten Ricochet ttl to 6 - 3 = 3 (got %d)" % int(grounded_bolt["ttl"]))
+	_assert(Vector2i(grounded_bolt["next_target"]) == Vector2i(1, 0), "Grounding Ricochet must still jump only onto the tree support")
+	var grounded_events: Array[CBTypes.TurnEvent] = []
+	CBJamHazards.tick_hazards(grounded, grounded_events)
+	_assert(grounded.player_hp == 5, "grounding must prevent Ricochet player damage")
+	_assert(not _has_event(grounded_events, CBTypes.EventType.PLAYER_DAMAGED), "grounding must suppress the PLAYER_DAMAGED event")
+	_assert(grounded.active_ricochet != null, "grounding Ricochet must remain active after landing inside the player radius")
+	_assert(int((grounded.active_ricochet as Dictionary)["ttl"]) == 2, "grounding Ricochet must spend exactly one ttl on the bounce")
+	_assert(Vector2i((grounded.active_ricochet as Dictionary)["next_target"]) == Vector2i(2, 0), "grounding Ricochet must keep bouncing to the next support")
+
+
+func _test_v112_ricochet_offboard_and_persist() -> void:
+	var world := CBWorldState.new()
+	world.stage = CBTypes.Stage.ON_GAME
+	world.biome = CBTypes.Biome.FOREST
+	world.player_pos = Vector2i.ZERO
+	world.prev_player_pos = Vector2i.ZERO
+	for y: int in range(-4, 5):
+		for x: int in range(-4, 5):
+			world.set_tile(Vector2i(x, y), int(CBTypes.TileType.FLOOR))
+	world.add_enemy(Vector2i(2, 0), 2, false, CBTypes.EnemyArchetype.STALKER)
+	var spawn_events: Array[CBTypes.TurnEvent] = []
+	_assert(not CBJamHazards.spawn_ricochet(world, Vector2i(5, 0), spawn_events), "Off-board Ricochet without persist_offboard must not spawn")
+	_assert(_has_event(spawn_events, CBTypes.EventType.RICOCHET_FADED), "Off-board spawn without persist must emit RICOCHET_FADED")
+	_assert(world.active_ricochet == null, "Off-board Ricochet without persist must fade immediately")
+
+	var plain := CBWorldState.new()
+	plain.stage = CBTypes.Stage.ON_GAME
+	plain.biome = CBTypes.Biome.FOREST
+	plain.player_pos = Vector2i.ZERO
+	plain.prev_player_pos = Vector2i.ZERO
+	for y3: int in range(-4, 5):
+		for x3: int in range(-4, 5):
+			plain.set_tile(Vector2i(x3, y3), int(CBTypes.TileType.FLOOR))
+	plain.active_ricochet = {
+		"pos": Vector2i(5, 0),
+		"next_target": Vector2i(2, 0),
+		"has_next_target": true,
+		"ttl": 5,
+		"is_off_board": true,
+		"attached_enemy_id": -1,
+	}
+	var plain_events: Array[CBTypes.TurnEvent] = []
+	CBJamHazards.tick_hazards(plain, plain_events)
+	_assert(_has_event(plain_events, CBTypes.EventType.RICOCHET_FADED), "Existing off-board Ricochet without persist must fade on tick")
+	_assert(plain.active_ricochet == null, "Off-board Ricochet without persist must never remain active")
+
+	var rod_card: CBContractDef = _contract_by_id("lightning_rod")
+	_assert(rod_card != null, "v1.12.0 catalog must expose lightning_rod")
+	if rod_card == null:
+		return
+	var persist := CBWorldState.new()
+	persist.stage = CBTypes.Stage.ON_GAME
+	persist.biome = CBTypes.Biome.FOREST
+	persist.player_pos = Vector2i.ZERO
+	persist.prev_player_pos = Vector2i.ZERO
+	for y2: int in range(-4, 5):
+		for x2: int in range(-4, 5):
+			persist.set_tile(Vector2i(x2, y2), int(CBTypes.TileType.FLOOR))
+	persist.rules.sign_contract(rod_card, persist)
+	var persist_enemy: CBTypes.EnemyState = persist.add_enemy(Vector2i(4, 0), 3, false, CBTypes.EnemyArchetype.STALKER)
+	persist.set_tile(Vector2i(4, 1), int(CBTypes.TileType.TREE))
+	var persist_spawn: Array[CBTypes.TurnEvent] = []
+	_assert(CBJamHazards.spawn_ricochet(persist, Vector2i(5, 0), persist_spawn), "lightning_rod must allow off-board Ricochet spawn")
+	var off_bolt: Dictionary = persist.active_ricochet as Dictionary
+	_assert(bool(off_bolt["is_off_board"]), "Off-grid anchor must set is_off_board = true")
+	_assert(Vector2i(off_bolt["next_target"]) == persist_enemy.pos, "Off-board Manhattan radius 4 must find a support")
+	var persist_events: Array[CBTypes.TurnEvent] = []
+	CBJamHazards.tick_hazards(persist, persist_events)
+	_assert(_has_event(persist_events, CBTypes.EventType.RICOCHET_JUMPED), "Off-board Ricochet must still jump onto a support")
+	_assert(persist_enemy.hp == 1, "Off-board Ricochet jump must damage the support (got %d)" % persist_enemy.hp)
+	_assert(persist.player_hp == persist.player_max_hp, "Far support must not damage the player")
+	_assert(persist.active_ricochet != null, "lightning_rod must keep Ricochet active")
+	CBJamHazards.on_object_removed(persist, Vector2i(4, 0), persist_events)
+	_assert(persist.active_ricochet != null, "lightning_rod Ricochet must survive host removal")
+	var caught_bolt: Dictionary = persist.active_ricochet as Dictionary
+	_assert(bool(caught_bolt["is_off_board"]), "Removed host with lightning_rod must mark bolt off-board")
+	_assert(bool(caught_bolt["has_next_target"]) and Vector2i(caught_bolt["next_target"]) == Vector2i(4, 1), "Off-board lightning_rod bolt must catch up to nearest support")
+
+	var fade_host := CBWorldState.new()
+	fade_host.stage = CBTypes.Stage.ON_GAME
+	fade_host.biome = CBTypes.Biome.FOREST
+	fade_host.player_pos = Vector2i.ZERO
+	fade_host.prev_player_pos = Vector2i.ZERO
+	for y4: int in range(-4, 5):
+		for x4: int in range(-4, 5):
+			fade_host.set_tile(Vector2i(x4, y4), int(CBTypes.TileType.FLOOR))
+	fade_host.set_tile(Vector2i(2, 0), int(CBTypes.TileType.TREE))
+	var fh_spawn: Array[CBTypes.TurnEvent] = []
+	_assert(CBJamHazards.spawn_ricochet(fade_host, Vector2i(2, 0), fh_spawn), "Ricochet must spawn on tree")
+	var fh_rem: Array[CBTypes.TurnEvent] = []
+	CBJamHazards.on_object_removed(fade_host, Vector2i(2, 0), fh_rem)
+	_assert(_has_event(fh_rem, CBTypes.EventType.RICOCHET_FADED), "Removing host without lightning_rod must emit RICOCHET_FADED")
+	_assert(fade_host.active_ricochet == null, "Removing host without lightning_rod must clear active_ricochet")
+
+	# Removing a telegraphed next_target must immediately drop the stale telegraph and not jump to empty cell.
+	var stale := CBWorldState.new()
+	stale.stage = CBTypes.Stage.ON_GAME
+	stale.biome = CBTypes.Biome.FOREST
+	stale.player_pos = Vector2i(-4, -4)
+	stale.prev_player_pos = Vector2i(-4, -4)
+	for sy: int in range(-4, 5):
+		for sx: int in range(-4, 5):
+			stale.set_tile(Vector2i(sx, sy), int(CBTypes.TileType.FLOOR))
+	stale.set_tile(Vector2i(0, 0), int(CBTypes.TileType.TREE))
+	stale.set_tile(Vector2i(1, 0), int(CBTypes.TileType.TREE))
+	var st_spawn: Array[CBTypes.TurnEvent] = []
+	_assert(CBJamHazards.spawn_ricochet(stale, Vector2i(0, 0), st_spawn), "Ricochet must spawn on tree")
+	_assert(bool((stale.active_ricochet as Dictionary)["has_next_target"]), "Ricochet must telegraph (1, 0) tree")
+	stale.set_tile(Vector2i(1, 0), int(CBTypes.TileType.FLOOR))
+	var st_rem: Array[CBTypes.TurnEvent] = []
+	CBJamHazards.on_object_removed(stale, Vector2i(1, 0), st_rem)
+	_assert(not bool((stale.active_ricochet as Dictionary)["has_next_target"]), "Removing telegraphed target must immediately clear has_next_target")
+	var st_tick: Array[CBTypes.TurnEvent] = []
+	CBJamHazards.tick_hazards(stale, st_tick)
+	_assert(not _has_event(st_tick, CBTypes.EventType.RICOCHET_JUMPED), "Ricochet must not jump to a removed target cell")
+	_assert(Vector2i((stale.active_ricochet as Dictionary)["pos"]) == Vector2i(0, 0), "Ricochet must remain on (0, 0) while TTL > 0")
+
+	# Attached enemy dying/falling without lightning_rod must fade the bolt immediately on tick.
+	var dead_host := CBWorldState.new()
+	dead_host.stage = CBTypes.Stage.ON_GAME
+	dead_host.biome = CBTypes.Biome.FOREST
+	dead_host.player_pos = Vector2i(-4, -4)
+	dead_host.prev_player_pos = Vector2i(-4, -4)
+	for dy: int in range(-4, 5):
+		for dx: int in range(-4, 5):
+			dead_host.set_tile(Vector2i(dx, dy), int(CBTypes.TileType.FLOOR))
+	var host_e: CBTypes.EnemyState = dead_host.add_enemy(Vector2i(2, 0), 2, false, CBTypes.EnemyArchetype.STALKER)
+	var dh_spawn: Array[CBTypes.TurnEvent] = []
+	_assert(CBJamHazards.spawn_ricochet(dead_host, Vector2i(2, 0), dh_spawn), "Ricochet must attach to enemy")
+	dead_host.remove_enemy(host_e)
+	var dh_tick: Array[CBTypes.TurnEvent] = []
+	CBJamHazards.tick_hazards(dead_host, dh_tick)
+	_assert(_has_event(dh_tick, CBTypes.EventType.RICOCHET_FADED), "Dead/fallen attached enemy without lightning_rod must emit RICOCHET_FADED")
+	_assert(dead_host.active_ricochet == null, "Bolt must vanish immediately when attached enemy is gone without lightning_rod")
+
+	# Post-geometry reconciliation after rolling-window / chasm tile erasure.
+	var geo_fade := CBWorldState.new()
+	geo_fade.stage = CBTypes.Stage.ON_GAME
+	geo_fade.biome = CBTypes.Biome.FOREST
+	geo_fade.player_pos = Vector2i(-4, -4)
+	geo_fade.prev_player_pos = Vector2i(-4, -4)
+	for gy: int in range(-4, 5):
+		for gx: int in range(-4, 5):
+			geo_fade.set_tile(Vector2i(gx, gy), int(CBTypes.TileType.FLOOR))
+	geo_fade.set_tile(Vector2i(1, 0), int(CBTypes.TileType.TREE))
+	var gf_spawn: Array[CBTypes.TurnEvent] = []
+	_assert(CBJamHazards.spawn_ricochet(geo_fade, Vector2i(1, 0), gf_spawn), "Ricochet must spawn on tree")
+	geo_fade.grid.erase(Vector2i(1, 0))
+	var gf_rec: Array[CBTypes.TurnEvent] = []
+	CBJamHazards.reconcile_ricochet_geometry(geo_fade, gf_rec)
+	_assert(_has_event(gf_rec, CBTypes.EventType.RICOCHET_FADED), "reconcile_ricochet_geometry must emit RICOCHET_FADED when tile disappears without lightning_rod")
+	_assert(geo_fade.active_ricochet == null, "Bolt must vanish immediately when its tile is erased without lightning_rod")
+
+	var geo_keep := CBWorldState.new()
+	geo_keep.stage = CBTypes.Stage.ON_GAME
+	geo_keep.biome = CBTypes.Biome.FOREST
+	geo_keep.player_pos = Vector2i(-4, -4)
+	geo_keep.prev_player_pos = Vector2i(-4, -4)
+	for gky: int in range(-4, 5):
+		for gkx: int in range(-4, 5):
+			geo_keep.set_tile(Vector2i(gkx, gky), int(CBTypes.TileType.FLOOR))
+	geo_keep.rules.sign_contract(rod_card, geo_keep)
+	geo_keep.set_tile(Vector2i(1, 0), int(CBTypes.TileType.TREE))
+	geo_keep.set_tile(Vector2i(4, 2), int(CBTypes.TileType.TREE))
+	var gk_spawn: Array[CBTypes.TurnEvent] = []
+	_assert(CBJamHazards.spawn_ricochet(geo_keep, Vector2i(1, 0), gk_spawn), "Ricochet must spawn with lightning_rod")
+	geo_keep.grid.erase(Vector2i(1, 0))
+	var gk_rec: Array[CBTypes.TurnEvent] = []
+	CBJamHazards.reconcile_ricochet_geometry(geo_keep, gk_rec)
+	_assert(geo_keep.active_ricochet != null, "lightning_rod bolt must survive tile erasure")
+	var gk_bolt: Dictionary = geo_keep.active_ricochet as Dictionary
+	_assert(bool(gk_bolt["is_off_board"]), "lightning_rod bolt must be marked off-board after tile erasure")
+	_assert(bool(gk_bolt["has_next_target"]) and Vector2i(gk_bolt["next_target"]) == Vector2i(4, 2), "lightning_rod bolt must retarget to nearest live support after tile erasure")
+
+
+func _test_v112_incubator_crush_by_player_and_ricochet() -> void:
+	var walk := CBWorldState.new()
+	walk.stage = CBTypes.Stage.ON_GAME
+	walk.biome = CBTypes.Biome.CASTLE
+	walk.player_pos = Vector2i.ZERO
+	walk.prev_player_pos = Vector2i.ZERO
+	walk.player_hp = 5
+	walk.player_max_hp = 5
+	for y: int in range(-2, 3):
+		for x: int in range(-2, 3):
+			walk.set_tile(Vector2i(x, y), int(CBTypes.TileType.FLOOR))
+	var spawn_events: Array[CBTypes.TurnEvent] = []
+	_assert(CBJamHazards.spawn_incubator(walk, Vector2i(1, 0), spawn_events), "Incubator must spawn on free FLOOR")
+	var step_res: Dictionary = CBTurnResolver.step_player(walk, Vector2i(1, 0), CBPacingProfile.create_on_game(), null)
+	var step_events: Array[CBTypes.TurnEvent] = step_res["events"] as Array[CBTypes.TurnEvent]
+	_assert(_has_event(step_events, CBTypes.EventType.INCUBATOR_CRUSHED), "Player step must crush the Incubator")
+	var player_source: String = ""
+	for ev: CBTypes.TurnEvent in step_events:
+		if ev.type == CBTypes.EventType.INCUBATOR_CRUSHED:
+			player_source = String(ev.extra.get("source", ""))
+	_assert(player_source == "player", "Player crush source must be 'player' (got '%s')" % player_source)
+	_assert(walk.incubators.is_empty(), "Crushed Incubator must be removed")
+	_assert(walk.player_pos == Vector2i(1, 0), "Player must take the crushed Incubator cell")
+
+	var bolt := CBWorldState.new()
+	bolt.stage = CBTypes.Stage.ON_GAME
+	bolt.biome = CBTypes.Biome.CASTLE
+	bolt.player_pos = Vector2i.ZERO
+	bolt.prev_player_pos = Vector2i.ZERO
+	for y2: int in range(-4, 5):
+		for x2: int in range(-4, 5):
+			bolt.set_tile(Vector2i(x2, y2), int(CBTypes.TileType.FLOOR))
+	var bolt_spawn: Array[CBTypes.TurnEvent] = []
+	_assert(CBJamHazards.spawn_incubator(bolt, Vector2i(2, 0), bolt_spawn), "Incubator must spawn for Ricochet crush")
+	var ricochet_spawn: Array[CBTypes.TurnEvent] = []
+	_assert(CBJamHazards.spawn_ricochet(bolt, Vector2i(3, 0), ricochet_spawn), "Ricochet must spawn for Incubator crush")
+	_assert(Vector2i((bolt.active_ricochet as Dictionary)["next_target"]) == Vector2i(2, 0), "Ricochet must target the Incubator")
+	var crush_events: Array[CBTypes.TurnEvent] = []
+	CBJamHazards.tick_hazards(bolt, crush_events)
+	_assert(_has_event(crush_events, CBTypes.EventType.INCUBATOR_CRUSHED), "Ricochet jump must crush the Incubator")
+	var ricochet_source: String = ""
+	for ev2: CBTypes.TurnEvent in crush_events:
+		if ev2.type == CBTypes.EventType.INCUBATOR_CRUSHED:
+			ricochet_source = String(ev2.extra.get("source", ""))
+	_assert(ricochet_source == "ricochet", "Ricochet crush source must be 'ricochet' (got '%s')" % ricochet_source)
+	_assert(bolt.incubators.is_empty(), "Ricochet-crushed Incubator must be removed")
+
+
+func _test_v112_incubator_hatch_and_shrapnel_clutch() -> void:
+	var hatch := CBWorldState.new()
+	hatch.stage = CBTypes.Stage.ON_GAME
+	hatch.biome = CBTypes.Biome.FOREST
+	hatch.player_pos = Vector2i.ZERO
+	hatch.prev_player_pos = Vector2i.ZERO
+	for y: int in range(-3, 4):
+		for x: int in range(-3, 4):
+			hatch.set_tile(Vector2i(x, y), int(CBTypes.TileType.FLOOR))
+	var hatch_spawn: Array[CBTypes.TurnEvent] = []
+	_assert(CBJamHazards.spawn_incubator(hatch, Vector2i(2, 0), hatch_spawn), "Incubator must spawn for hatch test")
+	hatch.incubators[0]["countdown"] = 1
+	var hatch_events: Array[CBTypes.TurnEvent] = []
+	CBJamHazards.tick_hazards(hatch, hatch_events)
+	_assert(_has_event(hatch_events, CBTypes.EventType.INCUBATOR_HATCHED), "countdown == 0 must emit INCUBATOR_HATCHED")
+	_assert(hatch.incubators.is_empty(), "Hatched cocoon must be removed")
+	_assert(hatch.enemies.size() == 1, "Single hatch must spawn exactly one enemy")
+	if hatch.enemies.size() == 1:
+		var hatched: CBTypes.EnemyState = hatch.enemies[0]
+		_assert(hatched.hp == 3, "Hatched enemy must have 3 HP (got %d)" % hatched.hp)
+		_assert(hatched.is_incubated, "Hatched enemy must be marked is_incubated")
+
+	var clutch: CBContractDef = _contract_by_id("shrapnel_clutch")
+	_assert(clutch != null and clutch.hp_sacrifice_cost == 1, "shrapnel_clutch must cost 1 Max HP")
+	if clutch == null:
+		return
+	var double := CBWorldState.new()
+	double.stage = CBTypes.Stage.ON_GAME
+	double.biome = CBTypes.Biome.FOREST
+	double.player_pos = Vector2i.ZERO
+	double.prev_player_pos = Vector2i.ZERO
+	for y2: int in range(-3, 4):
+		for x2: int in range(-3, 4):
+			double.set_tile(Vector2i(x2, y2), int(CBTypes.TileType.FLOOR))
+	double.rules.sign_contract(clutch, double)
+	_assert(double.rules.incubator_hatch_double, "shrapnel_clutch must set incubator_hatch_double")
+	_assert(double.rules.incubator_crush_blast, "shrapnel_clutch must set incubator_crush_blast")
+	var double_spawn: Array[CBTypes.TurnEvent] = []
+	_assert(CBJamHazards.spawn_incubator(double, Vector2i(1, 0), double_spawn), "Incubator must spawn for double hatch")
+	double.incubators[0]["countdown"] = 1
+	var double_events: Array[CBTypes.TurnEvent] = []
+	CBJamHazards.tick_hazards(double, double_events)
+	_assert(_has_event(double_events, CBTypes.EventType.INCUBATOR_HATCHED), "Double cocoon must hatch")
+	_assert(double.enemies.size() == 2, "shrapnel_clutch must hatch two enemies (got %d)" % double.enemies.size())
+
+	var blast := CBWorldState.new()
+	blast.stage = CBTypes.Stage.ON_GAME
+	blast.biome = CBTypes.Biome.FOREST
+	blast.player_pos = Vector2i(-2, 2)
+	blast.prev_player_pos = Vector2i(-2, 2)
+	for y3: int in range(-3, 4):
+		for x3: int in range(-3, 4):
+			blast.set_tile(Vector2i(x3, y3), int(CBTypes.TileType.FLOOR))
+	blast.rules.sign_contract(clutch, blast)
+	var blast_spawn: Array[CBTypes.TurnEvent] = []
+	_assert(CBJamHazards.spawn_incubator(blast, Vector2i(1, 0), blast_spawn), "Incubator must spawn for shrapnel blast")
+	var victim: CBTypes.EnemyState = blast.add_enemy(Vector2i(2, 0), 2, false, CBTypes.EnemyArchetype.STALKER)
+	var crush_events: Array[CBTypes.TurnEvent] = []
+	_assert(CBJamHazards.try_crush_incubator_at(blast, Vector2i(1, 0), crush_events, "player"), "Shrapnel Incubator must be crushable")
+	_assert(victim.hp == 1, "Shrapnel blast must deal 1 damage (got %d HP)" % victim.hp)
+	_assert(victim.pos == Vector2i(3, 0), "Shrapnel blast must knock the enemy back one cell (got %s)" % str(victim.pos))
+
+
+func _test_v112_bone_cradle_generation_limits() -> void:
+	var card: CBContractDef = _contract_by_id("bone_cradle")
+	_assert(card != null and float(card.ops.get("incubator_gen_chance", 0.0)) > 0.0, "bone_cradle must expose incubator_gen_chance")
+	if card == null:
+		return
+	var pacing := CBPacingProfile.create_on_game()
+	var world := CBWorldState.new()
+	world.stage = CBTypes.Stage.ON_GAME
+	world.biome = CBTypes.Biome.FOREST
+	world.round_index = 2
+	world.window_center = Vector2i.ZERO
+	world.window_radius = 4
+	world.window_shape_seed = 0
+	world.player_pos = Vector2i.ZERO
+	world.prev_player_pos = Vector2i.ZERO
+	world.rules.sign_contract(card, world)
+	_assert(absf(world.rules.incubator_gen_chance - 0.035) < 0.001, "bone_cradle must set incubator_gen_chance = 0.035")
+	world.rules.incubator_gen_chance = 1.0
+	world.set_tile(Vector2i.ZERO, int(CBTypes.TileType.FLOOR))
+	CBForestBuilder.sync_window_around_center(world, pacing, 424242)
+	_assert(not world.incubators.is_empty(), "bone_cradle must grow an incubator on a window shift")
+	_assert(world.incubators.size() <= 2, "bone_cradle must keep incubators.size() <= 2")
+	for inc: Dictionary in world.incubators:
+		var inc_pos: Vector2i = inc["pos"] as Vector2i
+		var dist: int = CBTypes.manhattan(inc_pos, world.player_pos)
+		_assert(dist >= 2, "bone_cradle incubator must be >= 2 from the player (got %d)" % dist)
+		_assert(dist <= world.window_radius - 1, "bone_cradle incubator must stay inside the safe core (got %d)" % dist)
+
+	var full := CBWorldState.new()
+	full.stage = CBTypes.Stage.ON_GAME
+	full.biome = CBTypes.Biome.FOREST
+	full.round_index = 2
+	full.window_center = Vector2i.ZERO
+	full.window_radius = 4
+	full.window_shape_seed = 0
+	full.player_pos = Vector2i.ZERO
+	full.prev_player_pos = Vector2i.ZERO
+	full.rules.sign_contract(card, full)
+	full.rules.incubator_gen_chance = 1.0
+	full.set_tile(Vector2i.ZERO, int(CBTypes.TileType.FLOOR))
+	full.incubators = [
+		{"id": 1, "pos": Vector2i(2, 0), "countdown": 3},
+		{"id": 2, "pos": Vector2i(-2, 0), "countdown": 3},
+	]
+	full.next_incubator_id = 3
+	CBForestBuilder.sync_window_around_center(full, pacing, 424242)
+	_assert(full.incubators.size() <= 2, "bone_cradle must not exceed the 2-incubator cap when already full")
+
+
+func _test_v113_bridge_cutscene_regression() -> void:
+	var lich := CBLichPresence3D.new()
+	var cam := Camera3D.new()
+	var camera_dir := CBCameraDirector.new()
+	var stage_dir := CBStageDirector.new()
+	var cutscene_dir := CBCutsceneDirector.new()
+	camera_dir.bind(cam, 12.2, Vector3(-52.0, 0.0, 0.0), 24.0)
+	stage_dir.ensure_ui()
+	stage_dir.set_camera(cam)
+	cutscene_dir.bind(lich, camera_dir, stage_dir, null, null, null)
+	var anchor_resolver := func(target: String, _cell: Vector2i) -> Vector3:
+		if target == "LICH":
+			return lich.get_face_anchor_world_pos()
+		return Vector3.ZERO
+	var cell_resolver := func(cell: Vector2i) -> Vector3:
+		return CBMeshFactory.tile_to_world(cell, 0.2)
+	cutscene_dir.set_resolvers(anchor_resolver, cell_resolver)
+	lich.ensure_visuals()
+	lich.set_director_stage_slot("LEFT_FLANK", Vector3.ZERO, 0.0)
+	_assert(lich.side_name == "left", "Bridge regression: Lich must start on LEFT_FLANK")
+	cutscene_dir.play_cutscene(CBCutsceneLibrary.build_bridge_intro(Vector2i(0, -3)))
+	_assert(lich.director_override, "Bridge cutscene must enable Lich director override")
+	_assert(lich.side_name == "front", "Bridge cutscene must pull Lich to a front slot")
+	_assert(lich._body.position.distance_to(Vector3(0.0, 0.0, -5.6)) < 0.01, "Bridge cutscene must place Lich at CENTER_NORTH")
+	_assert(camera_dir.is_active(), "Bridge cutscene must activate the director camera")
+	var face_pos: Vector3 = lich.get_face_anchor_world_pos()
+	_assert(camera_dir._resolve_desired_focus().distance_to(face_pos) < 0.01, "Bridge camera focus must track the Lich face anchor")
+	cutscene_dir.stop_cutscene()
+	_assert(not lich.director_override, "stop_cutscene must release Lich director override")
+	_assert(not camera_dir.is_active(), "stop_cutscene must release the director camera")
+	lich.free()
+	cam.free()
+	camera_dir.free()
+	stage_dir.free()
+	cutscene_dir.free()
+
+
+func _test_v113_emotion_mapping_and_glitch() -> void:
+	var lich := CBLichPresence3D.new()
+	lich.ensure_visuals()
+	lich.set_director_emotion("smug")
+	_assert(lich._current_emotion == "happy", "Emotion 'smug' must map to 'happy'")
+	lich.set_director_emotion("unknown_xyz")
+	_assert(lich._current_emotion == "idle", "Unknown emotion must fall back to 'idle'")
+	lich.set_director_emotion("glitch")
+	_assert(lich._glitch_active, "Emotion 'glitch' must activate glitch flicker")
+	lich._sync_sprite_rig(0.1)
+	_assert(lich._glitch_active, "Glitch must keep running while the sprite rig syncs")
+	lich.set_director_emotion("idle")
+	_assert(not lich._glitch_active, "Emotion 'idle' must stop glitch flicker")
+	var rig: Node3D = lich._body.get_node_or_null("SpriteRig") as Node3D
+	_assert(rig != null and absf(rig.position.x) < 0.0001, "Glitch reset must restore SpriteRig.position.x to 0")
+	lich.free()
+
+
+func _test_v113_auto_jaw_decay() -> void:
+	var lich := CBLichPresence3D.new()
+	lich.ensure_visuals()
+	lich.director_override = true
+	lich.pulse_jaw(1.0)
+	_assert(is_equal_approx(lich._jaw_open, 1.0), "pulse_jaw(1.0) must fully open the jaw")
+	lich._sync_sprite_rig(0.1)
+	_assert(lich._jaw_open < 1.0 and lich._jaw_open >= 0.0, "Director jaw must decay automatically without typing")
+	lich.close_jaw()
+	_assert(is_equal_approx(lich._jaw_open, 0.0), "close_jaw must reset the jaw to 0")
+	lich.free()
+
+
+func _test_v113_bubble_viewport_clamp() -> void:
+	var stage_dir := CBStageDirector.new()
+	var cam := Camera3D.new()
+	get_root().add_child(cam)
+	stage_dir.ensure_ui()
+	stage_dir.set_camera(cam)
+	stage_dir.set_letterbox(true, 0.0)
+	var anchor: Array[Vector3] = [Vector3(9999.0, 9999.0, -9999.0)]
+	stage_dir.set_speech_anchor_provider(func() -> Vector3: return anchor[0])
+	stage_dir.show_director_bubble("Тест", 36.0, false)
+	_assert(stage_dir._bubble_panel.position.x >= 16.0, "Bubble must clamp X for a far off-screen anchor")
+	_assert(stage_dir._bubble_panel.position.y >= stage_dir.get_current_letterbox_px() + 14.0, "Bubble must clamp Y below the letterbox")
+	anchor[0] = Vector3(0.0, 0.0, 9999.0)
+	stage_dir.show_director_bubble("Тест", 36.0, false)
+	_assert(stage_dir._bubble_panel.position.x >= 16.0, "Bubble must clamp X when the anchor is behind the camera")
+	_assert(stage_dir._bubble_panel.position.y >= stage_dir.get_current_letterbox_px() + 14.0, "Bubble must clamp Y when the anchor is behind the camera")
+	get_root().remove_child(cam)
+	cam.free()
+	stage_dir.free()
+
+
+func _test_v113_transactional_skip_cutscene() -> void:
+	var lich := CBLichPresence3D.new()
+	var cam := Camera3D.new()
+	var camera_dir := CBCameraDirector.new()
+	var stage_dir := CBStageDirector.new()
+	var cutscene_dir := CBCutsceneDirector.new()
+	camera_dir.bind(cam, 12.2, Vector3(-52.0, 0.0, 0.0), 24.0)
+	stage_dir.ensure_ui()
+	stage_dir.set_camera(cam)
+	cutscene_dir.bind(lich, camera_dir, stage_dir, null, null, null)
+	var anchor_resolver := func(_target: String, _cell: Vector2i) -> Vector3: return Vector3.ZERO
+	var cell_resolver := func(cell: Vector2i) -> Vector3: return CBMeshFactory.tile_to_world(cell, 0.2)
+	cutscene_dir.set_resolvers(anchor_resolver, cell_resolver)
+	var command_calls: Array[String] = []
+	cutscene_dir.set_board_command_handler(func(cmd: String, params: Dictionary) -> void:
+		command_calls.append(cmd)
+		_assert(int(params.get("v", 0)) == 42, "Transactional skip must pass board params untouched")
+	)
+	var completed: Array[bool] = [false]
+	var beats: Array[Dictionary] = [
+		{"min_duration": 0.1},
+		{"min_duration": 0.1},
+		{"min_duration": 0.1, "board": {"cmd": "TEST_CMD", "params": {"v": 42}}},
+	]
+	cutscene_dir.play_cutscene(beats, func() -> void: completed[0] = true)
+	cutscene_dir.skip_cutscene()
+	_assert(command_calls.size() == 1 and command_calls[0] == "TEST_CMD", "Skip must execute each pending board command exactly once")
+	_assert(completed[0], "Skip must invoke the on_complete callback")
+	_assert(not lich.director_override, "Skip must release the Lich director override")
+	_assert(not camera_dir.is_active(), "Skip must release the director camera")
+	lich.free()
+	cam.free()
+	camera_dir.free()
+	stage_dir.free()
+	cutscene_dir.free()
+
+
+func _test_lich_balance_and_hazard_weights() -> void:
+	var st := CBWorldState.new()
+	st.stage = CBTypes.Stage.ON_GAME
+	st.biome = CBTypes.Biome.FOREST
+	st.round_index = 1
+	_assert(absf(CBLichBalance.get_ability_weight(st, "SPAWN_RICOCHET") - 0.85) < 0.01, "FOREST SPAWN_RICOCHET weight must match data/lich_balance.json")
+	_assert(absf(CBLichBalance.get_attn_gain_mult(st) - 0.95) < 0.01, "FOREST attn_gain_mult must match data/lich_balance.json")
+	st.biome = CBTypes.Biome.DUNGEON
+	_assert(absf(CBLichBalance.get_ability_weight(st, "SPAWN_RICOCHET") - 1.25) < 0.01, "DUNGEON SPAWN_RICOCHET weight must match data/lich_balance.json")
+	_assert(absf(CBLichBalance.get_ability_weight(st, "SPAWN_INCUBATOR") - 1.15) < 0.01, "DUNGEON SPAWN_INCUBATOR weight must match data/lich_balance.json")
+	var cfg := CBLichMindConfig.create_default()
+	cfg.ricochet_weight = 0.0
+	var mind := CBLichMind.new()
+	mind.config = cfg
+	var cand_rico := {
+		"label": "SPAWN_RICOCHET",
+		"move": CBTypes.PendingLichMove.new(CBTypes.LichMove.SPAWN_RICOCHET, CBTypes.CauseId.NONE, Vector2i(1, 0)),
+		"vec": [0.7, 0.55, 0.35, 0.75, 0.55, 0.0],
+		"reason": "lightning_anchor",
+		"is_spectacle": "false",
+	}
+	for y: int in range(-3, 4):
+		for x: int in range(-3, 4):
+			st.set_tile(Vector2i(x, y), int(CBTypes.TileType.FLOOR))
+	st.player_pos = Vector2i.ZERO
+	var tvec: Array[float] = [0.5, 0.5, 0.5, 0.5, 0.5, 0.0]
+	var scored: Dictionary = mind._score_candidate(st, cand_rico, tvec, {}, 999, {})
+	_assert(bool(scored.get("rejected", false)), "Zero ricochet_weight in CBLichMindConfig must reject SPAWN_RICOCHET")
 
 
 func _begin_live_sweep_test() -> void:

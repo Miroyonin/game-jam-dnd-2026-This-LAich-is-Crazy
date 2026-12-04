@@ -358,6 +358,108 @@ static func build_summon(state: CBWorldState, opts: Dictionary = {}) -> CBTypes.
 	return mv
 
 
+static func build_spawn_ricochet(state: CBWorldState) -> CBTypes.PendingLichMove:
+	if state == null or state.round_index < 2 or state.active_ricochet != null:
+		return null
+	var best_anchor: Vector2i = Vector2i.ZERO
+	var best_dist: int = 1 << 30
+	var found: bool = false
+	for key: Variant in state.grid.keys():
+		var cell: Vector2i = key as Vector2i
+		var is_support: bool = (state.get_tile(cell) == int(CBTypes.TileType.TREE))
+		if not is_support:
+			var support_enemy: CBTypes.EnemyState = state.get_enemy_at(cell)
+			if support_enemy != null and support_enemy.hp > 0:
+				is_support = true
+		if not is_support and CBJamHazards.has_incubator_at(state, cell):
+			is_support = true
+		if not is_support:
+			continue
+		var dist: int = CBTypes.manhattan(cell, state.player_pos)
+		if dist < 2 or dist > 4:
+			continue
+		var better: bool = false
+		if not found:
+			better = true
+		elif dist != best_dist:
+			better = dist < best_dist
+		elif cell.x != best_anchor.x:
+			better = cell.x < best_anchor.x
+		else:
+			better = cell.y < best_anchor.y
+		if better:
+			best_anchor = cell
+			best_dist = dist
+			found = true
+	if not found:
+		return null
+	var mv := CBTypes.PendingLichMove.new(
+		CBTypes.LichMove.SPAWN_RICOCHET,
+		CBTypes.CauseId.CAUSE_MIND_TACTIC,
+		best_anchor,
+		best_anchor,
+		Vector2i.ZERO,
+		[best_anchor]
+	)
+	mv.countdown = 1
+	return mv
+
+
+static func build_spawn_incubator(state: CBWorldState) -> CBTypes.PendingLichMove:
+	if state == null or int(state.biome) < int(CBTypes.Biome.CASTLE):
+		return null
+	if state.incubators.size() >= 2:
+		return null
+	var core_r: int = maxi(0, state.window_radius - 1)
+	var best_cell: Vector2i = Vector2i.ZERO
+	var best_dist: int = 1 << 30
+	var found: bool = false
+	for key: Variant in state.grid.keys():
+		var cell: Vector2i = key as Vector2i
+		if cell == state.player_pos:
+			continue
+		if state.get_tile(cell) != int(CBTypes.TileType.FLOOR):
+			continue
+		if maxi(absi(cell.x - state.window_center.x), absi(cell.y - state.window_center.y)) > core_r:
+			continue
+		var dist: int = CBTypes.manhattan(cell, state.player_pos)
+		if dist < 2:
+			continue
+		if state.has_active_goal and cell == state.active_goal_pos:
+			continue
+		if is_goal_tile(state.get_tile(cell)):
+			continue
+		if state.get_enemy_at(cell) != null:
+			continue
+		if CBJamHazards.has_incubator_at(state, cell):
+			continue
+		var better: bool = false
+		if not found:
+			better = true
+		elif dist != best_dist:
+			better = dist < best_dist
+		elif cell.x != best_cell.x:
+			better = cell.x < best_cell.x
+		else:
+			better = cell.y < best_cell.y
+		if better:
+			best_cell = cell
+			best_dist = dist
+			found = true
+	if not found:
+		return null
+	var mv := CBTypes.PendingLichMove.new(
+		CBTypes.LichMove.SPAWN_INCUBATOR,
+		CBTypes.CauseId.CAUSE_MIND_TACTIC,
+		best_cell,
+		best_cell,
+		Vector2i.ZERO,
+		[best_cell]
+	)
+	mv.countdown = 1
+	return mv
+
+
 static func build_trap(state: CBWorldState, opts: Dictionary = {}) -> CBTypes.PendingLichMove:
 	var kind_str: String = String(opts.get("kind", ""))
 	if kind_str.is_empty():

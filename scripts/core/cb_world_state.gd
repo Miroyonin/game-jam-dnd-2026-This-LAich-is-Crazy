@@ -39,6 +39,9 @@ var last_goal_dir_index: int = -1
 var enemies_spawned_in_round: int = 0
 
 var enemies: Array[CBTypes.EnemyState] = []
+var active_ricochet: Variant = null
+var incubators: Array[Dictionary] = []
+var next_incubator_id: int = 1
 var pending_lich_move: CBTypes.PendingLichMove = null
 var next_enemy_id: int = 1
 var has_last_swap: bool = false
@@ -121,6 +124,9 @@ func clear_for_new_board() -> void:
 	last_goal_dir_index = -1
 	enemies_spawned_in_round = 0
 	enemies.clear()
+	active_ricochet = null
+	incubators.clear()
+	next_incubator_id = 1
 	pending_lich_move = null
 	has_last_swap = false
 	last_swap_a = Vector2i.ZERO

@@ -446,7 +446,25 @@
 
 ---
 
-## 28. Дорожная карта дальнейшего развития (v2.0+)
+## 28. Дельта-расширение v1.12.0: «Рикошет» (Молния смерти) и «Инкубатор» + 4 контракта
+
+1. **Изолированный модуль hazard-механик (`CBJamHazards`, `RefCounted`):**
+   - «Рикошет» хранится отдельно в `state.active_ricochet` (не пишется в `state.grid`) с полями `pos`, `next_target`, `has_next_target`, `ttl` и `is_off_board`; эвристика Чебышёва выбирает следующую опору в радиусе `2` (`4` вне доски) с приоритетом Игрок → Враг → Инкубатор → Преграда.
+   - «Инкубатор» живёт в `state.incubators` (лимит `2`, `countdown = 3`), раздавливается шагом героя, `PUSH_TREE`, `SHIFT_ROW` и прыжком молнии, а на `countdown == 0` вылупляет усиленного врага (`3 HP`, `is_incubated = true`).
+2. **Четыре новых контракта (`data/contracts/contracts.json` → `CBContractRuleset`):**
+   - `lightning_rod` («Громоотвод»): `ricochet_enemy_damage_bonus = 1`, `ricochet_ttl_delta += 4`, `ricochet_persist_offboard = true`.
+   - `grounding` («Заземление»): `ricochet_grounded_player = true`, `ricochet_ttl_delta -= 3` при цене `-2 Max HP`.
+   - `bone_cradle` («Колыбель костей»): `incubator_gen_chance = 0.035` на росте окна при `incubators.size() < 2` и дистанции `2 .. window_radius - 1`.
+   - `shrapnel_clutch` («Разрывная кладка»): `incubator_crush_blast = true`, `incubator_hatch_double = true`.
+3. **Точечные хуки в ядро и генератор:**
+   - `CBTurnResolver` вызывает `CBJamHazards.try_crush_incubator_at()` в Фазе 1 на шаге героя, при `PUSH_TREE`/`SHIFT_ROW`, и `tick_hazards()` в Фазе 2.5; `CBLichAbilities`/`CBLichMind` строят `SPAWN_RICOCHET` (`round_index >= 2`) и `SPAWN_INCUBATOR` (`biome >= CASTLE`); `CBForestBuilder.sync_window_around_center()` соблюдает лимит и безопасную дистанцию кокона.
+4. **Верификация (`80 + 10 = 90` автотестов):**
+   - Добавлены `6` новых headless-тестов `v1.12.0`: эвристика Рикошета и урон `lightning_rod` (`-1`/`-2 HP`), заземление vs отскок с `grounding` и укороченным `ttl`, off-board радиус `4` и `ricochet_persist_offboard`, раздавливание Инкубатора героем/Рикошетом, вылупление `3 HP` + двойное вылупление и осколочный взрыв, лимит/дистанция `bone_cradle`.
+   - Итого: `80` основных + `10` босс/студийных автотестов, `0` orphan-нод в новых тестах, `0` физических нод.
+
+---
+
+## 29. Дорожная карта дальнейшего развития (v2.0+)
 
 1. **v2.0 — Режим `ARCADE` (`CBPacingProfile.create_arcade_slot()`), предметы/инвентарь и полировка баланса:**
    - Активация кнопки `АРКАДА` в Главном меню, настройка кривых `stress` / `boredom` / `boldness`.

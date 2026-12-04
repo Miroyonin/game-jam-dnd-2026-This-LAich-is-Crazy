@@ -235,8 +235,13 @@ func rebuild_from_state(state: CBWorldState, cascade_in: bool = false) -> void:
 			tile_node.scale = Vector3(0.88, 0.88, 0.88)
 			var tw: Tween = create_tween()
 			var d: float = minf(0.14, float(delay_idx) * 0.0024)
-			tw.tween_property(tile_node, "position:y", 0.0, 0.22).set_delay(d).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-			tw.parallel().tween_property(tile_node, "scale", Vector3.ONE, 0.22).set_delay(d)
+			var dur: float = 0.22
+			if state.active_scenario_id == "transition_to_castle":
+				var row_dist: int = maxi(0, state.player_pos.y - cell.y)
+				d = float(row_dist) * 0.075 + float(absi(cell.x - state.player_pos.x)) * 0.025
+				dur = 0.36
+			tw.tween_property(tile_node, "position:y", 0.0, dur).set_delay(d).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			tw.parallel().tween_property(tile_node, "scale", Vector3.ONE, dur).set_delay(d)
 			_register_tween(tw)
 			delay_idx += 1
 
@@ -259,6 +264,8 @@ func rebuild_from_state(state: CBWorldState, cascade_in: bool = false) -> void:
 		var en_node: Node3D = CBMeshFactory.create_enemy_node(enemy.hp, enemy.max_hp, enemy.archetype)
 		en_node.position = CBMeshFactory.tile_to_world(enemy.pos)
 		_actors_root.add_child(en_node)
+		if enemy.is_incubated:
+			_apply_incubated_marker(en_node)
 		_enemy_nodes[enemy.id] = en_node
 
 	_sync_distant_goal(state)
@@ -336,6 +343,62 @@ func sync_telegraphs(state: CBWorldState) -> void:
 				_telegraphs_root.add_child(em)
 
 	_sync_lich_held_props(state)
+	_render_jam_hazards(state)
+
+
+func _render_jam_hazards(state: CBWorldState) -> void:
+	if state == null:
+		return
+
+	if typeof(state.active_ricochet) == TYPE_DICTIONARY:
+		var bolt: Dictionary = state.active_ricochet as Dictionary
+		var bolt_pos: Vector2i = bolt.get("pos", Vector2i.ZERO) as Vector2i
+		var orb: Node3D = CBMeshFactory.create_ricochet_orb_mesh()
+		orb.position = CBMeshFactory.tile_to_world(bolt_pos, 0.62)
+		_telegraphs_root.add_child(orb)
+		if bool(bolt.get("has_next_target", false)):
+			var next_pos: Vector2i = bolt.get("next_target", Vector2i.ZERO) as Vector2i
+			var arc: Node3D = CBMeshFactory.create_ricochet_arc_mesh(
+				CBMeshFactory.tile_to_world(bolt_pos),
+				CBMeshFactory.tile_to_world(next_pos),
+				false
+			)
+			_telegraphs_root.add_child(arc)
+		if (
+			not state.rules.ricochet_grounded_player
+			and CBTypes.manhattan(state.player_pos, bolt_pos) <= CBJamHazards.PLAYER_THREAT_RADIUS
+		):
+			var danger_arc: Node3D = CBMeshFactory.create_ricochet_arc_mesh(
+				CBMeshFactory.tile_to_world(bolt_pos),
+				CBMeshFactory.tile_to_world(state.player_pos),
+				true
+			)
+			_telegraphs_root.add_child(danger_arc)
+
+	for inc: Dictionary in state.incubators:
+		if not inc.has("pos"):
+			continue
+		var inc_mesh: Node3D = CBMeshFactory.create_incubator_mesh(int(inc.get("countdown", 1)))
+		inc_mesh.position = CBMeshFactory.tile_to_world(inc["pos"] as Vector2i, 0.0)
+		_telegraphs_root.add_child(inc_mesh)
+
+
+func _apply_incubated_marker(en_node: Node3D) -> void:
+	if en_node == null or not is_instance_valid(en_node):
+		return
+	if en_node.get_node_or_null("IncubatedHalo") != null:
+		return
+	var halo := MeshInstance3D.new()
+	halo.name = "IncubatedHalo"
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.34
+	torus.outer_radius = 0.44
+	torus.rings = 12
+	torus.ring_segments = 6
+	halo.mesh = torus
+	halo.position = Vector3(0.0, 0.12, 0.0)
+	halo.material_override = CBPalette.make_mat(CBPalette.LICH_BONE, 0.55, 0.86)
+	en_node.add_child(halo)
 
 
 func _render_single_telegraph(state: CBWorldState, mv: CBTypes.PendingLichMove) -> void:
@@ -343,12 +406,19 @@ func _render_single_telegraph(state: CBWorldState, mv: CBTypes.PendingLichMove) 
 		return
 	match mv.move:
 		CBTypes.LichMove.SWAP_BLOCKS:
-			for p: Vector2i in [mv.target_a, mv.target_b]:
-				var m: Node3D = CBMeshFactory.create_telegraph_marker("SWAP")
+			if bool(mv.params.get("relocate_player", false)):
+				var mh: Node3D = CBMeshFactory.create_telegraph_marker("SWAP_HERO")
 				if mv.countdown >= 2:
-					CBMeshFactory.add_countdown_pips(m, mv.countdown)
-				m.position = CBMeshFactory.tile_to_world(p, 0.05)
-				_telegraphs_root.add_child(m)
+					CBMeshFactory.add_countdown_pips(mh, mv.countdown)
+				mh.position = CBMeshFactory.tile_to_world(mv.target_b, 0.05)
+				_telegraphs_root.add_child(mh)
+			else:
+				for p: Vector2i in [mv.target_a, mv.target_b]:
+					var m: Node3D = CBMeshFactory.create_telegraph_marker("SWAP")
+					if mv.countdown >= 2:
+						CBMeshFactory.add_countdown_pips(m, mv.countdown)
+					m.position = CBMeshFactory.tile_to_world(p, 0.05)
+					_telegraphs_root.add_child(m)
 		CBTypes.LichMove.PUSH_TREE:
 			for p: Vector2i in mv.preview_cells:
 				var m: Node3D = CBMeshFactory.create_telegraph_marker("PUSH", mv.dir)
@@ -360,6 +430,22 @@ func _render_single_telegraph(state: CBWorldState, mv: CBTypes.PendingLichMove) 
 				CBMeshFactory.add_countdown_pips(m, mv.countdown)
 			m.position = CBMeshFactory.tile_to_world(mv.target_a, 0.05)
 			_telegraphs_root.add_child(m)
+		CBTypes.LichMove.SPAWN_RICOCHET:
+			var rm: Node3D = CBMeshFactory.create_telegraph_marker("SUMMON")
+			if mv.countdown >= 2:
+				CBMeshFactory.add_countdown_pips(rm, mv.countdown)
+			rm.position = CBMeshFactory.tile_to_world(mv.target_a, 0.05)
+			_telegraphs_root.add_child(rm)
+			var preview_orb: Node3D = CBMeshFactory.create_ricochet_orb_mesh()
+			preview_orb.scale = Vector3.ONE * 0.65
+			preview_orb.position = CBMeshFactory.tile_to_world(mv.target_a, 0.85)
+			_telegraphs_root.add_child(preview_orb)
+		CBTypes.LichMove.SPAWN_INCUBATOR:
+			var im: Node3D = CBMeshFactory.create_telegraph_marker("SUMMON")
+			if mv.countdown >= 2:
+				CBMeshFactory.add_countdown_pips(im, mv.countdown)
+			im.position = CBMeshFactory.tile_to_world(mv.target_a, 0.05)
+			_telegraphs_root.add_child(im)
 		CBTypes.LichMove.PLACE_TRAP:
 			var m: Node3D = CBMeshFactory.create_telegraph_marker("TRAP")
 			if mv.countdown >= 2:
@@ -918,6 +1004,8 @@ func _propagate_tree_prop_specs(state: CBWorldState, events: Array[CBTypes.TurnE
 	for ev: CBTypes.TurnEvent in events:
 		match ev.type:
 			CBTypes.EventType.SWAP_EXECUTED:
+				if bool(ev.extra.get("relocate_player", false)):
+					continue
 				var a: Vector2i = ev.pos
 				var b: Vector2i = ev.target
 				var had_a_tree: bool = _has_tree_node_at(a)
@@ -1098,10 +1186,14 @@ func _sync_enemies_to_state(state: CBWorldState) -> void:
 				_register_tween(tw)
 			_actors_root.add_child(en_node)
 			_enemy_nodes[enemy.id] = en_node
+			if enemy.is_incubated:
+				_apply_incubated_marker(en_node)
 		else:
 			var existing: Node3D = _enemy_nodes[enemy.id] as Node3D
 			if existing != null and is_instance_valid(existing):
 				CBMeshFactory.update_enemy_pips(existing, enemy.hp, enemy.max_hp)
+				if enemy.is_incubated:
+					_apply_incubated_marker(existing)
 
 
 func _animate_events(state: CBWorldState, events: Array[CBTypes.TurnEvent]) -> void:
@@ -1214,7 +1306,22 @@ func _animate_events(state: CBWorldState, events: Array[CBTypes.TurnEvent]) -> v
 								tw.tween_property(en, "scale", Vector3.ONE, 0.08)
 						_register_tween(tw)
 			CBTypes.EventType.SWAP_EXECUTED:
-				_animate_swap_arc(ev.pos, ev.target, state.biome)
+				if bool(ev.extra.get("relocate_player", false)):
+					player_animated = true
+					var swap_hero_green: Color = Color("#33e67a")
+					_spawn_spark_burst(CBMeshFactory.tile_to_world(ev.pos, 0.25), swap_hero_green)
+					_spawn_spark_burst(CBMeshFactory.tile_to_world(ev.target, 0.25), swap_hero_green)
+					if _player_node != null and is_instance_valid(_player_node):
+						var swap_start: Vector3 = CBMeshFactory.tile_to_world(ev.pos, 0.08)
+						var swap_end: Vector3 = CBMeshFactory.tile_to_world(ev.target, 0.08)
+						var swap_peak: Vector3 = (swap_start + swap_end) * 0.5 + Vector3(0.0, 0.85, 0.0)
+						_player_node.position = swap_start
+						var tw_sh: Tween = create_tween()
+						tw_sh.tween_property(_player_node, "position", swap_peak, 0.17).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+						tw_sh.tween_property(_player_node, "position", swap_end, 0.17).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+						_register_tween(tw_sh)
+				else:
+					_animate_swap_arc(ev.pos, ev.target, state.biome)
 			CBTypes.EventType.TREE_PUSHED:
 				_animate_tree_push_flight(ev.pos, ev.target, ev.dir, state.biome)
 				_shake_strength = maxf(_shake_strength, 0.07 * float(anim_config.get("shake_scale", 1.0)))

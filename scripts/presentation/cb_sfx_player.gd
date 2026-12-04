@@ -47,6 +47,12 @@ const EVENT_SPECS: Dictionary = {
 	CBTypes.EventType.BOSS_PHASE_ADVANCED: {"file": "sfx_counterplay.wav", "db": 0.5, "jitter": false, "prio": 4},
 	CBTypes.EventType.BOSS_ARENA_MORPHED: {"file": "sfx_sweep.wav", "db": -1.0, "jitter": false, "prio": 3},
 	CBTypes.EventType.BOSS_VICTORY: {"file": "sfx_portal_open.wav", "db": 1.0, "jitter": false, "prio": 4},
+	CBTypes.EventType.RICOCHET_SPAWNED: {"file": "sfx_telegraph.wav", "db": -1.0, "jitter": false, "prio": 2},
+	CBTypes.EventType.RICOCHET_JUMPED: {"file": "sfx_swap.wav", "db": -1.0, "jitter": false, "prio": 2},
+	CBTypes.EventType.RICOCHET_HIT_ENEMY: {"file": "sfx_enemy_hit.wav", "db": 0.0, "jitter": false, "prio": 3},
+	CBTypes.EventType.INCUBATOR_SPAWNED: {"file": "sfx_summon.wav", "db": -1.0, "jitter": false, "prio": 2},
+	CBTypes.EventType.INCUBATOR_HATCHED: {"file": "sfx_summon.wav", "db": 0.0, "jitter": false, "prio": 2},
+	CBTypes.EventType.INCUBATOR_CRUSHED: {"file": "sfx_counterplay.wav", "db": 0.0, "jitter": false, "prio": 3},
 }
 
 const REQUIRED_FILES: Array[String] = [

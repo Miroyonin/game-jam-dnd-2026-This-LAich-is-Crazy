@@ -124,6 +124,7 @@ static func step_player(
 				var killed_arch: CBTypes.EnemyArchetype = enemy_at_target.archetype
 				state.remove_enemy(enemy_at_target)
 				state.player_pos = target
+				CBJamHazards.try_crush_incubator_at(state, target, events, "player")
 				events.append(CBTypes.TurnEvent.new(
 					CBTypes.EventType.ENEMY_KILLED,
 					state.prev_player_pos,
@@ -165,6 +166,7 @@ static func step_player(
 				target,
 				dir
 			))
+			CBJamHazards.try_crush_incubator_at(state, target, events, "player")
 
 			if state.pending_lich_move != null and state.pending_lich_move.move == CBTypes.LichMove.SUMMON_RARE_ENEMY:
 				if state.pending_lich_move.target_a == target:
@@ -706,6 +708,10 @@ static func step_world(
 		if _resolve_primed_blasts(state, newly_primed_blasts, events):
 			new_dangerous_telegraph = true
 
+	# Phase 2.5: v1.12.0 jam hazards (Incubator countdown & Ricochet jump)
+	if state.player_hp > 0 and state.stage == CBTypes.Stage.ON_GAME:
+		CBJamHazards.tick_hazards(state, events)
+
 	# Advance active chasm age before Phase 3 so a newly torn chasm starts at age=0
 	if state.player_hp > 0 and state.chasm_active:
 		state.chasm_age += 1
@@ -775,6 +781,8 @@ static func step_world(
 	# Contract hooks: Close-Call tempo, Counterplay (stun/CD/backfire), Abyss heal
 	if state.player_hp > 0 and state.stage == CBTypes.Stage.ON_GAME:
 		_apply_contract_turn_hooks(state, events)
+		if state.active_ricochet != null:
+			CBJamHazards.reconcile_ricochet_geometry(state, events)
 
 	if not scenario_collapse_transition.is_empty():
 		return {
@@ -1188,6 +1196,7 @@ static func _destroy_obstacle_at(
 		CBTypes.CauseId.NONE,
 		taunt_txt
 	))
+	CBJamHazards.on_object_removed(state, cell, events)
 	return true
 
 
@@ -1610,6 +1619,10 @@ static func _execute_lich_move(
 ) -> bool:
 	var new_danger: bool = false
 	match mv.move:
+		CBTypes.LichMove.SPAWN_RICOCHET:
+			CBJamHazards.spawn_ricochet(state, mv.target_a, events)
+		CBTypes.LichMove.SPAWN_INCUBATOR:
+			CBJamHazards.spawn_incubator(state, mv.target_a, events)
 		CBTypes.LichMove.SWAP_BLOCKS:
 			if bool(mv.params.get("relocate_player", false)):
 				var dest: Vector2i = mv.target_b
@@ -1679,6 +1692,12 @@ static func _execute_lich_move(
 				state.last_swap_a = mv.target_a
 				state.last_swap_b = mv.target_b
 				state.has_last_push = false
+				if state.active_ricochet != null:
+					var bolt_pos_swap: Vector2i = (state.active_ricochet as Dictionary).get("pos", Vector2i.ZERO) as Vector2i
+					if bolt_pos_swap == mv.target_a:
+						CBJamHazards.on_object_moved(state, mv.target_a, mv.target_b)
+					elif bolt_pos_swap == mv.target_b:
+						CBJamHazards.on_object_moved(state, mv.target_b, mv.target_a)
 				_refresh_goal_bfs_baseline(state)
 				events.append(CBTypes.TurnEvent.new(
 					CBTypes.EventType.SWAP_EXECUTED,
@@ -1697,6 +1716,7 @@ static func _execute_lich_move(
 				var max_slide: int = clampi(int(mv.params.get("max_slide", 4)), 1, 8)
 				for _i: int in range(max_slide):
 					var nxt: Vector2i = cur + mv.dir
+					CBJamHazards.try_crush_incubator_at(state, nxt, events, "push")
 					if nxt == state.player_pos:
 						state.player_hp -= 1
 						damaged_player = true
@@ -1756,6 +1776,7 @@ static func _execute_lich_move(
 				if fell_off_edge:
 					state.set_tile(mv.target_a, int(CBTypes.TileType.FLOOR))
 					state.has_last_push = false
+					CBJamHazards.on_object_removed(state, mv.target_a, events)
 					_refresh_goal_bfs_baseline(state)
 					events.append(CBTypes.TurnEvent.new(
 						CBTypes.EventType.TREE_FELL_ABYSS,
@@ -1770,6 +1791,7 @@ static func _execute_lich_move(
 					state.set_tile(cur, int(CBTypes.TileType.TREE))
 					state.has_last_push = true
 					state.last_push_dest = cur
+					CBJamHazards.on_object_moved(state, mv.target_a, cur)
 					_refresh_goal_bfs_baseline(state)
 					events.append(CBTypes.TurnEvent.new(
 						CBTypes.EventType.TREE_PUSHED,
@@ -2701,7 +2723,9 @@ static func _execute_shift_row(
 		# Exit tail (tiles shifted off the end of this strip)
 		for tail_i: int in range(maxi(0, seg_len - dist), seg_len):
 			var t_cell: Vector2i = seg[tail_i]
+			CBJamHazards.try_crush_incubator_at(state, t_cell, events, "shift")
 			if orig_tiles[tail_i] == int(CBTypes.TileType.TREE):
+				CBJamHazards.on_object_removed(state, t_cell, events)
 				events.append(CBTypes.TurnEvent.new(
 					CBTypes.EventType.TREE_FELL_ABYSS,
 					t_cell,
@@ -2749,6 +2773,7 @@ static func _execute_shift_row(
 				state.set_tile(seg[z_i], int(CBTypes.TileType.FLOOR))
 
 			# Place shifted tiles + move interior enemies & player
+			var ricochet_shifted: bool = false
 			for src_i: int in range(0, seg_len - dist):
 				var src: Vector2i = seg[src_i]
 				var dst: Vector2i = seg[src_i + dist]
@@ -2762,6 +2787,13 @@ static func _execute_shift_row(
 						state.primed_blasts[dst] = orig_fuses[src_i]
 						if orig_was_new[src_i]:
 							newly_primed_blasts[dst] = true
+				if (
+					not ricochet_shifted
+					and state.active_ricochet != null
+					and ((state.active_ricochet as Dictionary).get("pos", Vector2i.ZERO) as Vector2i) == src
+				):
+					CBJamHazards.on_object_moved(state, src, dst)
+					ricochet_shifted = true
 
 				if occ_e != null and state.enemies.has(occ_e) and not shifted_enemy_ids.has(occ_e.id):
 					shifted_enemy_ids[occ_e.id] = true

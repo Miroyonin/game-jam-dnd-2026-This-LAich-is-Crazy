@@ -91,6 +91,8 @@ enum LichMove {
 	STONE_BARRAGE,
 	SYMMETRY_SHIFT,
 	CUSTOM_TEAR,
+	SPAWN_RICOCHET,
+	SPAWN_INCUBATOR,
 }
 
 enum CauseId {
@@ -165,6 +167,13 @@ enum EventType {
 	LICH_PERCH_MOVED,
 	BRIDGE_GATE_SPAWN,
 	SCENARIO_COLLAPSE_FALL,
+	RICOCHET_SPAWNED,
+	RICOCHET_JUMPED,
+	RICOCHET_HIT_ENEMY,
+	RICOCHET_FADED,
+	INCUBATOR_SPAWNED,
+	INCUBATOR_CRUSHED,
+	INCUBATOR_HATCHED,
 }
 
 static var DIRS: Array[Vector2i] = [
@@ -282,6 +291,7 @@ class EnemyState extends RefCounted:
 	var telegraph_target: Vector2i = Vector2i.ZERO
 	var telegraph_cells: Array[Vector2i] = []
 	var telegraph_dir: Vector2i = Vector2i.ZERO
+	var is_incubated: bool = false
 
 	func _init(
 		p_id: int = 0,
