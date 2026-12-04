@@ -1,0 +1,40 @@
+[gd_scene format=3 uid="uid://dlv0xb1ybpvki"]
+
+[ext_resource type="StyleBox" uid="uid://co5roey2y715o" path="res://assets/themes/button_box.tres" id="1_sl80d"]
+[ext_resource type="Script" uid="uid://bd581hwk2jbmm" path="res://custom_button.gd" id="2_oi5m4"]
+[ext_resource type="Theme" uid="uid://cd8bo344q2w05" path="res://assets/themes/text_normal.tres" id="3_r1bme"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_yf5fn"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_g4v7s"]
+
+[node name="CustomButton" type="Button" unique_id=1744343001]
+offset_top = -1.0
+offset_right = 60.0
+offset_bottom = 47.0
+theme_override_styles/normal = ExtResource("1_sl80d")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_yf5fn")
+theme_override_styles/hover = SubResource("StyleBoxFlat_g4v7s")
+flat = true
+script = ExtResource("2_oi5m4")
+
+[node name="ImageRect" type="TextureRect" parent="." unique_id=436638183]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+stretch_mode = 3
+
+[node name="Label" type="Label" parent="." unique_id=613087650]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("3_r1bme")
+horizontal_alignment = 1
+vertical_alignment = 1

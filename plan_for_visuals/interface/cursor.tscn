@@ -1,0 +1,7 @@
+[gd_scene format=3 uid="uid://b2ge4a28inom"]
+
+[ext_resource type="Script" uid="uid://b3x65yvlxt8qj" path="res://interface/cursor.gd" id="1_3lanx"]
+
+[node name="CustomCursor" type="Node2D" unique_id=682463557]
+z_index = 100
+script = ExtResource("1_3lanx")

@@ -1,10 +1,13 @@
 shader_type canvas_item;
+render_mode blend_mix;
 
 uniform vec2 u_rect_size = vec2(320.0, 420.0);
-uniform float u_pixel_size = 3.0;
+uniform float u_pixel_size = 9.0;
 uniform float u_progress : hint_range(0.0, 1.0) = 0.0;
 uniform float u_time = 0.0;
 uniform float u_seed = 0.0;
+uniform vec3 u_dissolve_color : source_color = vec3(0.957, 0.706, 0.106);
+uniform float u_edge_width : hint_range(0.02, 0.35, 0.01) = 0.14;
 
 varying vec2 v_local_px;
 
@@ -12,6 +15,25 @@ float hash21(vec2 p) {
 	p = fract(p * vec2(123.34, 456.21));
 	p += dot(p, p + 45.32);
 	return fract(p.x * p.y);
+}
+
+float value_noise(vec2 uv) {
+	vec2 i = floor(uv);
+	vec2 f = fract(uv);
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	float a = hash21(i);
+	float b = hash21(i + vec2(1.0, 0.0));
+	float c = hash21(i + vec2(0.0, 1.0));
+	float d = hash21(i + vec2(1.0, 1.0));
+	return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+float fbm_noise(vec2 uv) {
+	float v = 0.0;
+	v += 0.60 * value_noise(uv);
+	v += 0.28 * value_noise(uv * 2.03 + vec2(5.2, 1.3));
+	v += 0.12 * value_noise(uv * 4.07 + vec2(9.1, 7.7));
+	return v;
 }
 
 void vertex() {
@@ -28,59 +50,25 @@ void fragment() {
 	vec2 grid = max(floor(u_rect_size / psize), vec2(1.0));
 	vec2 uv = px / grid;
 
-	float t_step = floor(u_time * 10.0);
-	float block_n = hash21(floor(px * 0.5) + vec2(u_seed, t_step * 0.31));
-	float flicker = hash21(vec2(px.x, floor(px.y + u_time * 10.0) + u_seed));
-	float cell_n = hash21(px + vec2(t_step * 1.7, u_seed * 3.1));
+	// Pixelated hit_flash_dissolve: quantized noise grid + crisp stepped edge
+	float flash_in = smoothstep(0.0, 0.12, u_progress);
+	vec3 base_rgb = mix(u_dissolve_color, vec3(0.957, 0.706, 0.106), 0.35);
+	float base_alpha = 0.64 * flash_in;
 
-	vec2 uv_center = abs(uv - vec2(0.5)) * 2.0;
-	float edge_dist = mix(max(uv_center.x, uv_center.y), length(uv_center) * 0.7071, 0.35);
-	float ring_pos = mix(1.04, -0.08, u_progress) + (block_n - 0.5) * 0.10;
-	float dist = edge_dist - ring_pos;
+	float noise_val = mix(
+		fbm_noise(uv * 7.0 + vec2(u_seed * 1.7, u_seed * 2.3)),
+		hash21(px + vec2(u_seed * 3.1, 7.7)),
+		0.22
+	);
+	float threshold = mix(-0.02, 1.02, u_progress);
+	float dissolve_mask = step(threshold, noise_val);
+	float edge_mask = dissolve_mask * step(noise_val, threshold + u_edge_width);
 
-	float band_inner = -0.14 - flicker * 0.05;
-	float band_outer = 0.12 + flicker * 0.06;
-
-	float fade_in = smoothstep(0.0, 0.14, u_progress);
-	float fade_out = 1.0 - smoothstep(0.72, 1.0, u_progress);
-	float master_alpha = fade_in * fade_out;
-
-	vec3 c_outer = vec3(0.200, 0.043, 0.298); // #330b4c
-	vec3 c_mid   = vec3(0.380, 0.122, 0.561); // #611f8f
-	vec3 c_hot   = vec3(0.580, 0.278, 0.722); // #9447b8
-	vec3 c_core  = vec3(0.761, 0.522, 0.859); // #c285db
-
-	vec3 flame_rgb = vec3(0.0);
-	float flame_alpha = 0.0;
-
-	if (dist >= band_inner && dist <= band_outer) {
-		float center_closeness = 1.0 - abs(dist) / max(band_outer - band_inner, 0.001);
-		float heat = center_closeness * 0.75 + flicker * 0.25;
-
-		if (heat > 0.78) {
-			flame_rgb = c_core;
-			flame_alpha = 0.65;
-		} else if (heat > 0.52) {
-			flame_rgb = c_hot;
-			flame_alpha = 0.56;
-		} else if (heat > 0.28) {
-			flame_rgb = c_mid;
-			flame_alpha = 0.46;
-		} else if (cell_n > 0.32) {
-			flame_rgb = c_outer;
-			flame_alpha = 0.34;
-		}
-	} else if (dist > band_outer && dist < band_outer + 0.18) {
-		float ember_n = hash21(px + vec2(floor(u_time * 8.0), u_seed * 5.3));
-		if (ember_n > 0.965) {
-			flame_rgb = (ember_n > 0.985) ? c_core : c_hot;
-			flame_alpha = 0.48;
-		}
+	vec3 edge_col = mix(u_dissolve_color, vec3(1.0, 0.94, 0.72), 0.65);
+	vec3 final_rgb = mix(base_rgb, edge_col, edge_mask);
+	float final_alpha = base_alpha * dissolve_mask;
+	if (edge_mask > 0.5) {
+		final_alpha = 0.92 * flash_in;
 	}
-
-	flame_alpha *= master_alpha;
-	if (flame_alpha <= 0.01) {
-		discard;
-	}
-	COLOR = vec4(flame_rgb, flame_alpha);
+	COLOR = vec4(final_rgb, final_alpha);
 }

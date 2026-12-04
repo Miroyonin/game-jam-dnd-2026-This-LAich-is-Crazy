@@ -5,6 +5,7 @@ uniform float u_pixel_size = 3.0;
 uniform float u_seed = 0.0;
 uniform float u_tear_strength : hint_range(0.0, 1.0, 0.05) = 1.0;
 uniform float u_outline_strength : hint_range(0.0, 1.0) = 0.0;
+uniform vec3 u_outline_color : source_color = vec3(0.98, 0.97, 1.0);
 uniform float u_burn_progress : hint_range(0.0, 1.0) = 0.0;
 uniform float u_burn_time = 0.0;
 
@@ -94,7 +95,7 @@ void fragment() {
 		col.rgb *= 0.58;
 	}
 	if (min_m < 1.0 && u_outline_strength > 0.01) {
-		col.rgb = mix(col.rgb, vec3(0.98, 0.97, 1.0), u_outline_strength);
+		col.rgb = mix(col.rgb, u_outline_color, u_outline_strength);
 	}
 
 	if (u_burn_progress > 0.001) {

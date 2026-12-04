@@ -1,4 +1,4 @@
-[gd_scene format=3 uid="uid://cqyqixtoyydan"]
+[gd_scene format=3 uid="uid://bfw8xceayide5"]
 
 [ext_resource type="Script" uid="uid://bwp5w6vih2y33" path="res://scripts/presentation/cb_master_controller.gd" id="1_master"]
 [ext_resource type="Script" uid="uid://cq135vk4r8ojp" path="res://scripts/presentation/cb_input_gateway.gd" id="2_input"]
@@ -12,6 +12,8 @@
 [ext_resource type="Script" uid="uid://cu1qlupwjnp1k" path="res://scripts/presentation/cb_stage_director.gd" id="10_director"]
 [ext_resource type="Script" uid="uid://6yp5v5ikn8ho" path="res://scripts/presentation/cb_main_menu_ui.gd" id="11_menu"]
 [ext_resource type="Shader" uid="uid://l4qif46bee2w" path="res://shaders/cb_pixelate_crt.gdshader" id="12_pixcrt"]
+[ext_resource type="Shader" uid="uid://dmcmo5x0alvvw" path="res://shaders/cb_space_bg_3d.gdshader" id="13_spacebg"]
+[ext_resource type="Texture2D" uid="uid://batf7a4vkes7s" path="res://assets/environment/space_tile.png" id="14_spacetile"]
 
 [sub_resource type="Environment" id="Environment_contract_abyss"]
 background_mode = 1
@@ -21,6 +23,18 @@ ambient_light_color = Color(0.45, 0.43, 0.5, 1)
 ambient_light_energy = 0.72
 
 [sub_resource type="CameraAttributesPractical" id="CameraAttributesPractical_contract"]
+
+[sub_resource type="QuadMesh" id="QuadMesh_spacebg"]
+size = Vector2(36, 24)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_spacebg"]
+render_priority = 0
+shader = ExtResource("13_spacebg")
+shader_parameter/u_space_tex = ExtResource("14_spacetile")
+shader_parameter/u_tile_repeat = Vector2(4.5, 0.85)
+shader_parameter/u_scroll_speed = Vector2(0.015, 0.008)
+shader_parameter/u_star_alpha = 0.24
+shader_parameter/u_star_threshold = 0.985
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_pixcrt"]
 shader = ExtResource("12_pixcrt")
@@ -50,6 +64,12 @@ projection = 1
 size = 12.2
 near = 0.1
 far = 120.0
+
+[node name="SpaceBgMesh" type="MeshInstance3D" parent="ArenaCamera" unique_id=1510615481]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -50)
+cast_shadow = 0
+mesh = SubResource("QuadMesh_spacebg")
+surface_material_override/0 = SubResource("ShaderMaterial_spacebg")
 
 [node name="InputGateway" type="Node" parent="." unique_id=1759305618]
 script = ExtResource("2_input")

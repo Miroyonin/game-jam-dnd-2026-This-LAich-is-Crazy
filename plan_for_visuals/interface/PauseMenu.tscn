@@ -1,0 +1,200 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://interface/PauseMenu.gd" id="1_pmsc"]
+[ext_resource type="Shader" uid="uid://bxo87f7yhb720" path="res://assets/shaders/2Dlookup.gdshader" id="2_lutsh"]
+[ext_resource type="Texture2D" uid="uid://d2xtjcybcw5vu" path="res://assets/shaders/LUT1.png" id="3_lutex"]
+[ext_resource type="Texture2D" uid="uid://cj8su013ocq36" path="res://assets/UI/panel_2.png" id="4_pan2t"]
+[ext_resource type="PackedScene" uid="uid://dlv0xb1ybpvki" path="res://interface/custom_button.tscn" id="5_cbtn"]
+[ext_resource type="Theme" uid="uid://cd8bo344q2w05" path="res://assets/themes/text_normal.tres" id="6_thtxt"]
+[ext_resource type="PackedScene" path="res://interface/SettingsMenu.tscn" id="7_setm"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_panel"]
+shader = ExtResource("2_lutsh")
+shader_parameter/lut_texture = ExtResource("3_lutex")
+shader_parameter/accent_start_column = 5
+shader_parameter/bg_start_column = 9
+shader_parameter/color_tolerance = 0.015
+shader_parameter/char_palette = -1
+shader_parameter/accent_palette = -1
+shader_parameter/bg_palette = -1
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_bg"]
+texture = ExtResource("4_pan2t")
+texture_margin_left = 32.0
+texture_margin_top = 32.0
+texture_margin_right = 32.0
+texture_margin_bottom = 32.0
+
+[node name="PauseMenu" type="Control"]
+process_mode = 3
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_pmsc")
+
+[node name="DimOverlay" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.72)
+
+[node name="MainPausePanel" type="CenterContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Panel" type="Panel" parent="MainPausePanel"]
+material = SubResource("ShaderMaterial_panel")
+custom_minimum_size = Vector2(380, 360)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxTexture_bg")
+
+[node name="MarginContainer" type="MarginContainer" parent="MainPausePanel/Panel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 28
+theme_override_constants/margin_top = 28
+theme_override_constants/margin_right = 28
+theme_override_constants/margin_bottom = 28
+
+[node name="VBoxContainer" type="VBoxContainer" parent="MainPausePanel/Panel/MarginContainer"]
+layout_mode = 2
+theme_override_constants/separation = 16
+alignment = 1
+
+[node name="TitleLabel" type="Label" parent="MainPausePanel/Panel/MarginContainer/VBoxContainer"]
+unique_name_in_owner = true
+layout_mode = 2
+theme = ExtResource("6_thtxt")
+theme_override_font_sizes/font_size = 28
+text = "ПАУЗА"
+horizontal_alignment = 1
+
+[node name="SubtitleLabel" type="Label" parent="MainPausePanel/Panel/MarginContainer/VBoxContainer"]
+unique_name_in_owner = true
+layout_mode = 2
+theme = ExtResource("6_thtxt")
+theme_override_font_sizes/font_size = 12
+text = "[ P ] ВОЗОБНОВИТЬ ИГРУ"
+horizontal_alignment = 1
+
+[node name="HSeparator" type="HSeparator" parent="MainPausePanel/Panel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+
+[node name="ButtonList" type="VBoxContainer" parent="MainPausePanel/Panel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 14
+alignment = 1
+
+[node name="ResumeButton" parent="MainPausePanel/Panel/MarginContainer/VBoxContainer/ButtonList" instance=ExtResource("5_cbtn")]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(240, 46)
+layout_mode = 2
+size_flags_horizontal = 4
+button_text = "Продолжить"
+
+[node name="SettingsButton" parent="MainPausePanel/Panel/MarginContainer/VBoxContainer/ButtonList" instance=ExtResource("5_cbtn")]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(240, 46)
+layout_mode = 2
+size_flags_horizontal = 4
+button_text = "Настройки звука"
+
+[node name="MainMenuButton" parent="MainPausePanel/Panel/MarginContainer/VBoxContainer/ButtonList" instance=ExtResource("5_cbtn")]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(240, 46)
+layout_mode = 2
+size_flags_horizontal = 4
+button_text = "В главное меню"
+
+[node name="QuitConfirmDialog" type="CenterContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Panel" type="Panel" parent="QuitConfirmDialog"]
+material = SubResource("ShaderMaterial_panel")
+custom_minimum_size = Vector2(460, 260)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxTexture_bg")
+
+[node name="MarginContainer" type="MarginContainer" parent="QuitConfirmDialog/Panel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 32
+theme_override_constants/margin_top = 28
+theme_override_constants/margin_right = 32
+theme_override_constants/margin_bottom = 28
+
+[node name="VBoxContainer" type="VBoxContainer" parent="QuitConfirmDialog/Panel/MarginContainer"]
+layout_mode = 2
+theme_override_constants/separation = 16
+alignment = 1
+
+[node name="WarningTitle" type="Label" parent="QuitConfirmDialog/Panel/MarginContainer/VBoxContainer"]
+unique_name_in_owner = true
+layout_mode = 2
+theme = ExtResource("6_thtxt")
+theme_override_font_sizes/font_size = 22
+text = "ВНИМАНИЕ"
+horizontal_alignment = 1
+
+[node name="WarningText" type="Label" parent="QuitConfirmDialog/Panel/MarginContainer/VBoxContainer"]
+unique_name_in_owner = true
+layout_mode = 2
+theme = ExtResource("6_thtxt")
+theme_override_font_sizes/font_size = 14
+text = "Текущий прогресс забега не сохранится.
+Вы уверены, что хотите выйти в главное меню?"
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="Spacer" type="Control" parent="QuitConfirmDialog/Panel/MarginContainer/VBoxContainer"]
+custom_minimum_size = Vector2(0, 10)
+layout_mode = 2
+
+[node name="HBoxContainer" type="HBoxContainer" parent="QuitConfirmDialog/Panel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_constants/separation = 20
+alignment = 1
+
+[node name="ConfirmQuitButton" parent="QuitConfirmDialog/Panel/MarginContainer/VBoxContainer/HBoxContainer" instance=ExtResource("5_cbtn")]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(160, 44)
+layout_mode = 2
+button_text = "Да, выйти"
+
+[node name="CancelQuitButton" parent="QuitConfirmDialog/Panel/MarginContainer/VBoxContainer/HBoxContainer" instance=ExtResource("5_cbtn")]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(160, 44)
+layout_mode = 2
+button_text = "Отмена"
+
+[node name="SettingsMenu" parent="." instance=ExtResource("7_setm")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1

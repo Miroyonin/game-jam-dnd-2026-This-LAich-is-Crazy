@@ -1,0 +1,246 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://interface/SettingsMenu.gd" id="1_setsc"]
+[ext_resource type="Shader" uid="uid://bxo87f7yhb720" path="res://assets/shaders/2Dlookup.gdshader" id="2_lutsh"]
+[ext_resource type="Texture2D" uid="uid://d2xtjcybcw5vu" path="res://assets/shaders/LUT1.png" id="3_lutex"]
+[ext_resource type="Texture2D" uid="uid://cj8su013ocq36" path="res://assets/UI/panel_2.png" id="4_pan2t"]
+[ext_resource type="PackedScene" uid="uid://dlv0xb1ybpvki" path="res://interface/custom_button.tscn" id="5_cbtn"]
+[ext_resource type="Theme" uid="uid://cd8bo344q2w05" path="res://assets/themes/text_normal.tres" id="6_thtxt"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_panel"]
+shader = ExtResource("2_lutsh")
+shader_parameter/lut_texture = ExtResource("3_lutex")
+shader_parameter/accent_start_column = 5
+shader_parameter/bg_start_column = 9
+shader_parameter/color_tolerance = 0.015
+shader_parameter/char_palette = -1
+shader_parameter/accent_palette = -1
+shader_parameter/bg_palette = -1
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_bg"]
+texture = ExtResource("4_pan2t")
+texture_margin_left = 32.0
+texture_margin_top = 32.0
+texture_margin_right = 32.0
+texture_margin_bottom = 32.0
+
+[node name="SettingsMenu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_setsc")
+
+[node name="DimOverlay" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.65)
+
+[node name="CenterContainer" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Panel" type="Panel" parent="CenterContainer"]
+material = SubResource("ShaderMaterial_panel")
+custom_minimum_size = Vector2(500, 480)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxTexture_bg")
+
+[node name="MarginContainer" type="MarginContainer" parent="CenterContainer/Panel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 40
+theme_override_constants/margin_top = 35
+theme_override_constants/margin_right = 40
+theme_override_constants/margin_bottom = 35
+
+[node name="VBoxContainer" type="VBoxContainer" parent="CenterContainer/Panel/MarginContainer"]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="TitleLabel" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme = ExtResource("6_thtxt")
+theme_override_font_sizes/font_size = 20
+text = "SETTINGS // НАСТРОЙКИ"
+horizontal_alignment = 1
+
+[node name="LanguageGroup" type="VBoxContainer" parent="CenterContainer/Panel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="LanguageLabel" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/LanguageGroup"]
+unique_name_in_owner = true
+layout_mode = 2
+theme = ExtResource("6_thtxt")
+text = "ЯЗЫК / LANGUAGE"
+
+[node name="LangButtonsHBox" type="HBoxContainer" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/LanguageGroup"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="RuLangButton" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/LanguageGroup/LangButtonsHBox" instance=ExtResource("5_cbtn")]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(180, 38)
+layout_mode = 2
+size_flags_horizontal = 3
+button_text = "РУССКИЙ"
+
+[node name="EnLangButton" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/LanguageGroup/LangButtonsHBox" instance=ExtResource("5_cbtn")]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(180, 38)
+layout_mode = 2
+size_flags_horizontal = 3
+button_text = "ENGLISH"
+
+[node name="HSeparator" type="HSeparator" parent="CenterContainer/Panel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+
+[node name="MasterGroup" type="VBoxContainer" parent="CenterContainer/Panel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="HBoxContainer" type="HBoxContainer" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/MasterGroup"]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/MasterGroup/HBoxContainer"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme = ExtResource("6_thtxt")
+text = "MASTER VOLUME // ОБЩИЙ"
+
+[node name="MasterValueLabel" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/MasterGroup/HBoxContainer"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(45, 0)
+layout_mode = 2
+theme = ExtResource("6_thtxt")
+text = "100%"
+horizontal_alignment = 2
+
+[node name="HBoxSlider" type="HBoxContainer" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/MasterGroup"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="MasterSlider" type="HSlider" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/MasterGroup/HBoxSlider"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+value = 100.0
+
+[node name="MasterMuteButton" type="CheckBox" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/MasterGroup/HBoxSlider"]
+unique_name_in_owner = true
+layout_mode = 2
+theme = ExtResource("6_thtxt")
+text = "Mute"
+
+[node name="SFXGroup" type="VBoxContainer" parent="CenterContainer/Panel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="HBoxContainer" type="HBoxContainer" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/SFXGroup"]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/SFXGroup/HBoxContainer"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme = ExtResource("6_thtxt")
+text = "SFX // ЭФФЕКТЫ"
+
+[node name="SFXValueLabel" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/SFXGroup/HBoxContainer"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(45, 0)
+layout_mode = 2
+theme = ExtResource("6_thtxt")
+text = "100%"
+horizontal_alignment = 2
+
+[node name="HBoxSlider" type="HBoxContainer" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/SFXGroup"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="SFXSlider" type="HSlider" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/SFXGroup/HBoxSlider"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+value = 100.0
+
+[node name="SFXMuteButton" type="CheckBox" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/SFXGroup/HBoxSlider"]
+unique_name_in_owner = true
+layout_mode = 2
+theme = ExtResource("6_thtxt")
+text = "Mute"
+
+[node name="MusicGroup" type="VBoxContainer" parent="CenterContainer/Panel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="HBoxContainer" type="HBoxContainer" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/MusicGroup"]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/MusicGroup/HBoxContainer"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme = ExtResource("6_thtxt")
+text = "MUSIC // МУЗЫКА"
+
+[node name="MusicValueLabel" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/MusicGroup/HBoxContainer"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(45, 0)
+layout_mode = 2
+theme = ExtResource("6_thtxt")
+text = "80%"
+horizontal_alignment = 2
+
+[node name="HBoxSlider" type="HBoxContainer" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/MusicGroup"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="MusicSlider" type="HSlider" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/MusicGroup/HBoxSlider"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+value = 80.0
+
+[node name="MusicMuteButton" type="CheckBox" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/MusicGroup/HBoxSlider"]
+unique_name_in_owner = true
+layout_mode = 2
+theme = ExtResource("6_thtxt")
+text = "Mute"
+
+[node name="Spacer" type="Control" parent="CenterContainer/Panel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="ButtonsHBox" type="HBoxContainer" parent="CenterContainer/Panel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_constants/separation = 20
+alignment = 1
+
+[node name="DefaultButton" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/ButtonsHBox" instance=ExtResource("5_cbtn")]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(160, 40)
+layout_mode = 2
+button_text = "Reset Default"
+
+[node name="BackButton" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/ButtonsHBox" instance=ExtResource("5_cbtn")]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(160, 40)
+layout_mode = 2
+button_text = "Back // Назад"

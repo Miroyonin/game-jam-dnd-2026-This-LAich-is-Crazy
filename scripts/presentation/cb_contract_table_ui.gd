@@ -39,6 +39,8 @@ const CONTRACT_TEAR_SHADER_PATH: String = "res://shaders/cb_contract_card.gdshad
 const INK_TEX_PATH: String = "res://assets/ui/ink_1.png"
 const FEATHER_TEX_PATH: String = "res://assets/ui/feather_1.png"
 const PURPLE_FLAME_SHADER_PATH: String = "res://shaders/cb_purple_flame_2d.gdshader"
+const SPACE_TILE_TEX_PATH: String = "res://assets/environment/space_tile.png"
+const SPACE_BG_SHADER_PATH: String = "res://shaders/cb_space_bg_3d.gdshader"
 const INK_PIXEL_SCALE: float = 4.0
 const FEATHER_PIXEL_SCALE: float = 6.0
 const FEATHER_HOTSPOT_PX: Vector2 = Vector2(9.5, 56.5)
@@ -65,6 +67,8 @@ static var _ink_tex: Texture2D = null
 static var _ink_blood_tex: Texture2D = null
 static var _feather_tex: Texture2D = null
 static var _purple_flame_shader: Shader = null
+static var _space_tile_tex: Texture2D = null
+static var _space_bg_shader: Shader = null
 
 var theme: CBTableTheme = null
 
@@ -138,6 +142,8 @@ var _cam_tween: Tween = null
 # Interactive Signing Phase
 var _signing_active: bool = false
 var _signing_burning: bool = false
+var _awaiting_signed_inspect: bool = false
+var _inspect_card_idx: int = -1
 var _signing_card_idx: int = -1
 var _signing_drawing: bool = false
 var _signing_last_px: Vector2i = Vector2i(-1, -1)
@@ -247,7 +253,7 @@ func is_looking_up() -> bool:
 
 
 func is_signing() -> bool:
-	return _signing_active or _signing_burning
+	return _signing_active or _signing_burning or _awaiting_signed_inspect
 
 
 func get_hand_target_pos() -> Vector2:
@@ -351,6 +357,18 @@ func ensure_ui() -> void:
 	_table_camera.position = TABLE_CAM_POS
 	_table_camera.rotation_degrees = Vector3(TABLE_CAM_PITCH, 0.0, 0.0)
 	_sub_viewport.add_child(_table_camera)
+
+	var space_mat: ShaderMaterial = _create_space_bg_material()
+	if space_mat != null:
+		var space_bg_mesh := MeshInstance3D.new()
+		space_bg_mesh.name = "TableSpaceBgMesh"
+		var quad := QuadMesh.new()
+		quad.size = Vector2(45.0, 26.0)
+		space_bg_mesh.mesh = quad
+		space_bg_mesh.position = Vector3(0.0, 0.0, -30.0)
+		space_bg_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		space_bg_mesh.material_override = space_mat
+		_table_camera.add_child(space_bg_mesh)
 
 	_table_3d = CBOldTable3D.new()
 	_table_3d.name = "IsolatedTable3D"
@@ -1040,6 +1058,8 @@ func _begin_lich_intro(table_mode: String) -> void:
 	if _table_content != null:
 		_table_content.visible = false
 		_table_content.modulate.a = 0.0
+	if _dim_rect != null:
+		_dim_rect.color = Color(TABLE_DIM_IDLE.r, TABLE_DIM_IDLE.g, TABLE_DIM_IDLE.b, 0.0)
 	if _look_up_zone != null:
 		_look_up_zone.visible = false
 	if _look_down_zone != null:
@@ -1374,6 +1394,11 @@ func _begin_lich_outro(signed_idx: int) -> void:
 			if tok == _phase_token and _table_content != null:
 				_table_content.visible = false
 		)
+	if _dim_rect != null:
+		if _dim_tween != null and is_instance_valid(_dim_tween):
+			_dim_tween.kill()
+		_dim_tween = create_tween()
+		_dim_tween.tween_property(_dim_rect, "color", Color(TABLE_DIM_IDLE.r, TABLE_DIM_IDLE.g, TABLE_DIM_IDLE.b, 0.0), 0.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 	if _table_3d != null:
 		_table_3d.set_gaze_mood(_mind_mood, _poke_count)
@@ -1544,6 +1569,9 @@ func select_index(idx: int) -> void:
 func confirm_selected() -> void:
 	if not _active or _is_looking_up or _signing_burning or _card_panels.is_empty():
 		return
+	if _awaiting_signed_inspect:
+		_confirm_signed_inspect()
+		return
 	if _table_phase == TablePhase.LICH_INTRO or _table_phase == TablePhase.LICH_OUTRO:
 		return
 	if _signing_active:
@@ -1631,7 +1659,9 @@ func _apply_card_style(card: PanelContainer, cls_col: Color, hovered: bool) -> v
 	var multi_cards: bool = _card_panels.size() > 1
 	var active_hover: bool = hovered and not locked
 	if card.material is ShaderMaterial:
-		(card.material as ShaderMaterial).set_shader_parameter("u_outline_strength", 1.0 if active_hover else 0.0)
+		var mat: ShaderMaterial = card.material as ShaderMaterial
+		mat.set_shader_parameter("u_outline_strength", 1.0 if active_hover else 0.0)
+		mat.set_shader_parameter("u_outline_color", Color(0.98, 0.97, 1.0))
 	card.z_index = 5 if active_hover else 0
 	card.scale = Vector2(1.07, 1.07) if active_hover else (Vector2(0.96, 0.96) if multi_cards else Vector2.ONE)
 	if locked:
@@ -1857,6 +1887,21 @@ func _input(event: InputEvent) -> void:
 			if is_inside_tree() and get_viewport() != null:
 				get_viewport().set_input_as_handled()
 			return
+	if _awaiting_signed_inspect:
+		var advance: bool = false
+		if event is InputEventMouseButton:
+			var mb: InputEventMouseButton = event as InputEventMouseButton
+			if mb.pressed and (mb.button_index == MOUSE_BUTTON_LEFT or mb.button_index == MOUSE_BUTTON_RIGHT):
+				advance = true
+		elif event is InputEventKey:
+			var ke_adv: InputEventKey = event as InputEventKey
+			if ke_adv.pressed and not ke_adv.echo and (ke_adv.keycode == KEY_ENTER or ke_adv.keycode == KEY_KP_ENTER or ke_adv.keycode == KEY_SPACE):
+				advance = true
+		if advance:
+			_confirm_signed_inspect()
+			if is_inside_tree() and get_viewport() != null:
+				get_viewport().set_input_as_handled()
+		return
 	if not _signing_active or _signing_burning:
 		return
 	if event is InputEventKey:
@@ -1905,6 +1950,23 @@ static func _get_purple_flame_shader() -> Shader:
 	return _purple_flame_shader
 
 
+static func _create_space_bg_material() -> ShaderMaterial:
+	if _space_bg_shader == null and ResourceLoader.exists(SPACE_BG_SHADER_PATH):
+		_space_bg_shader = load(SPACE_BG_SHADER_PATH) as Shader
+	if _space_tile_tex == null and ResourceLoader.exists(SPACE_TILE_TEX_PATH):
+		_space_tile_tex = load(SPACE_TILE_TEX_PATH) as Texture2D
+	if _space_bg_shader == null or _space_tile_tex == null:
+		return null
+	var mat := ShaderMaterial.new()
+	mat.shader = _space_bg_shader
+	mat.set_shader_parameter("u_space_tex", _space_tile_tex)
+	mat.set_shader_parameter("u_tile_repeat", Vector2(4.5, 0.85))
+	mat.set_shader_parameter("u_scroll_speed", Vector2(0.015, 0.008))
+	mat.set_shader_parameter("u_star_alpha", 0.24)
+	mat.set_shader_parameter("u_star_threshold", 0.985)
+	return mat
+
+
 func _set_mouse_hidden(hidden: bool) -> void:
 	if not is_inside_tree() or DisplayServer.get_name() == "headless":
 		return
@@ -1938,6 +2000,8 @@ func _begin_signing(idx: int) -> void:
 	var cdef: CBContractDef = _card_defs[idx] if idx < _card_defs.size() else null
 	_signing_is_blood = cdef != null and cdef.hp_sacrifice_cost >= 2
 	_active_ink_color = SIG_INK_BLOOD_COLOR if _signing_is_blood else SIG_INK_BLACK_COLOR
+	if _signing_title_label != null:
+		_signing_title_label.text = "ПОДПИШИТЕ КОНТРАКТ"
 	if _signing_hint_label != null:
 		_signing_hint_label.text = (
 			"Зажмите ЛКМ и распишитесь кровью в поле подписи  |  ПКМ / Esc — отмена"
@@ -2091,6 +2155,21 @@ func _draw_sig_line(from_px: Vector2i, to_px: Vector2i) -> void:
 
 
 func _on_signing_gui_input(event: InputEvent) -> void:
+	if _awaiting_signed_inspect:
+		var advance: bool = false
+		if event is InputEventMouseButton:
+			var mb: InputEventMouseButton = event as InputEventMouseButton
+			if mb.pressed and (mb.button_index == MOUSE_BUTTON_LEFT or mb.button_index == MOUSE_BUTTON_RIGHT):
+				advance = true
+		elif event is InputEventKey:
+			var ke_adv: InputEventKey = event as InputEventKey
+			if ke_adv.pressed and not ke_adv.echo and (ke_adv.keycode == KEY_ENTER or ke_adv.keycode == KEY_KP_ENTER or ke_adv.keycode == KEY_SPACE):
+				advance = true
+		if advance:
+			_confirm_signed_inspect()
+			if is_inside_tree() and get_viewport() != null:
+				get_viewport().set_input_as_handled()
+		return
 	if not _signing_active or _signing_burning:
 		return
 	var pad: Control = _get_signing_pad_control(_signing_card_idx)
@@ -2140,6 +2219,8 @@ func _cancel_signing() -> void:
 	var prev_idx: int = _signing_card_idx
 	_signing_active = false
 	_signing_burning = false
+	_awaiting_signed_inspect = false
+	_inspect_card_idx = -1
 	_signing_drawing = false
 	_signing_card_idx = -1
 	_signing_last_px = Vector2i(-1, -1)
@@ -2240,7 +2321,8 @@ func _complete_signing() -> void:
 		return
 
 	var card_rect: Rect2 = card.get_global_rect()
-	var flame_rect: Rect2 = card_rect.grow(16.0)
+	var flame_rect: Rect2 = card_rect.grow(4.0)
+	var cls_col: Color = card.get_meta("cls_color", Color("#a25ddc")) as Color
 
 	if _flame_overlay != null and is_instance_valid(_flame_overlay):
 		_flame_overlay.queue_free()
@@ -2249,7 +2331,7 @@ func _complete_signing() -> void:
 	var flame_shader: Shader = _get_purple_flame_shader()
 	if flame_shader != null:
 		_flame_overlay = ColorRect.new()
-		_flame_overlay.name = "PurpleFlameOverlay"
+		_flame_overlay.name = "ContractDissolveOverlay"
 		_flame_overlay.position = flame_rect.position
 		_flame_overlay.size = flame_rect.size
 		_flame_overlay.z_index = 42
@@ -2258,34 +2340,42 @@ func _complete_signing() -> void:
 		var f_mat := ShaderMaterial.new()
 		f_mat.shader = flame_shader
 		f_mat.set_shader_parameter("u_rect_size", flame_rect.size)
-		f_mat.set_shader_parameter("u_pixel_size", float(CONTRACT_CARD_PIXEL_SCALE))
+		f_mat.set_shader_parameter("u_pixel_size", 9.0)
 		f_mat.set_shader_parameter("u_progress", 0.0)
 		f_mat.set_shader_parameter("u_time", 0.0)
 		f_mat.set_shader_parameter("u_seed", float(_signing_card_idx) * 19.7 + 3.1)
+		f_mat.set_shader_parameter("u_dissolve_color", cls_col)
 		_flame_overlay.material = f_mat
 		_root.add_child(_flame_overlay)
+
+	_spawn_contract_particles(card, cls_col)
+	var p_node: Node2D = card.get_node_or_null("SignedClassParticles") as Node2D
+	if p_node != null:
+		p_node.modulate.a = 0.0
 
 	_burn_elapsed = 0.0
 	if _burn_tween != null and is_instance_valid(_burn_tween):
 		_burn_tween.kill()
 	_burn_tween = create_tween()
-	_burn_tween.tween_method(Callable(self, "_update_burn_progress"), 0.0, 1.0, BURN_DURATION)
+	_burn_tween.tween_method(Callable(self, "_update_burn_progress"), 0.0, 1.0, 0.95).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_burn_tween.tween_callback(Callable(self, "_on_burn_finished"))
 
 
 func _update_burn_progress(p: float) -> void:
-	_burn_elapsed = p * BURN_DURATION
+	_burn_elapsed = p * 0.95
+	var s: float = p * p * (3.0 - 2.0 * p)
 	if _signing_card_idx >= 0 and _signing_card_idx < _card_panels.size():
 		var card: PanelContainer = _card_panels[_signing_card_idx]
 		if card != null and is_instance_valid(card):
+			var cls_col: Color = card.get_meta("cls_color", Color("#a25ddc")) as Color
 			if card.material is ShaderMaterial:
 				var c_mat: ShaderMaterial = card.material as ShaderMaterial
-				c_mat.set_shader_parameter("u_burn_progress", p)
-				c_mat.set_shader_parameter("u_burn_time", _burn_elapsed)
-			if card.get_child_count() > 0:
-				var inner: CanvasItem = card.get_child(0) as CanvasItem
-				if inner != null:
-					inner.modulate = Color(1.0, 1.0 - p * 0.45, 1.0, clampf(1.0 - p * 1.45, 0.0, 1.0))
+				c_mat.set_shader_parameter("u_outline_color", cls_col)
+				c_mat.set_shader_parameter("u_outline_strength", s)
+			var p_node: Node2D = card.get_node_or_null("SignedClassParticles") as Node2D
+			if p_node != null:
+				p_node.modulate.a = s
+			_tint_card_text_toward_gold(card, s)
 	if _flame_overlay != null and is_instance_valid(_flame_overlay) and _flame_overlay.material is ShaderMaterial:
 		var f_mat: ShaderMaterial = _flame_overlay.material as ShaderMaterial
 		f_mat.set_shader_parameter("u_progress", p)
@@ -2294,15 +2384,99 @@ func _update_burn_progress(p: float) -> void:
 
 func _on_burn_finished() -> void:
 	var finished_idx: int = _signing_card_idx
-	_cleanup_signing_state()
+	var keep_for_inspect: bool = is_inside_tree() and DisplayServer.get_name() != "headless"
+	_cleanup_signing_state(keep_for_inspect)
 	if finished_idx >= 0 and finished_idx < _card_panels.size():
+		var card: PanelContainer = _card_panels[finished_idx]
+		if card != null and is_instance_valid(card):
+			var cls_col: Color = card.get_meta("cls_color", Color("#a25ddc")) as Color
+			if card.material is ShaderMaterial:
+				var c_mat: ShaderMaterial = card.material as ShaderMaterial
+				c_mat.set_shader_parameter("u_outline_color", cls_col)
+				c_mat.set_shader_parameter("u_outline_strength", 1.0)
+			var p_node: Node2D = card.get_node_or_null("SignedClassParticles") as Node2D
+			if p_node != null:
+				p_node.modulate.a = 1.0
+			_tint_card_text_toward_gold(card, 1.0)
+		if keep_for_inspect:
+			_awaiting_signed_inspect = true
+			_inspect_card_idx = finished_idx
+			if _signing_input_layer != null:
+				_signing_input_layer.visible = true
+			if _signing_title_label != null:
+				_signing_title_label.text = "КОНТРАКТ СКРЕПЛЁН"
+			if _signing_hint_label != null:
+				_signing_hint_label.text = "Клик, Enter или Space — продолжить"
+			return
 		_begin_lich_outro(finished_idx)
 
 
-func _cleanup_signing_state() -> void:
+func _confirm_signed_inspect() -> void:
+	if not _awaiting_signed_inspect:
+		return
+	var idx: int = _inspect_card_idx
+	_awaiting_signed_inspect = false
+	_inspect_card_idx = -1
+	if _signing_input_layer != null:
+		_signing_input_layer.visible = false
+	if idx >= 0 and idx < _card_panels.size():
+		_begin_lich_outro(idx)
+
+
+func _tint_card_text_toward_gold(card: PanelContainer, weight: float) -> void:
+	var gold := Color("#f4b41b")
+	var stack: Array[Node] = [card]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n is Label:
+			var lbl: Label = n as Label
+			if not lbl.has_meta("orig_font_color"):
+				var orig: Color = lbl.get_theme_color("font_color")
+				lbl.set_meta("orig_font_color", orig)
+			var base_col: Color = lbl.get_meta("orig_font_color", Color("#f4f0ea")) as Color
+			lbl.add_theme_color_override("font_color", base_col.lerp(gold, weight))
+		elif n is RichTextLabel:
+			var rtl: RichTextLabel = n as RichTextLabel
+			if not rtl.has_meta("orig_rtl_modulate"):
+				rtl.set_meta("orig_rtl_modulate", rtl.modulate)
+			var base_mod: Color = rtl.get_meta("orig_rtl_modulate", Color.WHITE) as Color
+			rtl.modulate = base_mod.lerp(Color(1.0, 0.90, 0.42, 1.0), weight)
+			rtl.add_theme_color_override("default_color", Color("#f4f0ea").lerp(gold, weight))
+		for child: Node in n.get_children():
+			stack.append(child)
+
+
+func _spawn_contract_particles(card: PanelContainer, cls_col: Color) -> void:
+	var existing: Node = card.get_node_or_null("SignedClassParticles")
+	if existing != null and is_instance_valid(existing):
+		existing.queue_free()
+	var card_size: Vector2 = card.size if card.size.x > 1.0 else card.custom_minimum_size
+	var particles := CPUParticles2D.new()
+	particles.name = "SignedClassParticles"
+	particles.z_index = 25
+	particles.position = card_size * 0.5
+	particles.amount = 36
+	particles.lifetime = 0.75
+	particles.preprocess = 0.25
+	particles.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	particles.emission_rect_extents = card_size * 0.5
+	particles.direction = Vector2(0.0, -1.0)
+	particles.spread = 55.0
+	particles.gravity = Vector2(0.0, -32.0)
+	particles.initial_velocity_min = 12.0
+	particles.initial_velocity_max = 34.0
+	particles.scale_amount_min = 3.0
+	particles.scale_amount_max = 6.0
+	particles.color = cls_col
+	card.add_child(particles)
+
+
+func _cleanup_signing_state(keep_dim: bool = false) -> void:
 	_set_mouse_hidden(false)
 	_signing_active = false
 	_signing_burning = false
+	_awaiting_signed_inspect = false
+	_inspect_card_idx = -1
 	_signing_drawing = false
 	_signing_card_idx = -1
 	_signing_last_px = Vector2i(-1, -1)
@@ -2322,7 +2496,7 @@ func _cleanup_signing_state() -> void:
 	if _dim_tween != null and is_instance_valid(_dim_tween):
 		_dim_tween.kill()
 	_dim_tween = null
-	if _dim_rect != null:
+	if _dim_rect != null and not keep_dim:
 		_dim_rect.color = TABLE_DIM_IDLE
 	if _flame_overlay != null and is_instance_valid(_flame_overlay):
 		_flame_overlay.queue_free()

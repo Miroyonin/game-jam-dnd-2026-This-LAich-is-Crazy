@@ -1,0 +1,330 @@
+[gd_scene format=3 uid="uid://extrasmenu01"]
+
+[ext_resource type="Script" path="res://interface/ExtrasMenu.gd" id="1_extsc"]
+[ext_resource type="Shader" uid="uid://bxo87f7yhb720" path="res://assets/shaders/2Dlookup.gdshader" id="2_lutsh"]
+[ext_resource type="Texture2D" uid="uid://d2xtjcybcw5vu" path="res://assets/shaders/LUT1.png" id="3_lutex"]
+[ext_resource type="Texture2D" uid="uid://cj8su013ocq36" path="res://assets/UI/panel_2.png" id="4_pan2t"]
+[ext_resource type="PackedScene" uid="uid://dlv0xb1ybpvki" path="res://interface/custom_button.tscn" id="5_cbtn"]
+[ext_resource type="Theme" uid="uid://cd8bo344q2w05" path="res://assets/themes/text_normal.tres" id="6_thtxt"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_panel"]
+shader = ExtResource("2_lutsh")
+shader_parameter/lut_texture = ExtResource("3_lutex")
+shader_parameter/accent_start_column = 5
+shader_parameter/bg_start_column = 9
+shader_parameter/color_tolerance = 0.015
+shader_parameter/char_palette = -1
+shader_parameter/accent_palette = -1
+shader_parameter/bg_palette = -1
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_bg"]
+texture = ExtResource("4_pan2t")
+texture_margin_left = 32.0
+texture_margin_top = 32.0
+texture_margin_right = 32.0
+texture_margin_bottom = 32.0
+
+[node name="ExtrasMenu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("6_thtxt")
+script = ExtResource("1_extsc")
+
+[node name="DimOverlay" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.72)
+
+[node name="CenterContainer" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Panel" type="Panel" parent="CenterContainer"]
+material = SubResource("ShaderMaterial_panel")
+custom_minimum_size = Vector2(880, 560)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxTexture_bg")
+
+[node name="MarginContainer" type="MarginContainer" parent="CenterContainer/Panel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 34
+theme_override_constants/margin_top = 30
+theme_override_constants/margin_right = 34
+theme_override_constants/margin_bottom = 26
+
+[node name="VBoxContainer" type="VBoxContainer" parent="CenterContainer/Panel/MarginContainer"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="HeaderHBox" type="HBoxContainer" parent="CenterContainer/Panel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="TitleLabel" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/HeaderHBox" unique_id=1417032101]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 32
+text = "ДОПОЛНИТЕЛЬНО"
+
+[node name="Spacer" type="Control" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/HeaderHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="TabsHBox" type="HBoxContainer" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/HeaderHBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="TabBestiaryBtn" type="Button" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/HeaderHBox/TabsHBox" unique_id=2083921102]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(130, 36)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 20
+text = "БЕСТИАРИЙ"
+
+[node name="TabCreditsBtn" type="Button" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/HeaderHBox/TabsHBox" unique_id=3094821103]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(110, 36)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 20
+text = "АВТОРЫ"
+
+[node name="TabAssetsBtn" type="Button" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/HeaderHBox/TabsHBox" unique_id=4081921104]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(110, 36)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 20
+text = "АССЕТЫ"
+
+[node name="HSeparator1" type="HSeparator" parent="CenterContainer/Panel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+
+[node name="ContentContainer" type="Control" parent="CenterContainer/Panel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="BestiaryView" type="HBoxContainer" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/ContentContainer" unique_id=5092811105]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 20
+
+[node name="LeftCol" type="VBoxContainer" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/ContentContainer/BestiaryView"]
+custom_minimum_size = Vector2(210, 0)
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="GridTitle" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/ContentContainer/BestiaryView/LeftCol" unique_id=6019281105]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.7, 0.78, 0.85, 0.8)
+theme_override_font_sizes/font_size = 18
+text = "СУЩЕСТВА ЗОНЫ:"
+
+[node name="BestiaryGrid" type="GridContainer" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/ContentContainer/BestiaryView/LeftCol" unique_id=6092811106]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 12
+columns = 2
+
+[node name="VSeparator" type="VSeparator" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/ContentContainer/BestiaryView"]
+layout_mode = 2
+
+[node name="RightCol" type="ScrollContainer" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/ContentContainer/BestiaryView"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="DetailsVBox" type="VBoxContainer" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/ContentContainer/BestiaryView/RightCol"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="DossierHeader" type="HBoxContainer" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/ContentContainer/BestiaryView/RightCol/DetailsVBox"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="BeastPreviewRect" type="TextureRect" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/ContentContainer/BestiaryView/RightCol/DetailsVBox/DossierHeader" unique_id=7092811107]
+unique_name_in_owner = true
+texture_filter = 1
+custom_minimum_size = Vector2(88, 88)
+layout_mode = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TitleVBox" type="VBoxContainer" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/ContentContainer/BestiaryView/RightCol/DetailsVBox/DossierHeader"]
+layout_mode = 2
+size_flags_horizontal = 3
+alignment = 1
+
+[node name="BeastNameLabel" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/ContentContainer/BestiaryView/RightCol/DetailsVBox/DossierHeader/TitleVBox" unique_id=8092811108]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.95, 0.85, 1)
+theme_override_font_sizes/font_size = 28
+text = "СТАЛКЕР"
+
+[node name="BeastCodeLabel" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/ContentContainer/BestiaryView/RightCol/DetailsVBox/DossierHeader/TitleVBox" unique_id=9092811109]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.65, 0.75, 0.85, 0.8)
+theme_override_font_sizes/font_size = 18
+text = "SPECIMEN #01"
+
+[node name="HSep" type="HSeparator" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/ContentContainer/BestiaryView/RightCol/DetailsVBox"]
+layout_mode = 2
+
+[node name="DescHeader" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/ContentContainer/BestiaryView/RightCol/DetailsVBox" unique_id=1019281110]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.35, 0.85, 1, 1)
+theme_override_font_sizes/font_size = 18
+text = "ОПИСАНИЕ И АНОМАЛИЯ:"
+
+[node name="BeastDescLabel" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/ContentContainer/BestiaryView/RightCol/DetailsVBox" unique_id=1109281112]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.9, 0.95, 0.95)
+theme_override_font_sizes/font_size = 18
+text = "Описание"
+autowrap_mode = 3
+
+[node name="BehaviorHeader" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/ContentContainer/BestiaryView/RightCol/DetailsVBox" unique_id=1159281111]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.35, 0.85, 1, 1)
+theme_override_font_sizes/font_size = 18
+text = "ПОВАДКИ В МАТРИЦЕ:"
+
+[node name="BeastBehaviorLabel" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/ContentContainer/BestiaryView/RightCol/DetailsVBox" unique_id=1209281113]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.9, 0.95, 0.95)
+theme_override_font_sizes/font_size = 18
+text = "Повадки"
+autowrap_mode = 3
+
+[node name="CounterHeader" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/ContentContainer/BestiaryView/RightCol/DetailsVBox" unique_id=1259281112]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.78, 0.2, 1)
+theme_override_font_sizes/font_size = 18
+text = "ТАКТИЧЕСКИЕ КОНТРМЕРЫ:"
+
+[node name="BeastCounterLabel" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/ContentContainer/BestiaryView/RightCol/DetailsVBox" unique_id=1309281114]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.92, 0.65, 1)
+theme_override_font_sizes/font_size = 18
+text = "Контрмеры"
+autowrap_mode = 3
+
+[node name="CreditsView" type="ScrollContainer" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/ContentContainer" unique_id=1409281115]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="CreditsContainer" type="VBoxContainer" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/ContentContainer/CreditsView" unique_id=1509281116]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 12
+
+[node name="AssetsView" type="ScrollContainer" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/ContentContainer" unique_id=1609281117]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="AssetsVBox" type="VBoxContainer" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/ContentContainer/AssetsView"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 12
+
+[node name="AssetsGraphicsLabel" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/ContentContainer/AssetsView/AssetsVBox" unique_id=1709281118]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.3, 0.95, 0.55, 1)
+theme_override_font_sizes/font_size = 19
+text = "Все графические материалы были созданы во время Siberian Game Jam."
+autowrap_mode = 3
+
+[node name="AssetsMusicLabel" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/ContentContainer/AssetsView/AssetsVBox" unique_id=1809281119]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.35, 0.85, 1, 1)
+theme_override_font_sizes/font_size = 19
+text = "Музыка и эффекты шумов написаны во время джема на плагине Magic 8 beat plug 2."
+autowrap_mode = 3
+
+[node name="AssetsFontsLabel" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/ContentContainer/AssetsView/AssetsVBox" unique_id=1859281125]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9, 0.85, 0.65, 1)
+theme_override_font_sizes/font_size = 19
+text = "Использованные шрифты: Handjet, PixelifySans (Google Fonts)."
+autowrap_mode = 3
+
+[node name="HSep2" type="HSeparator" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/ContentContainer/AssetsView/AssetsVBox"]
+layout_mode = 2
+
+[node name="AssetsSfxTitleLabel" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/ContentContainer/AssetsView/AssetsVBox" unique_id=1909281120]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.82, 0.25, 1)
+theme_override_font_sizes/font_size = 22
+text = "Звуковые эффекты (Freesound.org):"
+
+[node name="AssetsLinksContainer" type="VBoxContainer" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/ContentContainer/AssetsView/AssetsVBox" unique_id=2009281121]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="HSeparator2" type="HSeparator" parent="CenterContainer/Panel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+
+[node name="FooterHBox" type="HBoxContainer" parent="CenterContainer/Panel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+
+[node name="Spacer" type="Control" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/FooterHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="BackButton" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/FooterHBox" unique_id=2109281122 instance=ExtResource("5_cbtn")]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(180, 42)
+layout_mode = 2
+button_text = "Назад"
+border_active_color = Color(0.72156864, 1, 0, 1)

@@ -1,0 +1,8 @@
+[gd_scene format=3 uid="uid://cvwml1vrpvbnw"]
+
+[ext_resource type="Script" uid="uid://du8ix8w56unkj" path="res://interface/managers/palette_manager.gd" id="1_t6lii"]
+[ext_resource type="Texture2D" uid="uid://d2xtjcybcw5vu" path="res://assets/shaders/LUT1.png" id="2_4tpnc"]
+
+[node name="Node" type="Node" unique_id=1151491990]
+script = ExtResource("1_t6lii")
+lut_texture = ExtResource("2_4tpnc")
