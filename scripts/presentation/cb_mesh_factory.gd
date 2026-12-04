@@ -68,7 +68,11 @@ static func create_tile_node(
 	prop_spec_override: Dictionary = {}
 ) -> Node3D:
 	var root := Node3D.new()
-	var use_forest_visuals: bool = (biome == CBTypes.Biome.FOREST and stage != CBTypes.Stage.INTERMISSION_FIELD)
+	var use_forest_visuals: bool = (
+		biome == CBTypes.Biome.FOREST
+		and stage != CBTypes.Stage.INTERMISSION_FIELD
+		and tile_type != int(CBTypes.TileType.BOSS_STUNNED)
+	)
 	var floor_color: Color = CBPalette.FLOOR_FOREST
 	if stage == CBTypes.Stage.INTERMISSION_FIELD:
 		floor_color = CBPalette.FLOOR_INTERMISSION
@@ -80,6 +84,8 @@ static func create_tile_node(
 		floor_color = CBPalette.FLOOR_BOSS_SANCTUM
 	if tile_type == int(CBTypes.TileType.SKIP_WARNING):
 		floor_color = CBPalette.FLOOR_SKIP_WARNING
+	elif tile_type == int(CBTypes.TileType.BOSS_STUNNED):
+		floor_color = CBPalette.ABYSS_BG
 
 	var floor_mesh := MeshInstance3D.new()
 	floor_mesh.name = "Floor"
@@ -300,6 +306,15 @@ static func create_tile_node(
 			ped.position = Vector3(0.0, 0.04, 0.0)
 			ped.material_override = CBPalette.make_mat(CBPalette.PEDESTAL_SLOT)
 			root.add_child(ped)
+		CBTypes.TileType.BOSS_STUNNED:
+			var stun_edge := MeshInstance3D.new()
+			stun_edge.name = "StunEdgeMarker"
+			var se_box := BoxMesh.new()
+			se_box.size = Vector3(0.96, 0.035, 0.10)
+			stun_edge.mesh = se_box
+			stun_edge.position = Vector3(0.0, 0.055, 0.45)
+			stun_edge.material_override = CBPalette.make_mat(CBPalette.FLASH_WHITE, 1.65, 1.0, true)
+			root.add_child(stun_edge)
 		CBTypes.TileType.SPIKE_TRAP:
 			var plate := MeshInstance3D.new()
 			var pl_box := BoxMesh.new()

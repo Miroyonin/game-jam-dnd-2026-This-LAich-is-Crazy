@@ -30,6 +30,9 @@ func start_new_game(
 	pending_next_round_after_scenario = false
 	pending_next_round_after_contract = false
 	pending_respect_bonus = 0.0
+	CBBossChoreographer.reset_runtime()
+	if state.stage != CBTypes.Stage.BOSS_FIGHT:
+		state.reset_boss_state()
 	state.active_scenario_id = ""
 	state.active_sequence_id = ""
 	state.rng.seed = p_seed
@@ -58,6 +61,8 @@ func start_new_game(
 
 
 func open_main_menu() -> void:
+	CBBossChoreographer.reset_runtime()
+	state.reset_boss_state()
 	state.clear_for_new_board()
 	state.stage = CBTypes.Stage.MAIN_MENU
 	state.biome = CBTypes.Biome.FOREST
@@ -71,6 +76,7 @@ func open_main_menu() -> void:
 
 
 func start_story_from_menu(p_seed: int = -1, skip_tutorial_if_completed: bool = true) -> void:
+	CBBossChoreographer.reset_runtime()
 	var use_seed: int = p_seed
 	if use_seed < 0:
 		use_seed = randi() & 0x7fffffff
@@ -86,12 +92,15 @@ func start_story_from_menu(p_seed: int = -1, skip_tutorial_if_completed: bool = 
 
 
 func start_tutorial_from_menu() -> void:
+	CBBossChoreographer.reset_runtime()
 	start_new_game(pacing, base_seed, true, false)
 	ensure_vow_signed()
 	tutorial.setup_tutorial(state)
 
 
 func return_to_main_menu() -> void:
+	CBBossChoreographer.reset_runtime()
+	state.reset_boss_state()
 	active_scenario = null
 	pending_next_round_after_scenario = false
 	pending_next_round_after_contract = false
@@ -308,6 +317,9 @@ func apply_transition(transition_id: String) -> Array[CBTypes.TurnEvent]:
 		"BOSS_VICTORY":
 			open_ending_table()
 			events.append(CBTypes.TurnEvent.new(CBTypes.EventType.BOSS_VICTORY))
+			CBBossChoreographer.reset_runtime()
+			if state.stage != CBTypes.Stage.BOSS_FIGHT:
+				state.reset_boss_state()
 	return events
 
 
@@ -554,6 +566,9 @@ func from_save_dict(d: Dictionary) -> bool:
 	active_scenario = null
 	pending_next_round_after_scenario = false
 	pending_respect_bonus = 0.0
+	CBBossChoreographer.reset_runtime()
+	if target_stage != int(CBTypes.Stage.BOSS_FIGHT):
+		state.reset_boss_state()
 	state.active_scenario_id = ""
 	state.active_sequence_id = ""
 	state.selected_ending_id = ""

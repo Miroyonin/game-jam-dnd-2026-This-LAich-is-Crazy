@@ -1,0 +1,414 @@
+{
+	"schema_version": 2,
+	"id": "pat_p3_lightning_islets",
+	"title": "Фаза 3: Острова молний",
+	"biome": 3,
+	"suspend_contracts": true,
+	"player_max_hp": 5,
+	"phases": [
+		{
+			"id": "phase_1",
+			"title": "Фаза 3: Острова молний",
+			"is_checkpoint": false,
+			"tear_contract_on_complete": false,
+			"keep_arena_state": false,
+			"allow_mirror_x": true,
+			"allow_mirror_y": false,
+			"camera_side": 0,
+			"camera_mode": 0,
+			"arena_mask": "CUSTOM_RECT",
+			"arena_width": 11,
+			"arena_height": 5,
+			"arena_walled": false,
+			"player_start": [
+				0,
+				1
+			],
+			"tiles_override": [
+				{
+					"x": -5,
+					"y": -2,
+					"tile": -1
+				},
+				{
+					"x": -3,
+					"y": -2,
+					"tile": -1
+				},
+				{
+					"x": -2,
+					"y": -2,
+					"tile": -1
+				},
+				{
+					"x": -1,
+					"y": -2,
+					"tile": -1
+				},
+				{
+					"x": 1,
+					"y": -2,
+					"tile": -1
+				},
+				{
+					"x": 2,
+					"y": -2,
+					"tile": -1
+				},
+				{
+					"x": 3,
+					"y": -2,
+					"tile": -1
+				},
+				{
+					"x": 5,
+					"y": -2,
+					"tile": -1
+				},
+				{
+					"x": -5,
+					"y": 2,
+					"tile": -1
+				},
+				{
+					"x": -4,
+					"y": 2,
+					"tile": -1
+				},
+				{
+					"x": -3,
+					"y": 2,
+					"tile": -1
+				},
+				{
+					"x": -2,
+					"y": 2,
+					"tile": -1
+				},
+				{
+					"x": -1,
+					"y": 2,
+					"tile": -1
+				},
+				{
+					"x": 0,
+					"y": 2,
+					"tile": -1
+				},
+				{
+					"x": 1,
+					"y": 2,
+					"tile": -1
+				},
+				{
+					"x": 2,
+					"y": 2,
+					"tile": -1
+				},
+				{
+					"x": 3,
+					"y": 2,
+					"tile": -1
+				},
+				{
+					"x": 4,
+					"y": 2,
+					"tile": -1
+				},
+				{
+					"x": 5,
+					"y": 2,
+					"tile": -1
+				},
+				{
+					"x": -2,
+					"y": -1,
+					"tile": -1
+				},
+				{
+					"x": -2,
+					"y": 1,
+					"tile": -1
+				},
+				{
+					"x": 2,
+					"y": -1,
+					"tile": -1
+				},
+				{
+					"x": 2,
+					"y": 1,
+					"tile": -1
+				}
+			],
+			"initial_enemies": [],
+			"stop_condition": {
+				"type": "TURN_REACHED",
+				"target_count": 6,
+				"loop_from_turn": 1
+			},
+			"turns": [
+				{
+					"turn": 0,
+					"lich_moves": [
+						{
+							"move": "STONE_BARRAGE",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								-4,
+								-2
+							],
+							"target_b": [
+								-4,
+								0
+							],
+							"dir": [
+								0,
+								1
+							],
+							"cells": [],
+							"countdown": 1,
+							"params": {
+								"max_slide": 2
+							}
+						},
+						{
+							"move": "STONE_BARRAGE",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								0,
+								-2
+							],
+							"target_b": [
+								0,
+								0
+							],
+							"dir": [
+								0,
+								1
+							],
+							"cells": [],
+							"countdown": 1,
+							"params": {
+								"max_slide": 2
+							}
+						},
+						{
+							"move": "STONE_BARRAGE",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								4,
+								-2
+							],
+							"target_b": [
+								4,
+								0
+							],
+							"dir": [
+								0,
+								1
+							],
+							"cells": [],
+							"countdown": 1,
+							"params": {
+								"max_slide": 2
+							}
+						}
+					],
+					"arena_edits": [],
+					"spawns": [],
+					"cutscene": []
+				},
+				{
+					"turn": 1,
+					"lich_moves": [
+						{
+							"move": "SPAWN_RICOCHET",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								0,
+								0
+							],
+							"target_b": [
+								0,
+								0
+							],
+							"dir": [
+								0,
+								0
+							],
+							"cells": [],
+							"countdown": 1,
+							"params": {}
+						},
+						{
+							"move": "HAND_SLAM",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								4,
+								0
+							],
+							"target_b": [
+								4,
+								0
+							],
+							"dir": [
+								0,
+								0
+							],
+							"cells": [],
+							"countdown": 2,
+							"params": {
+								"shape": "3X3",
+								"wave_strength": 0.42
+							}
+						}
+					],
+					"arena_edits": [],
+					"spawns": [],
+					"cutscene": []
+				},
+				{
+					"turn": 3,
+					"lich_moves": [
+						{
+							"move": "HAND_SLAM",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								-4,
+								0
+							],
+							"target_b": [
+								-4,
+								0
+							],
+							"dir": [
+								0,
+								0
+							],
+							"cells": [],
+							"countdown": 2,
+							"params": {
+								"shape": "3X3",
+								"wave_strength": 0.42
+							}
+						},
+						{
+							"move": "HAND_SLAM",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								0,
+								0
+							],
+							"target_b": [
+								0,
+								0
+							],
+							"dir": [
+								0,
+								0
+							],
+							"cells": [],
+							"countdown": 2,
+							"params": {
+								"shape": "3X3",
+								"wave_strength": 0.36
+							}
+						}
+					],
+					"arena_edits": [],
+					"spawns": [],
+					"cutscene": []
+				},
+				{
+					"turn": 5,
+					"lich_moves": [
+						{
+							"move": "HAND_SLAM",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								-4,
+								0
+							],
+							"target_b": [
+								-4,
+								0
+							],
+							"dir": [
+								0,
+								0
+							],
+							"cells": [],
+							"countdown": 2,
+							"params": {
+								"shape": "3X3",
+								"wave_strength": 0.4
+							}
+						},
+						{
+							"move": "HAND_SLAM",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								4,
+								0
+							],
+							"target_b": [
+								4,
+								0
+							],
+							"dir": [
+								0,
+								0
+							],
+							"cells": [],
+							"countdown": 2,
+							"params": {
+								"shape": "3X3",
+								"wave_strength": 0.4
+							}
+						}
+					],
+					"arena_edits": [],
+					"spawns": [],
+					"cutscene": []
+				}
+			]
+		}
+	]
+}

@@ -82,10 +82,13 @@ var boss_checkpoint_phase: int = 1
 var boss_beacons_claimed: int = 0
 var boss_beacons_required: int = 0
 var boss_avatar_spawned: bool = false
+var boss_stunned_active: bool = false
+var boss_waiting_tear_confirm: bool = false
 var boss_arena_mask: String = "WALLED_9X9"
 var boss_initial_contracts: Array[CBContractDef] = []
 var boss_last_torn_contract: CBContractDef = null
 var boss_completed: bool = false
+var boss_playlist_runtime: Dictionary = {}
 var selected_ending_id: String = ""
 var camera_side: int = 0
 var camera_mode: int = 0
@@ -142,6 +145,9 @@ func clear_for_new_board() -> void:
 	last_tear_cells.clear()
 	queued_lich_moves.clear()
 	boss_active_telegraphs.clear()
+	boss_stunned_active = false
+	boss_waiting_tear_confirm = false
+	boss_playlist_runtime.clear()
 	lich_perch_side = CBTypes.CameraSide.NORTH
 	tile_visual_biome.clear()
 	clear_chasm()
@@ -156,6 +162,8 @@ func reset_boss_state() -> void:
 	boss_beacons_claimed = 0
 	boss_beacons_required = 0
 	boss_avatar_spawned = false
+	boss_stunned_active = false
+	boss_waiting_tear_confirm = false
 	boss_arena_mask = "WALLED_9X9"
 	boss_initial_contracts.clear()
 	boss_last_torn_contract = null
@@ -175,6 +183,7 @@ func reset_mind_for_new_run() -> void:
 	rules.clear_for_new_run(self)
 	table_mode = ""
 	table_cards.clear()
+	boss_playlist_runtime.clear()
 	reset_boss_state()
 
 
@@ -195,7 +204,11 @@ func set_tile(pos: Vector2i, tile: int) -> void:
 
 
 static func is_passable_tile(tile: int) -> bool:
-	return tile != int(CBTypes.TileType.WALL) and tile != int(CBTypes.TileType.TREE)
+	return (
+		tile != int(CBTypes.TileType.WALL)
+		and tile != int(CBTypes.TileType.TREE)
+		and tile != int(CBTypes.TileType.BOSS_STUNNED)
+	)
 
 
 func is_walkable(pos: Vector2i) -> bool:

@@ -1,0 +1,496 @@
+{
+	"schema_version": 2,
+	"id": "pat_p3_cross_beacons",
+	"title": "Фаза 3: Четыре острова",
+	"biome": 3,
+	"suspend_contracts": true,
+	"player_max_hp": 5,
+	"phases": [
+		{
+			"id": "phase_1",
+			"title": "Фаза 3: Четыре острова",
+			"is_checkpoint": false,
+			"tear_contract_on_complete": false,
+			"keep_arena_state": false,
+			"allow_mirror_x": true,
+			"allow_mirror_y": false,
+			"camera_side": 0,
+			"camera_mode": 0,
+			"arena_mask": "CROSS_4",
+			"arena_width": 9,
+			"arena_height": 9,
+			"arena_walled": true,
+			"player_start": [
+				-2,
+				2
+			],
+			"tiles_override": [
+				{
+					"x": -2,
+					"y": -2,
+					"tile": 12
+				},
+				{
+					"x": 2,
+					"y": -2,
+					"tile": 12
+				}
+			],
+			"initial_enemies": [
+				{
+					"x": 2,
+					"y": 2,
+					"archetype": 2,
+					"hp": 2
+				}
+			],
+			"stop_condition": {
+				"type": "BEACONS_CLAIMED",
+				"target_count": 2,
+				"loop_from_turn": 1
+			},
+			"turns": [
+				{
+					"turn": 0,
+					"lich_moves": [
+						{
+							"move": "ARENA_MORPH",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								0,
+								0
+							],
+							"target_b": [
+								0,
+								0
+							],
+							"dir": [
+								0,
+								0
+							],
+							"cells": [],
+							"countdown": 1,
+							"params": {
+								"mask": "CROSS_4",
+								"width": 9,
+								"height": 9,
+								"walled": true,
+								"center": [
+									0,
+									0
+								],
+								"post_edits": [
+									{
+										"x": -2,
+										"y": -2,
+										"tile": 12
+									},
+									{
+										"x": 2,
+										"y": -2,
+										"tile": 12
+									}
+								]
+							}
+						},
+						{
+							"move": "PLACE_TRAP",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								0,
+								-2
+							],
+							"target_b": [
+								0,
+								-2
+							],
+							"dir": [
+								0,
+								0
+							],
+							"cells": [],
+							"countdown": 1,
+							"params": {}
+						}
+					],
+					"arena_edits": [],
+					"spawns": [],
+					"cutscene": []
+				},
+				{
+					"turn": 1,
+					"lich_moves": [
+						{
+							"move": "HAND_SLAM",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								0,
+								0
+							],
+							"target_b": [
+								0,
+								0
+							],
+							"dir": [
+								0,
+								0
+							],
+							"cells": [
+								[
+									-4,
+									-4
+								],
+								[
+									-4,
+									-2
+								],
+								[
+									-4,
+									2
+								],
+								[
+									-4,
+									4
+								],
+								[
+									-3,
+									-3
+								],
+								[
+									-3,
+									-1
+								],
+								[
+									-3,
+									1
+								],
+								[
+									-3,
+									3
+								],
+								[
+									-2,
+									-4
+								],
+								[
+									-2,
+									-2
+								],
+								[
+									-2,
+									0
+								],
+								[
+									-2,
+									2
+								],
+								[
+									-2,
+									4
+								],
+								[
+									-1,
+									-3
+								],
+								[
+									-1,
+									-1
+								],
+								[
+									-1,
+									1
+								],
+								[
+									-1,
+									3
+								],
+								[
+									0,
+									-2
+								],
+								[
+									0,
+									2
+								],
+								[
+									1,
+									-3
+								],
+								[
+									1,
+									-1
+								],
+								[
+									1,
+									1
+								],
+								[
+									1,
+									3
+								],
+								[
+									2,
+									-4
+								],
+								[
+									2,
+									-2
+								],
+								[
+									2,
+									0
+								],
+								[
+									2,
+									2
+								],
+								[
+									2,
+									4
+								],
+								[
+									3,
+									-3
+								],
+								[
+									3,
+									-1
+								],
+								[
+									3,
+									1
+								],
+								[
+									3,
+									3
+								],
+								[
+									4,
+									-4
+								],
+								[
+									4,
+									-2
+								],
+								[
+									4,
+									2
+								],
+								[
+									4,
+									4
+								]
+							],
+							"countdown": 2,
+							"params": {
+								"shape": "CUSTOM",
+								"wave_strength": 0.36
+							}
+						}
+					],
+					"arena_edits": [],
+					"spawns": [],
+					"cutscene": []
+				},
+				{
+					"turn": 3,
+					"lich_moves": [
+						{
+							"move": "HAND_SLAM",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								0,
+								0
+							],
+							"target_b": [
+								0,
+								0
+							],
+							"dir": [
+								0,
+								0
+							],
+							"cells": [
+								[
+									-4,
+									-3
+								],
+								[
+									-4,
+									-1
+								],
+								[
+									-4,
+									1
+								],
+								[
+									-4,
+									3
+								],
+								[
+									-3,
+									-4
+								],
+								[
+									-3,
+									-2
+								],
+								[
+									-3,
+									2
+								],
+								[
+									-3,
+									4
+								],
+								[
+									-2,
+									-3
+								],
+								[
+									-2,
+									-1
+								],
+								[
+									-2,
+									1
+								],
+								[
+									-2,
+									3
+								],
+								[
+									-1,
+									-4
+								],
+								[
+									-1,
+									-2
+								],
+								[
+									-1,
+									2
+								],
+								[
+									-1,
+									4
+								],
+								[
+									1,
+									-4
+								],
+								[
+									1,
+									-2
+								],
+								[
+									1,
+									2
+								],
+								[
+									1,
+									4
+								],
+								[
+									2,
+									-3
+								],
+								[
+									2,
+									-1
+								],
+								[
+									2,
+									1
+								],
+								[
+									2,
+									3
+								],
+								[
+									3,
+									-4
+								],
+								[
+									3,
+									-2
+								],
+								[
+									3,
+									2
+								],
+								[
+									3,
+									4
+								],
+								[
+									4,
+									-3
+								],
+								[
+									4,
+									-1
+								],
+								[
+									4,
+									1
+								],
+								[
+									4,
+									3
+								]
+							],
+							"countdown": 2,
+							"params": {
+								"shape": "CUSTOM",
+								"wave_strength": 0.36
+							}
+						},
+						{
+							"move": "PLACE_TRAP",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								2,
+								0
+							],
+							"target_b": [
+								2,
+								0
+							],
+							"dir": [
+								0,
+								0
+							],
+							"cells": [],
+							"countdown": 1,
+							"params": {}
+						}
+					],
+					"arena_edits": [],
+					"spawns": [],
+					"cutscene": []
+				}
+			]
+		}
+	]
+}

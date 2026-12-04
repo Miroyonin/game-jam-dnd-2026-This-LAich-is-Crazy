@@ -171,15 +171,17 @@ static func build_boss_intro(arena_center_cell: Vector2i = Vector2i.ZERO) -> Arr
 	beats.append({
 		"lich": {
 			"slot": "CENTER_NORTH",
-			"emotion": "glitch",
+			"emotion": "angry",
 		},
 		"fx": {
-			"glitch": 0.55,
+			"glitch": 0.0,
 			"letterbox": true,
+			"shake": 0.0,
 		},
 		"camera": {
 			"target": "LICH",
 			"zoom_mul": 0.76,
+			"shake": 0.0,
 		},
 		"say": {
 			"speaker": "LICH",
@@ -198,10 +200,11 @@ static func build_boss_intro(arena_center_cell: Vector2i = Vector2i.ZERO) -> Arr
 		},
 		"fx": {
 			"glitch": 0.0,
+			"shake": 0.0,
 		},
 		"camera": {
 			"target": "MIDPOINT",
-			"shake": 0.30,
+			"shake": 0.0,
 		},
 		"say": {
 			"speaker": "LICH",
@@ -211,12 +214,19 @@ static func build_boss_intro(arena_center_cell: Vector2i = Vector2i.ZERO) -> Arr
 		},
 	})
 	beats.append({
+		"lich": {
+			"keep_slot": true,
+			"emotion": "idle",
+		},
 		"camera": {
 			"target": "HERO",
 			"zoom_mul": 1.0,
+			"shake": 0.0,
 		},
 		"fx": {
 			"letterbox": false,
+			"glitch": 0.0,
+			"shake": 0.0,
 		},
 		"min_duration": 0.28,
 	})

@@ -1,0 +1,303 @@
+{
+	"schema_version": 2,
+	"id": "pat_p1_colosseum",
+	"title": "Фаза 1: Колизей",
+	"biome": 3,
+	"suspend_contracts": true,
+	"player_max_hp": 5,
+	"phases": [
+		{
+			"id": "phase_1",
+			"title": "Фаза 1: Колизей",
+			"is_checkpoint": false,
+			"tear_contract_on_complete": false,
+			"keep_arena_state": true,
+			"allow_mirror_x": true,
+			"allow_mirror_y": false,
+			"camera_side": 0,
+			"camera_mode": 0,
+			"arena_mask": "WALLED_9X9",
+			"arena_width": 9,
+			"arena_height": 9,
+			"arena_walled": true,
+			"player_start": [
+				0,
+				3
+			],
+			"tiles_override": [
+				{
+					"x": -4,
+					"y": -4,
+					"tile": 1
+				},
+				{
+					"x": -3,
+					"y": -4,
+					"tile": 1
+				},
+				{
+					"x": -4,
+					"y": -3,
+					"tile": 1
+				},
+				{
+					"x": 4,
+					"y": -4,
+					"tile": 1
+				},
+				{
+					"x": 3,
+					"y": -4,
+					"tile": 1
+				},
+				{
+					"x": 4,
+					"y": -3,
+					"tile": 1
+				},
+				{
+					"x": -4,
+					"y": 4,
+					"tile": 1
+				},
+				{
+					"x": -3,
+					"y": 4,
+					"tile": 1
+				},
+				{
+					"x": -4,
+					"y": 3,
+					"tile": 1
+				},
+				{
+					"x": 4,
+					"y": 4,
+					"tile": 1
+				},
+				{
+					"x": 3,
+					"y": 4,
+					"tile": 1
+				},
+				{
+					"x": 4,
+					"y": 3,
+					"tile": 1
+				},
+				{
+					"x": -2,
+					"y": 0,
+					"tile": 2
+				},
+				{
+					"x": 2,
+					"y": 0,
+					"tile": 2
+				}
+			],
+			"initial_enemies": [],
+			"stop_condition": {
+				"type": "TURN_REACHED",
+				"target_count": 6,
+				"loop_from_turn": 2
+			},
+			"turns": [
+				{
+					"turn": 0,
+					"lich_moves": [
+						{
+							"move": "SPAWN_INCUBATOR",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								-3,
+								0
+							],
+							"target_b": [
+								-3,
+								0
+							],
+							"dir": [
+								0,
+								0
+							],
+							"cells": [],
+							"countdown": 1,
+							"params": {}
+						},
+						{
+							"move": "SPAWN_INCUBATOR",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								3,
+								0
+							],
+							"target_b": [
+								3,
+								0
+							],
+							"dir": [
+								0,
+								0
+							],
+							"cells": [],
+							"countdown": 1,
+							"params": {}
+						}
+					],
+					"arena_edits": [],
+					"spawns": [
+						{
+							"x": -2,
+							"y": -2,
+							"archetype": 0,
+							"hp": 2
+						},
+						{
+							"x": 2,
+							"y": -2,
+							"archetype": 0,
+							"hp": 2
+						}
+					],
+					"cutscene": []
+				},
+				{
+					"turn": 2,
+					"lich_moves": [
+						{
+							"move": "HAND_SLAM",
+							"target_mode": "LOCK_PLAYER",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								0,
+								0
+							],
+							"target_b": [
+								0,
+								0
+							],
+							"dir": [
+								0,
+								0
+							],
+							"cells": [],
+							"countdown": 2,
+							"params": {
+								"shape": "3X3",
+								"wave_strength": 0.36
+							}
+						}
+					],
+					"arena_edits": [],
+					"spawns": [],
+					"cutscene": []
+				},
+				{
+					"turn": 3,
+					"lich_moves": [
+						{
+							"move": "SUMMON_RARE_ENEMY",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								0,
+								-3
+							],
+							"target_b": [
+								0,
+								-3
+							],
+							"dir": [
+								0,
+								0
+							],
+							"cells": [],
+							"countdown": 2,
+							"params": {
+								"archetype": 1
+							}
+						}
+					],
+					"arena_edits": [],
+					"spawns": [],
+					"cutscene": []
+				},
+				{
+					"turn": 5,
+					"lich_moves": [
+						{
+							"move": "HAND_SLAM",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								-2,
+								1
+							],
+							"target_b": [
+								-2,
+								1
+							],
+							"dir": [
+								0,
+								0
+							],
+							"cells": [],
+							"countdown": 2,
+							"params": {
+								"shape": "3X3",
+								"wave_strength": 0.34
+							}
+						},
+						{
+							"move": "HAND_SLAM",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								2,
+								-1
+							],
+							"target_b": [
+								2,
+								-1
+							],
+							"dir": [
+								0,
+								0
+							],
+							"cells": [],
+							"countdown": 2,
+							"params": {
+								"shape": "3X3",
+								"wave_strength": 0.34
+							}
+						}
+					],
+					"arena_edits": [],
+					"spawns": [],
+					"cutscene": []
+				}
+			]
+		}
+	]
+}

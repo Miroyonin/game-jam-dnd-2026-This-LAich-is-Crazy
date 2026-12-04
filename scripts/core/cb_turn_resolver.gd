@@ -39,6 +39,19 @@ static func step_player(
 	var target: Vector2i = state.player_pos + dir
 	var player_stayed_for_tick: bool = false
 
+	if state.stage == CBTypes.Stage.BOSS_FIGHT and state.grid.has(target) and state.get_tile(target) == int(CBTypes.TileType.BOSS_STUNNED):
+		state.turn_index += 1
+		state.last_move_dir = dir
+		state.prev_player_pos = state.player_pos
+		var boss_tr: String = CBBossChoreographer.on_stunned_boss_struck(state, target, dir, events)
+		return {
+			"valid_turn": true,
+			"events": events,
+			"transition": boss_tr,
+			"new_dangerous_telegraph": false,
+			"skip_world_step": true,
+		}
+
 	# Phase 1: Player step validation (Move-Only: WALL/void/arbitrary TREE do NOT tick; active SWAP target & 0-exit softlock DO tick)
 	if not state.grid.has(target) or state.get_tile(target) == int(CBTypes.TileType.WALL):
 		events.append(CBTypes.TurnEvent.new(
@@ -684,7 +697,7 @@ static func step_world(
 				state.enemies.remove_at(ei_prune)
 
 	# Phase 2.5: v1.12.0 jam hazards (Incubator countdown & Ricochet jump)
-	if state.player_hp > 0 and state.stage == CBTypes.Stage.ON_GAME:
+	if state.player_hp > 0 and (state.stage == CBTypes.Stage.ON_GAME or state.stage == CBTypes.Stage.BOSS_FIGHT):
 		CBJamHazards.tick_hazards(state, events)
 
 	# Advance active chasm age before Phase 3 so a newly torn chasm starts at age=0
@@ -756,6 +769,7 @@ static func step_world(
 	# Contract hooks: Close-Call tempo, Counterplay (stun/CD/backfire), Abyss heal
 	if state.player_hp > 0 and state.stage == CBTypes.Stage.ON_GAME:
 		_apply_contract_turn_hooks(state, events)
+	if state.player_hp > 0 and (state.stage == CBTypes.Stage.ON_GAME or state.stage == CBTypes.Stage.BOSS_FIGHT):
 		if state.active_ricochet != null:
 			CBJamHazards.reconcile_ricochet_geometry(state, events)
 

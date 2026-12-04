@@ -15,7 +15,10 @@ const ALL_MOVES: Array[String] = [
 	"SWAP_BLOCKS", "PUSH_TREE", "SHIFT_ROW", "SYMMETRY_SHIFT",
 	"SUMMON_RARE_ENEMY", "PLACE_TRAP",
 	"TEAR_ARENA", "CUSTOM_TEAR", "COMPRESS_ARENA", "SPLIT_TEAR",
+	"SPAWN_RICOCHET", "SPAWN_INCUBATOR",
 ]
+const TARGET_MODES: Array[String] = ["ABSOLUTE", "LOCK_PLAYER"]
+const MODE_PATHS: Array[String] = ["res://data/boss_patterns/pat_custom.json", "res://data/encounters/custom_boss.json"]
 const MASKS: Array[String] = ["WALLED_9X9", "SHRUNK_5X5", "CROSS_4", "CORRIDOR", "OPEN_9X9", "CUSTOM_RECT"]
 const STOP_TYPES: Array[String] = ["TURN_REACHED", "BEACONS_CLAIMED", "ALL_ENEMIES_DEAD", "AVATAR_STRUCK"]
 const DIR_OPTIONS: Array[Dictionary] = [
@@ -79,6 +82,7 @@ var _layer_containers: Array[Control] = []
 var _id_edit: LineEdit = null
 var _title_edit: LineEdit = null
 var _biome_opt: OptionButton = null
+var _mode_opt: OptionButton = null
 var _path_edit: LineEdit = null
 var _play_btn: Button = null
 var _status_lbl: Label = null
@@ -89,6 +93,9 @@ var _stop_count_spin: SpinBox = null
 var _loop_turn_spin: SpinBox = null
 var _checkpoint_chk: CheckBox = null
 var _tear_chk: CheckBox = null
+var _keep_arena_chk: CheckBox = null
+var _allow_mirror_x_chk: CheckBox = null
+var _allow_mirror_y_chk: CheckBox = null
 var _camera_side_opt: OptionButton = null
 var _camera_mode_opt: OptionButton = null
 
@@ -107,6 +114,9 @@ var _morph_walled_chk: CheckBox = null
 var _morph_cd_spin: SpinBox = null
 
 var _move_opt: OptionButton = null
+var _target_mode_opt: OptionButton = null
+var _offset_x_spin: SpinBox = null
+var _offset_y_spin: SpinBox = null
 var _cd_spin: SpinBox = null
 var _dir_opt: OptionButton = null
 var _dist_spin: SpinBox = null
@@ -135,12 +145,18 @@ var _cutscene_cam_mode_opt: OptionButton = null
 var _cutscene_list_box: VBoxContainer = null
 var _timeline_box: HBoxContainer = null
 
+var _playlist_phase_opt: OptionButton = null
+var _playlist_test_btn: Button = null
+var _playlist_state: CBWorldState = null
+var _is_playlist_testing: bool = false
+
 
 func _ready() -> void:
 	_resolve_children()
 	_connect_signals()
 	_build_studio_ui()
 	_load_preset_into_studio(CBEncounterPreset.create_default_template())
+	_on_mode_selected(_mode_opt.selected)
 	set_layer(StudioLayer.TERRAIN)
 
 
@@ -152,6 +168,7 @@ func _exit_tree() -> void:
 		_arena_view.kill_all_tweens()
 	if _stage_director != null and _stage_director.is_playing():
 		_stage_director.abort_sequence()
+	stop_playlist_test()
 
 
 func _resolve_children() -> void:
@@ -226,10 +243,16 @@ func _connect_signals() -> void:
 		_stage_director.sequence_finished.connect(_on_director_finished)
 	if not _stage_director.lich_pose_requested.is_connected(_on_director_lich_pose):
 		_stage_director.lich_pose_requested.connect(_on_director_lich_pose)
+	if not _stage_director.lich_jaw_pulse_requested.is_connected(_lich_presence.pulse_jaw):
+		_stage_director.lich_jaw_pulse_requested.connect(_lich_presence.pulse_jaw)
 	if not _stage_director.camera_side_requested.is_connected(_on_director_camera_side):
 		_stage_director.camera_side_requested.connect(_on_director_camera_side)
 	if not _stage_director.camera_mode_requested.is_connected(_on_director_camera_mode):
 		_stage_director.camera_mode_requested.connect(_on_director_camera_mode)
+	if not _stage_director.camera_direct_requested.is_connected(_on_director_camera_direct):
+		_stage_director.camera_direct_requested.connect(_on_director_camera_direct)
+	if not _stage_director.camera_release_requested.is_connected(_on_director_camera_release):
+		_stage_director.camera_release_requested.connect(_on_director_camera_release)
 	_input_gateway.external_blocked = true
 
 
@@ -282,9 +305,16 @@ func _build_studio_ui() -> void:
 	)
 	top_h.add_child(_biome_opt)
 
+	_mode_opt = OptionButton.new()
+	_mode_opt.add_item("Паттерн (data/boss_patterns/)")
+	_mode_opt.add_item("Пресет (data/encounters/)")
+	_mode_opt.select(0)
+	_mode_opt.item_selected.connect(_on_mode_selected)
+	top_h.add_child(_mode_opt)
+
 	_path_edit = LineEdit.new()
 	_path_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_path_edit.text = "res://data/encounters/custom_boss.json"
+	_path_edit.text = MODE_PATHS[0]
 	top_h.add_child(_path_edit)
 
 	_add_btn(top_h, "Новый", func() -> void: _load_preset_into_studio(CBEncounterPreset.create_default_template()))
@@ -296,6 +326,17 @@ func _build_studio_ui() -> void:
 	_play_btn.text = "▶ Тест"
 	_play_btn.pressed.connect(toggle_playtest)
 	top_h.add_child(_play_btn)
+
+	_playlist_phase_opt = OptionButton.new()
+	for p_idx: int in range(1, 6):
+		_playlist_phase_opt.add_item("Фаза %d" % p_idx)
+	_playlist_phase_opt.custom_minimum_size = Vector2(82, 0)
+	top_h.add_child(_playlist_phase_opt)
+
+	_playlist_test_btn = Button.new()
+	_playlist_test_btn.text = "▶ Тест плейлиста"
+	_playlist_test_btn.pressed.connect(_on_test_playlist)
+	top_h.add_child(_playlist_test_btn)
 
 	_status_lbl = Label.new()
 	_status_lbl.text = "Готов"
@@ -358,6 +399,24 @@ func _build_studio_ui() -> void:
 	_tear_chk.text = "Разрыв"
 	_tear_chk.toggled.connect(func(on: bool) -> void: _cur_phase()["tear_contract_on_complete"] = on)
 	ph_h.add_child(_tear_chk)
+
+	_keep_arena_chk = CheckBox.new()
+	_keep_arena_chk.text = "keep_arena_state"
+	_keep_arena_chk.toggled.connect(func(on: bool) -> void:
+		_cur_phase()["keep_arena_state"] = on
+		call_deferred("_refresh_preview")
+	)
+	ph_h.add_child(_keep_arena_chk)
+
+	_allow_mirror_x_chk = CheckBox.new()
+	_allow_mirror_x_chk.text = "allow_mirror_x"
+	_allow_mirror_x_chk.toggled.connect(func(on: bool) -> void: _cur_phase()["allow_mirror_x"] = on)
+	ph_h.add_child(_allow_mirror_x_chk)
+
+	_allow_mirror_y_chk = CheckBox.new()
+	_allow_mirror_y_chk.text = "allow_mirror_y"
+	_allow_mirror_y_chk.toggled.connect(func(on: bool) -> void: _cur_phase()["allow_mirror_y"] = on)
+	ph_h.add_child(_allow_mirror_y_chk)
 
 	_camera_side_opt = OptionButton.new()
 	for cs_name: String in CAMERA_SIDE_NAMES:
@@ -707,6 +766,30 @@ func _build_attacks_layer(host: Control) -> Control:
 	)
 	vb.add_child(_move_opt)
 
+	var target_row := HBoxContainer.new()
+	target_row.add_theme_constant_override("separation", 6)
+	vb.add_child(target_row)
+	_target_mode_opt = OptionButton.new()
+	for tm: String in TARGET_MODES:
+		_target_mode_opt.add_item("Target: " + tm)
+	_target_mode_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_target_mode_opt.item_selected.connect(func(_i: int) -> void: _refresh_draft_overlay())
+	target_row.add_child(_target_mode_opt)
+	_offset_x_spin = SpinBox.new()
+	_offset_x_spin.min_value = -12
+	_offset_x_spin.max_value = 12
+	_offset_x_spin.prefix = "off_x:"
+	_offset_x_spin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_offset_x_spin.value_changed.connect(func(_v: float) -> void: _refresh_draft_overlay())
+	target_row.add_child(_offset_x_spin)
+	_offset_y_spin = SpinBox.new()
+	_offset_y_spin.min_value = -12
+	_offset_y_spin.max_value = 12
+	_offset_y_spin.prefix = "off_y:"
+	_offset_y_spin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_offset_y_spin.value_changed.connect(func(_v: float) -> void: _refresh_draft_overlay())
+	target_row.add_child(_offset_y_spin)
+
 	_pick_row_ab = HBoxContainer.new()
 	vb.add_child(_pick_row_ab)
 	_pick_btn_a = _add_btn(_pick_row_ab, "Клик=Объект A", func() -> void:
@@ -841,7 +924,7 @@ func _build_cutscene_layer(host: Control) -> Control:
 		call_deferred("_refresh_ui_lists")
 	)
 	_add_btn(vb, "+ Камера: Лич", func() -> void:
-		(CBEncounterPreset.ensure_turn_entry(_cur_phase(), _cur_turn_idx)["cutscene"] as Array).append(CBScriptedSequence.step_camera("LICH", 0.86, 0.35))
+		(CBEncounterPreset.ensure_turn_entry(_cur_phase(), _cur_turn_idx)["cutscene"] as Array).append(CBScriptedSequence.step_camera("LICH", 0.68, 0.4))
 		call_deferred("_refresh_ui_lists")
 	)
 	_add_btn(vb, "+ Камера: Сброс", func() -> void:
@@ -903,7 +986,7 @@ func _update_ability_inspector_visibility() -> void:
 	if _move_opt == null:
 		return
 	var mv: String = ALL_MOVES[_move_opt.selected]
-	var is_center: bool = mv in ["HAND_SLAM", "PLACE_TRAP", "SUMMON_RARE_ENEMY"]
+	var is_center: bool = mv in ["HAND_SLAM", "PLACE_TRAP", "SUMMON_RARE_ENEMY", "SPAWN_RICOCHET", "SPAWN_INCUBATOR"]
 	var is_custom_paint: bool = (mv == "CUSTOM_TEAR") or (mv == "HAND_SLAM" and SHAPES[_shape_opt.selected] == "CUSTOM")
 	var is_line: bool = mv in ["SWAP_BLOCKS", "PUSH_TREE", "STONE_BARRAGE", "SHIFT_ROW", "SYMMETRY_SHIFT", "TEAR_ARENA", "SPLIT_TEAR", "COMPRESS_ARENA"]
 
@@ -1156,6 +1239,21 @@ func _sync_line_ab_to_dir_and_dist() -> void:
 		_dist_spin.value = clampi(CBTypes.manhattan(_picked_a, _picked_b), 1, 12)
 
 
+func _is_lock_target_mode() -> bool:
+	if _target_mode_opt == null:
+		return false
+	return TARGET_MODES[clampi(_target_mode_opt.selected, 0, TARGET_MODES.size() - 1)] == "LOCK_PLAYER"
+
+
+func _lock_preview_target() -> Vector2i:
+	var off := Vector2i(int(_offset_x_spin.value) if _offset_x_spin != null else 0, int(_offset_y_spin.value) if _offset_y_spin != null else 0)
+	var ps: Variant = _cur_phase().get("player_start", [0, 0])
+	if ps is Array and (ps as Array).size() >= 2:
+		var pa: Array = ps as Array
+		return Vector2i(int(pa[0]), int(pa[1])) + off
+	return off
+
+
 func _refresh_draft_overlay() -> void:
 	if _draft_overlay_root == null:
 		return
@@ -1172,12 +1270,16 @@ func _refresh_draft_overlay() -> void:
 	if _active_layer != StudioLayer.ATTACKS or _move_opt == null:
 		return
 	var mv: String = ALL_MOVES[_move_opt.selected]
+	var is_lock: bool = _is_lock_target_mode()
+	var anchor: Vector2i = _lock_preview_target() if is_lock else _picked_a
 	var is_custom_paint: bool = (mv == "CUSTOM_TEAR") or (mv == "HAND_SLAM" and SHAPES[_shape_opt.selected] == "CUSTOM")
 	if is_custom_paint:
 		var mk_kind: String = "TEAR" if mv == "CUSTOM_TEAR" else "BOSS_SLAM_DANGER"
 		for c: Vector2i in _picked_cells:
+			var shifted: Vector2i = c + (anchor - _picked_a) if is_lock else c
 			var mc: Node3D = CBMeshFactory.create_telegraph_marker(mk_kind)
-			mc.position = CBMeshFactory.tile_to_world(c, 0.065)
+			mc.position = CBMeshFactory.tile_to_world(shifted, 0.065)
+			mc.set_meta("preview_lock", is_lock)
 			_draft_overlay_root.add_child(mc)
 		return
 	var is_line: bool = mv in ["SWAP_BLOCKS", "PUSH_TREE", "STONE_BARRAGE", "SHIFT_ROW", "SYMMETRY_SHIFT", "TEAR_ARENA", "SPLIT_TEAR", "COMPRESS_ARENA"]
@@ -1186,19 +1288,29 @@ func _refresh_draft_overlay() -> void:
 		var dir_v := Vector2i(int(d_arr[0]), int(d_arr[1]))
 		var steps: int = maxi(1, CBTypes.manhattan(_picked_a, _picked_b))
 		var step_v := Vector2i(signi(_picked_b.x - _picked_a.x), 0) if absi(_picked_b.x - _picked_a.x) >= absi(_picked_b.y - _picked_a.y) else Vector2i(0, signi(_picked_b.y - _picked_a.y))
+		var line_end: Vector2i = anchor + (_picked_b - _picked_a)
 		if _picked_a == _picked_b:
 			var ma: Node3D = CBMeshFactory.create_telegraph_marker("SWAP", dir_v)
-			ma.position = CBMeshFactory.tile_to_world(_picked_a, 0.065)
+			ma.position = CBMeshFactory.tile_to_world(anchor, 0.065)
+			ma.set_meta("preview_lock", is_lock)
 			_draft_overlay_root.add_child(ma)
 		else:
-			var cur: Vector2i = _picked_a
+			var cur: Vector2i = anchor
 			for _i: int in range(mini(steps + 1, 20)):
 				var ml: Node3D = CBMeshFactory.create_telegraph_marker("SHIFT_SAFE" if mv != "TEAR_ARENA" and mv != "SPLIT_TEAR" else "TEAR", step_v)
 				ml.position = CBMeshFactory.tile_to_world(cur, 0.065)
+				ml.set_meta("preview_lock", is_lock)
 				_draft_overlay_root.add_child(ml)
-				if cur == _picked_b:
+				if cur == line_end:
 					break
 				cur += step_v
+		return
+	var is_center: bool = mv in ["HAND_SLAM", "PLACE_TRAP", "SUMMON_RARE_ENEMY", "SPAWN_RICOCHET", "SPAWN_INCUBATOR"]
+	if is_center:
+		var mc_c: Node3D = CBMeshFactory.create_telegraph_marker("BOSS_WARN_2")
+		mc_c.position = CBMeshFactory.tile_to_world(anchor, 0.065)
+		mc_c.set_meta("preview_lock", is_lock)
+		_draft_overlay_root.add_child(mc_c)
 
 
 func _add_or_update_terrain_morph() -> void:
@@ -1245,10 +1357,16 @@ func _remove_terrain_morph() -> void:
 func _on_add_lich_move() -> void:
 	var mv_str: String = ALL_MOVES[_move_opt.selected]
 	var d_arr: Array = DIR_OPTIONS[_dir_opt.selected]["dir"] as Array
+	var target_mode: String = TARGET_MODES[clampi(_target_mode_opt.selected, 0, TARGET_MODES.size() - 1)] if _target_mode_opt != null else "ABSOLUTE"
+	var off := Vector2i(int(_offset_x_spin.value) if _offset_x_spin != null else 0, int(_offset_y_spin.value) if _offset_y_spin != null else 0)
+	var is_lock: bool = target_mode == "LOCK_PLAYER"
+	var ta: Vector2i = _lock_preview_target() if is_lock else _picked_a
+	var tb: Vector2i = ta + (_picked_b - _picked_a) if is_lock else _picked_b
 	var cells_arr: Array = []
 	if mv_str == "CUSTOM_TEAR" or (mv_str == "HAND_SLAM" and SHAPES[_shape_opt.selected] == "CUSTOM"):
 		for c: Vector2i in _picked_cells:
-			cells_arr.append([c.x, c.y])
+			var shifted: Vector2i = c + (ta - _picked_a) if is_lock else c
+			cells_arr.append([shifted.x, shifted.y])
 	var pat_names: Array[String] = ["UNIFORM", "SHEAR", "SPLIT"]
 	var pull_side_str: String = "POS" if (int(d_arr[0]) < 0 or int(d_arr[1]) < 0) else "NEG"
 	var params: Dictionary = {
@@ -1268,8 +1386,10 @@ func _on_add_lich_move() -> void:
 	}
 	var md: Dictionary = {
 		"move": mv_str,
-		"target_a": [_picked_a.x, _picked_a.y],
-		"target_b": [_picked_b.x, _picked_b.y],
+		"target_mode": target_mode,
+		"offset": [off.x, off.y],
+		"target_a": [ta.x, ta.y],
+		"target_b": [tb.x, tb.y],
 		"dir": d_arr,
 		"cells": cells_arr,
 		"countdown": int(_cd_spin.value),
@@ -1388,7 +1508,9 @@ func _on_director_finished(_seq_id: String) -> void:
 
 
 func _on_director_lich_pose(pose: String, _target: Variant) -> void:
-	if pose == "ACTION_GESTURE":
+	if pose == "DRAMATIC_RAISE":
+		_lich_presence.play_dramatic_raise_pose()
+	elif pose == "ACTION_GESTURE":
 		_lich_presence.play_action_gesture()
 	elif pose == "SWEEP_ARC":
 		_lich_presence.play_sweep_pose()
@@ -1411,6 +1533,48 @@ func _on_director_camera_mode(mode: int) -> void:
 	if _is_playtesting:
 		_play_state.camera_mode = _studio_camera_mode
 		_frame_studio_camera(_play_state, false)
+
+
+func _on_director_camera_direct(target: Variant, zoom_mul: float, duration: float) -> void:
+	if _camera == null:
+		return
+	var st: CBWorldState = _play_state if _is_playtesting else player.build_preview_state(_cur_phase_idx, _cur_turn_idx)
+	var span_x: float = float(st.board_max.x - st.board_min.x + 1)
+	var span_y: float = float(st.board_max.y - st.board_min.y + 4)
+	var base_size: float = 12.2 if (_is_playtesting and _studio_camera_mode == int(CBTypes.CameraMode.FOLLOW_HERO)) else maxf(13.0, maxf(span_x / 1.15, (span_y + 3.0) * 0.95))
+	var target_size: float = clampf(base_size * clampf(zoom_mul, 0.4, 1.35), 5.5, 22.0)
+
+	var focus_world: Vector3 = Vector3(_studio_camera_anchor.x, 0.0, _studio_camera_anchor.y)
+	if target is String and String(target) == "LICH" and _lich_presence != null:
+		focus_world = _lich_presence.get_face_anchor_world_pos()
+	elif target is String and String(target) == "HERO":
+		focus_world = CBMeshFactory.tile_to_world(st.player_pos, 0.5)
+	elif target is Vector2i:
+		focus_world = CBMeshFactory.tile_to_world(target as Vector2i, 0.0)
+	elif target is Vector3:
+		focus_world = target as Vector3
+
+	var target_pos: Vector3 = focus_world + _camera.transform.basis.z * 24.0
+	if _camera_orbit_tween != null and is_instance_valid(_camera_orbit_tween):
+		_camera_orbit_tween.kill()
+		_camera_orbit_tween = null
+	if duration <= 0.0 or not is_inside_tree():
+		_camera.size = target_size
+		if _camera.is_inside_tree():
+			_camera.global_position = target_pos
+		else:
+			_camera.position = target_pos
+		return
+	_camera_orbit_tween = create_tween().set_parallel(true)
+	_camera_orbit_tween.tween_property(_camera, "global_position" if _camera.is_inside_tree() else "position", target_pos, duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	_camera_orbit_tween.tween_property(_camera, "size", target_size, duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+
+
+func _on_director_camera_release(duration: float) -> void:
+	if _camera == null:
+		return
+	var st: CBWorldState = _play_state if _is_playtesting else player.build_preview_state(_cur_phase_idx, _cur_turn_idx)
+	_frame_studio_camera(st, duration <= 0.0)
 
 
 func _compute_studio_anchor(st: CBWorldState, immediate: bool) -> Vector2:
@@ -1474,6 +1638,8 @@ func set_studio_camera_side(side: int, duration: float = 0.35) -> void:
 
 func _apply_studio_camera_yaw(yaw_deg: float, st: CBWorldState) -> void:
 	_studio_camera_yaw_deg = yaw_deg
+	if _arena_view != null:
+		_arena_view.set_camera_orbit(_studio_camera_side, yaw_deg)
 	if _camera == null:
 		return
 	_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
@@ -1489,7 +1655,66 @@ func _apply_studio_camera_yaw(yaw_deg: float, st: CBWorldState) -> void:
 		_camera.position = cam_pos
 
 
+func _on_mode_selected(idx: int) -> void:
+	var pattern_mode: bool = idx == 0
+	preset.schema_version = 2 if pattern_mode else 1
+	if _path_edit != null:
+		_path_edit.text = MODE_PATHS[clampi(idx, 0, MODE_PATHS.size() - 1)]
+	if _status_lbl != null:
+		_status_lbl.text = "Паттерн v2" if pattern_mode else "Пресет v1"
+
+
+func start_playlist_test(start_phase: int = 1) -> void:
+	stop_playlist_test()
+	_playlist_state = CBWorldState.new()
+	_playlist_state.stage = CBTypes.Stage.BOSS_FIGHT
+	_playlist_state.biome = CBTypes.Biome.BOSS_SANCTUM
+	_playlist_state.player_max_hp = preset.player_max_hp
+	_playlist_state.player_hp = preset.player_max_hp
+	CBBossPlaylistPlayer.setup_phase(_playlist_state, clampi(start_phase, 1, 5))
+	_is_playlist_testing = true
+	if _playlist_test_btn != null:
+		_playlist_test_btn.text = "■ Стоп плейлиста"
+	_refresh_playlist_status()
+
+
+func stop_playlist_test() -> void:
+	_is_playlist_testing = false
+	_playlist_state = null
+	if _playlist_test_btn != null:
+		_playlist_test_btn.text = "▶ Тест плейлиста"
+
+
+func _on_test_playlist() -> void:
+	if _is_playlist_testing:
+		stop_playlist_test()
+		if _status_lbl != null:
+			_status_lbl.text = "Плейлист остановлен"
+	else:
+		var start_phase: int = (_playlist_phase_opt.selected + 1) if _playlist_phase_opt != null else 1
+		start_playlist_test(start_phase)
+
+
+func _refresh_playlist_status() -> void:
+	if _playlist_state == null or _status_lbl == null:
+		return
+	var s: Dictionary = CBBossPlaylistPlayer.get_status_summary(_playlist_state)
+	var mirror := "x=%s y=%s" % [
+		str(bool(s.get("mirror_x", false))).to_lower(),
+		str(bool(s.get("mirror_y", false))).to_lower(),
+	]
+	_status_lbl.text = "Плейлист Ф%d | pattern_id=%s | repeat=%s | mirror=%s | adaptive_cd=%d" % [
+		int(s.get("phase", 1)),
+		String(s.get("pattern_id", "")),
+		String(s.get("repeat_mode", "")),
+		mirror,
+		int(s.get("adaptive_cd", 0)),
+	]
+
+
 func _on_save_json() -> void:
+	if _mode_opt != null:
+		preset.schema_version = 2 if _mode_opt.selected == 0 else 1
 	var err: Error = preset.save_to_file(_path_edit.text.strip_edges())
 	_status_lbl.text = "Сохранено!" if err == OK else ("Ошибка: %d" % int(err))
 
@@ -1560,6 +1785,12 @@ func _refresh_preview() -> void:
 	_loop_turn_spin.set_value_no_signal(float(sc.get("loop_from_turn", 0)))
 	_checkpoint_chk.set_pressed_no_signal(bool(ph.get("is_checkpoint", false)))
 	_tear_chk.set_pressed_no_signal(bool(ph.get("tear_contract_on_complete", false)))
+	if _keep_arena_chk != null:
+		_keep_arena_chk.set_pressed_no_signal(bool(ph.get("keep_arena_state", false)))
+	if _allow_mirror_x_chk != null:
+		_allow_mirror_x_chk.set_pressed_no_signal(bool(ph.get("allow_mirror_x", false)))
+	if _allow_mirror_y_chk != null:
+		_allow_mirror_y_chk.set_pressed_no_signal(bool(ph.get("allow_mirror_y", false)))
 	var cam_side_val: int = posmod(int(ph.get("camera_side", 0)), 4)
 	if _camera_side_opt != null:
 		_camera_side_opt.select(cam_side_val)

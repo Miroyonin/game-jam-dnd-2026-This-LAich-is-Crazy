@@ -1,0 +1,133 @@
+{
+	"schema_version": 2,
+	"id": "pat_p5_fading_coda",
+	"title": "Фаза 5: Кода угасания",
+	"biome": 3,
+	"suspend_contracts": true,
+	"player_max_hp": 5,
+	"phases": [
+		{
+			"id": "phase_1",
+			"title": "Фаза 5: Кода угасания",
+			"is_checkpoint": false,
+			"tear_contract_on_complete": false,
+			"keep_arena_state": true,
+			"allow_mirror_x": false,
+			"allow_mirror_y": false,
+			"camera_side": 0,
+			"camera_mode": 0,
+			"arena_mask": "OPEN_9X9",
+			"arena_width": 9,
+			"arena_height": 9,
+			"arena_walled": true,
+			"player_start": [
+				0,
+				2
+			],
+			"tiles_override": [
+				{
+					"x": -3,
+					"y": -3,
+					"tile": 2
+				},
+				{
+					"x": 3,
+					"y": -3,
+					"tile": 2
+				},
+				{
+					"x": -3,
+					"y": 3,
+					"tile": 2
+				},
+				{
+					"x": 3,
+					"y": 3,
+					"tile": 2
+				}
+			],
+			"initial_enemies": [],
+			"stop_condition": {
+				"type": "TURN_REACHED",
+				"target_count": 4,
+				"loop_from_turn": 0
+			},
+			"turns": [
+				{
+					"turn": 0,
+					"lich_moves": [
+						{
+							"move": "HAND_SLAM",
+							"target_mode": "LOCK_PLAYER",
+							"offset": [
+								2,
+								0
+							],
+							"target_a": [
+								2,
+								0
+							],
+							"target_b": [
+								2,
+								0
+							],
+							"dir": [
+								0,
+								0
+							],
+							"cells": [],
+							"countdown": 3,
+							"params": {
+								"shape": "1X1",
+								"wave_strength": 0.08
+							}
+						}
+					],
+					"arena_edits": [],
+					"spawns": [],
+					"cutscene": []
+				},
+				{
+					"turn": 1,
+					"lich_moves": [
+						{
+							"move": "STONE_BARRAGE",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								0,
+								-4
+							],
+							"target_b": [
+								0,
+								-3
+							],
+							"dir": [
+								0,
+								1
+							],
+							"cells": [],
+							"countdown": 2,
+							"params": {
+								"max_slide": 1
+							}
+						}
+					],
+					"arena_edits": [],
+					"spawns": [],
+					"cutscene": []
+				},
+				{
+					"turn": 3,
+					"lich_moves": [],
+					"arena_edits": [],
+					"spawns": [],
+					"cutscene": []
+				}
+			]
+		}
+	]
+}

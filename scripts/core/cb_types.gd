@@ -71,6 +71,7 @@ enum TileType {
 	FUTURE_PEDESTAL_SLOT,
 	SPIKE_TRAP,
 	BOSS_BEACON = 12,
+	BOSS_STUNNED = 13,
 }
 
 enum LichMove {
@@ -168,6 +169,8 @@ enum EventType {
 	INCUBATOR_SPAWNED,
 	INCUBATOR_CRUSHED,
 	INCUBATOR_HATCHED,
+	BOSS_STUN_DROPPED,
+	BOSS_TEAR_PROMPT,
 }
 
 static var DIRS: Array[Vector2i] = [
@@ -248,6 +251,10 @@ static func move_name(move: LichMove) -> String:
 			return "SYMMETRY_SHIFT"
 		LichMove.CUSTOM_TEAR:
 			return "CUSTOM_TEAR"
+		LichMove.SPAWN_RICOCHET:
+			return "SPAWN_RICOCHET"
+		LichMove.SPAWN_INCUBATOR:
+			return "SPAWN_INCUBATOR"
 		_:
 			return "NONE"
 

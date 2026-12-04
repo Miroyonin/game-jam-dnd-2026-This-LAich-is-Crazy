@@ -1,0 +1,434 @@
+{
+	"schema_version": 2,
+	"id": "pat_p5_desperate_barrage",
+	"title": "Фаза 5: Последний шквал",
+	"biome": 3,
+	"suspend_contracts": true,
+	"player_max_hp": 5,
+	"phases": [
+		{
+			"id": "phase_1",
+			"title": "Фаза 5: Последний шквал",
+			"is_checkpoint": false,
+			"tear_contract_on_complete": false,
+			"keep_arena_state": true,
+			"allow_mirror_x": false,
+			"allow_mirror_y": false,
+			"camera_side": 0,
+			"camera_mode": 0,
+			"arena_mask": "OPEN_9X9",
+			"arena_width": 9,
+			"arena_height": 9,
+			"arena_walled": true,
+			"player_start": [
+				0,
+				2
+			],
+			"tiles_override": [
+				{
+					"x": -3,
+					"y": -3,
+					"tile": 2
+				},
+				{
+					"x": 3,
+					"y": -3,
+					"tile": 2
+				},
+				{
+					"x": -3,
+					"y": 3,
+					"tile": 2
+				},
+				{
+					"x": 3,
+					"y": 3,
+					"tile": 2
+				}
+			],
+			"initial_enemies": [],
+			"stop_condition": {
+				"type": "TURN_REACHED",
+				"target_count": 8,
+				"loop_from_turn": 0
+			},
+			"turns": [
+				{
+					"turn": 0,
+					"lich_moves": [
+						{
+							"move": "STONE_BARRAGE",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								0,
+								-4
+							],
+							"target_b": [
+								0,
+								4
+							],
+							"dir": [
+								0,
+								1
+							],
+							"cells": [],
+							"countdown": 2,
+							"params": {
+								"max_slide": 9
+							}
+						},
+						{
+							"move": "STONE_BARRAGE",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								-4,
+								2
+							],
+							"target_b": [
+								4,
+								2
+							],
+							"dir": [
+								1,
+								0
+							],
+							"cells": [],
+							"countdown": 2,
+							"params": {
+								"max_slide": 9
+							}
+						},
+						{
+							"move": "SWAP_BLOCKS",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								-3,
+								-3
+							],
+							"target_b": [
+								-1,
+								2
+							],
+							"dir": [
+								0,
+								0
+							],
+							"cells": [],
+							"countdown": 1,
+							"params": {}
+						}
+					],
+					"arena_edits": [],
+					"spawns": [],
+					"cutscene": []
+				},
+				{
+					"turn": 2,
+					"lich_moves": [
+						{
+							"move": "STONE_BARRAGE",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								4,
+								-1
+							],
+							"target_b": [
+								-4,
+								-1
+							],
+							"dir": [
+								-1,
+								0
+							],
+							"cells": [],
+							"countdown": 2,
+							"params": {
+								"max_slide": 9
+							}
+						},
+						{
+							"move": "STONE_BARRAGE",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								-4,
+								1
+							],
+							"target_b": [
+								4,
+								1
+							],
+							"dir": [
+								1,
+								0
+							],
+							"cells": [],
+							"countdown": 2,
+							"params": {
+								"max_slide": 9
+							}
+						},
+						{
+							"move": "SWAP_BLOCKS",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								3,
+								-3
+							],
+							"target_b": [
+								0,
+								0
+							],
+							"dir": [
+								0,
+								0
+							],
+							"cells": [],
+							"countdown": 1,
+							"params": {}
+						}
+					],
+					"arena_edits": [],
+					"spawns": [],
+					"cutscene": []
+				},
+				{
+					"turn": 4,
+					"lich_moves": [
+						{
+							"move": "STONE_BARRAGE",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								-2,
+								-4
+							],
+							"target_b": [
+								-2,
+								4
+							],
+							"dir": [
+								0,
+								1
+							],
+							"cells": [],
+							"countdown": 2,
+							"params": {
+								"max_slide": 9
+							}
+						},
+						{
+							"move": "STONE_BARRAGE",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								2,
+								-4
+							],
+							"target_b": [
+								2,
+								4
+							],
+							"dir": [
+								0,
+								1
+							],
+							"cells": [],
+							"countdown": 2,
+							"params": {
+								"max_slide": 9
+							}
+						},
+						{
+							"move": "SWAP_BLOCKS",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								-3,
+								3
+							],
+							"target_b": [
+								0,
+								1
+							],
+							"dir": [
+								0,
+								0
+							],
+							"cells": [],
+							"countdown": 1,
+							"params": {}
+						},
+						{
+							"move": "HAND_SLAM",
+							"target_mode": "LOCK_PLAYER",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								0,
+								0
+							],
+							"target_b": [
+								0,
+								0
+							],
+							"dir": [
+								0,
+								0
+							],
+							"cells": [],
+							"countdown": 2,
+							"params": {
+								"shape": "3X3",
+								"wave_strength": 0.36
+							}
+						}
+					],
+					"arena_edits": [],
+					"spawns": [],
+					"cutscene": []
+				},
+				{
+					"turn": 6,
+					"lich_moves": [
+						{
+							"move": "STONE_BARRAGE",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								-4,
+								-2
+							],
+							"target_b": [
+								4,
+								-2
+							],
+							"dir": [
+								1,
+								0
+							],
+							"cells": [],
+							"countdown": 2,
+							"params": {
+								"max_slide": 9
+							}
+						},
+						{
+							"move": "STONE_BARRAGE",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								4,
+								0
+							],
+							"target_b": [
+								-4,
+								0
+							],
+							"dir": [
+								-1,
+								0
+							],
+							"cells": [],
+							"countdown": 2,
+							"params": {
+								"max_slide": 9
+							}
+						},
+						{
+							"move": "STONE_BARRAGE",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								-4,
+								2
+							],
+							"target_b": [
+								4,
+								2
+							],
+							"dir": [
+								1,
+								0
+							],
+							"cells": [],
+							"countdown": 2,
+							"params": {
+								"max_slide": 9
+							}
+						},
+						{
+							"move": "SWAP_BLOCKS",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								3,
+								3
+							],
+							"target_b": [
+								1,
+								-1
+							],
+							"dir": [
+								0,
+								0
+							],
+							"cells": [],
+							"countdown": 1,
+							"params": {}
+						}
+					],
+					"arena_edits": [],
+					"spawns": [],
+					"cutscene": []
+				}
+			]
+		}
+	]
+}

@@ -1,0 +1,677 @@
+{
+	"schema_version": 2,
+	"id": "pat_p2_mill_rhythm",
+	"title": "Фаза 2: Костяная мельница (Ритм)",
+	"biome": 3,
+	"suspend_contracts": true,
+	"player_max_hp": 5,
+	"phases": [
+		{
+			"id": "phase_1",
+			"title": "Фаза 2: Костяная мельница (Ритм)",
+			"is_checkpoint": false,
+			"tear_contract_on_complete": false,
+			"keep_arena_state": true,
+			"allow_mirror_x": true,
+			"allow_mirror_y": true,
+			"camera_side": 0,
+			"camera_mode": 0,
+			"arena_mask": "CUSTOM_RECT",
+			"arena_width": 9,
+			"arena_height": 3,
+			"arena_walled": false,
+			"player_start": [
+				0,
+				0
+			],
+			"tiles_override": [
+				{
+					"x": -4,
+					"y": -1,
+					"tile": 2
+				},
+				{
+					"x": -1,
+					"y": -1,
+					"tile": 2
+				},
+				{
+					"x": 4,
+					"y": 1,
+					"tile": 2
+				},
+				{
+					"x": 1,
+					"y": 1,
+					"tile": 2
+				}
+			],
+			"initial_enemies": [],
+			"stop_condition": {
+				"type": "TURN_REACHED",
+				"target_count": 6,
+				"loop_from_turn": 0
+			},
+			"turns": [
+				{
+					"turn": 0,
+					"lich_moves": [
+						{
+							"move": "SHIFT_ROW",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								0,
+								-1
+							],
+							"target_b": [
+								4,
+								-1
+							],
+							"dir": [
+								1,
+								0
+							],
+							"cells": [],
+							"countdown": 1,
+							"params": {
+								"width": 1,
+								"distance": 1,
+								"carry_actors": false,
+								"pattern": "UNIFORM",
+								"sign": 1,
+								"center_line": -1,
+								"lane_lines": [
+									-1
+								],
+								"require_interesting": false,
+								"respect_repeat_guard": false
+							}
+						},
+						{
+							"move": "SHIFT_ROW",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								0,
+								1
+							],
+							"target_b": [
+								-4,
+								1
+							],
+							"dir": [
+								-1,
+								0
+							],
+							"cells": [],
+							"countdown": 1,
+							"params": {
+								"width": 1,
+								"distance": 1,
+								"carry_actors": false,
+								"pattern": "UNIFORM",
+								"sign": -1,
+								"center_line": 1,
+								"lane_lines": [
+									1
+								],
+								"require_interesting": false,
+								"respect_repeat_guard": false
+							}
+						}
+					],
+					"arena_edits": [],
+					"spawns": [],
+					"cutscene": []
+				},
+				{
+					"turn": 1,
+					"lich_moves": [
+						{
+							"move": "SHIFT_ROW",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								0,
+								-1
+							],
+							"target_b": [
+								4,
+								-1
+							],
+							"dir": [
+								1,
+								0
+							],
+							"cells": [],
+							"countdown": 1,
+							"params": {
+								"width": 1,
+								"distance": 1,
+								"carry_actors": false,
+								"pattern": "UNIFORM",
+								"sign": 1,
+								"center_line": -1,
+								"lane_lines": [
+									-1
+								],
+								"require_interesting": false,
+								"respect_repeat_guard": false
+							}
+						},
+						{
+							"move": "SHIFT_ROW",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								0,
+								1
+							],
+							"target_b": [
+								-4,
+								1
+							],
+							"dir": [
+								-1,
+								0
+							],
+							"cells": [],
+							"countdown": 1,
+							"params": {
+								"width": 1,
+								"distance": 1,
+								"carry_actors": false,
+								"pattern": "UNIFORM",
+								"sign": -1,
+								"center_line": 1,
+								"lane_lines": [
+									1
+								],
+								"require_interesting": false,
+								"respect_repeat_guard": false
+							}
+						},
+						{
+							"move": "HAND_SLAM",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								0,
+								0
+							],
+							"target_b": [
+								0,
+								0
+							],
+							"dir": [
+								0,
+								0
+							],
+							"cells": [
+								[
+									-4,
+									0
+								],
+								[
+									-3,
+									0
+								],
+								[
+									-2,
+									0
+								],
+								[
+									-1,
+									0
+								],
+								[
+									0,
+									0
+								],
+								[
+									1,
+									0
+								],
+								[
+									2,
+									0
+								],
+								[
+									3,
+									0
+								],
+								[
+									4,
+									0
+								]
+							],
+							"countdown": 2,
+							"params": {
+								"shape": "CUSTOM",
+								"wave_strength": 0.34
+							}
+						}
+					],
+					"arena_edits": [
+						{
+							"x": -4,
+							"y": -1,
+							"tile": 2
+						}
+					],
+					"spawns": [],
+					"cutscene": []
+				},
+				{
+					"turn": 2,
+					"lich_moves": [
+						{
+							"move": "SHIFT_ROW",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								0,
+								-1
+							],
+							"target_b": [
+								4,
+								-1
+							],
+							"dir": [
+								1,
+								0
+							],
+							"cells": [],
+							"countdown": 1,
+							"params": {
+								"width": 1,
+								"distance": 1,
+								"carry_actors": false,
+								"pattern": "UNIFORM",
+								"sign": 1,
+								"center_line": -1,
+								"lane_lines": [
+									-1
+								],
+								"require_interesting": false,
+								"respect_repeat_guard": false
+							}
+						},
+						{
+							"move": "SHIFT_ROW",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								0,
+								1
+							],
+							"target_b": [
+								-4,
+								1
+							],
+							"dir": [
+								-1,
+								0
+							],
+							"cells": [],
+							"countdown": 1,
+							"params": {
+								"width": 1,
+								"distance": 1,
+								"carry_actors": false,
+								"pattern": "UNIFORM",
+								"sign": -1,
+								"center_line": 1,
+								"lane_lines": [
+									1
+								],
+								"require_interesting": false,
+								"respect_repeat_guard": false
+							}
+						}
+					],
+					"arena_edits": [
+						{
+							"x": 4,
+							"y": 1,
+							"tile": 2
+						}
+					],
+					"spawns": [],
+					"cutscene": []
+				},
+				{
+					"turn": 3,
+					"lich_moves": [
+						{
+							"move": "SHIFT_ROW",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								0,
+								-1
+							],
+							"target_b": [
+								4,
+								-1
+							],
+							"dir": [
+								1,
+								0
+							],
+							"cells": [],
+							"countdown": 1,
+							"params": {
+								"width": 1,
+								"distance": 1,
+								"carry_actors": false,
+								"pattern": "UNIFORM",
+								"sign": 1,
+								"center_line": -1,
+								"lane_lines": [
+									-1
+								],
+								"require_interesting": false,
+								"respect_repeat_guard": false
+							}
+						},
+						{
+							"move": "SHIFT_ROW",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								0,
+								1
+							],
+							"target_b": [
+								-4,
+								1
+							],
+							"dir": [
+								-1,
+								0
+							],
+							"cells": [],
+							"countdown": 1,
+							"params": {
+								"width": 1,
+								"distance": 1,
+								"carry_actors": false,
+								"pattern": "UNIFORM",
+								"sign": -1,
+								"center_line": 1,
+								"lane_lines": [
+									1
+								],
+								"require_interesting": false,
+								"respect_repeat_guard": false
+							}
+						},
+						{
+							"move": "HAND_SLAM",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								0,
+								0
+							],
+							"target_b": [
+								0,
+								0
+							],
+							"dir": [
+								0,
+								0
+							],
+							"cells": [
+								[
+									-4,
+									0
+								],
+								[
+									-3,
+									0
+								],
+								[
+									-2,
+									0
+								],
+								[
+									-1,
+									0
+								],
+								[
+									0,
+									0
+								],
+								[
+									1,
+									0
+								],
+								[
+									2,
+									0
+								],
+								[
+									3,
+									0
+								],
+								[
+									4,
+									0
+								]
+							],
+							"countdown": 2,
+							"params": {
+								"shape": "CUSTOM",
+								"wave_strength": 0.36
+							}
+						}
+					],
+					"arena_edits": [
+						{
+							"x": -4,
+							"y": -1,
+							"tile": 2
+						}
+					],
+					"spawns": [],
+					"cutscene": []
+				},
+				{
+					"turn": 4,
+					"lich_moves": [
+						{
+							"move": "SHIFT_ROW",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								0,
+								-1
+							],
+							"target_b": [
+								4,
+								-1
+							],
+							"dir": [
+								1,
+								0
+							],
+							"cells": [],
+							"countdown": 1,
+							"params": {
+								"width": 1,
+								"distance": 1,
+								"carry_actors": false,
+								"pattern": "UNIFORM",
+								"sign": 1,
+								"center_line": -1,
+								"lane_lines": [
+									-1
+								],
+								"require_interesting": false,
+								"respect_repeat_guard": false
+							}
+						},
+						{
+							"move": "SHIFT_ROW",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								0,
+								1
+							],
+							"target_b": [
+								-4,
+								1
+							],
+							"dir": [
+								-1,
+								0
+							],
+							"cells": [],
+							"countdown": 1,
+							"params": {
+								"width": 1,
+								"distance": 1,
+								"carry_actors": false,
+								"pattern": "UNIFORM",
+								"sign": -1,
+								"center_line": 1,
+								"lane_lines": [
+									1
+								],
+								"require_interesting": false,
+								"respect_repeat_guard": false
+							}
+						}
+					],
+					"arena_edits": [
+						{
+							"x": 4,
+							"y": 1,
+							"tile": 2
+						}
+					],
+					"spawns": [],
+					"cutscene": []
+				},
+				{
+					"turn": 5,
+					"lich_moves": [
+						{
+							"move": "SHIFT_ROW",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								0,
+								-1
+							],
+							"target_b": [
+								4,
+								-1
+							],
+							"dir": [
+								1,
+								0
+							],
+							"cells": [],
+							"countdown": 1,
+							"params": {
+								"width": 1,
+								"distance": 1,
+								"carry_actors": false,
+								"pattern": "UNIFORM",
+								"sign": 1,
+								"center_line": -1,
+								"lane_lines": [
+									-1
+								],
+								"require_interesting": false,
+								"respect_repeat_guard": false
+							}
+						},
+						{
+							"move": "SHIFT_ROW",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								0,
+								1
+							],
+							"target_b": [
+								-4,
+								1
+							],
+							"dir": [
+								-1,
+								0
+							],
+							"cells": [],
+							"countdown": 1,
+							"params": {
+								"width": 1,
+								"distance": 1,
+								"carry_actors": false,
+								"pattern": "UNIFORM",
+								"sign": -1,
+								"center_line": 1,
+								"lane_lines": [
+									1
+								],
+								"require_interesting": false,
+								"respect_repeat_guard": false
+							}
+						}
+					],
+					"arena_edits": [],
+					"spawns": [],
+					"cutscene": []
+				}
+			]
+		}
+	]
+}

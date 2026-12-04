@@ -133,9 +133,247 @@ static func apply_mask(
 			else:
 				state.remove_enemy(en)
 
+	var kept_incubators: Array[Dictionary] = []
+	for inc: Dictionary in state.incubators:
+		var inc_pos: Vector2i = inc.get("pos", Vector2i.ZERO)
+		if state.grid.has(inc_pos):
+			kept_incubators.append(inc)
+	state.incubators = kept_incubators
+	if state.active_ricochet != null:
+		var hazard_events: Array[CBTypes.TurnEvent] = []
+		CBJamHazards.reconcile_ricochet_geometry(state, hazard_events)
+
 	state.recompute_bounds()
 	return {
 		"crumbled": crumbled,
 		"grown": grown,
 		"player_shifted": player_shifted,
 	}
+
+
+static func trigger_stunned_lich_interphase(
+	state: CBWorldState,
+	events: Array[CBTypes.TurnEvent],
+	lich_y: int = -6
+) -> Dictionary:
+	state.boss_active_telegraphs.clear()
+	state.pending_lich_move = null
+	state.queued_lich_moves.clear()
+
+	if state.active_ricochet != null:
+		state.active_ricochet = null
+		events.append(CBTypes.TurnEvent.new(
+			CBTypes.EventType.RICOCHET_FADED,
+			state.player_pos,
+			state.player_pos
+		))
+
+	var fallen_tiles: Array[Vector2i] = []
+	var fallen_set: Dictionary = {}
+	var enemy_snapshot: Array[CBTypes.EnemyState] = state.enemies.duplicate()
+	for enemy: CBTypes.EnemyState in enemy_snapshot:
+		if enemy.pos == state.player_pos:
+			continue
+		_append_unique_cell(fallen_tiles, fallen_set, enemy.pos)
+		state.remove_enemy(enemy)
+		events.append(CBTypes.TurnEvent.new(
+			CBTypes.EventType.ENEMY_FELL_ABYSS,
+			enemy.pos,
+			enemy.pos,
+			Vector2i.ZERO,
+			enemy.id,
+			CBTypes.CauseId.CAUSE_BOSS_PHASE
+		))
+
+	for inc: Dictionary in state.incubators:
+		var inc_pos: Vector2i = inc.get("pos", Vector2i.ZERO)
+		if inc_pos == state.player_pos:
+			continue
+		_append_unique_cell(fallen_tiles, fallen_set, inc_pos)
+	state.incubators.clear()
+
+	for fallen: Vector2i in fallen_tiles:
+		state.grid.erase(fallen)
+	events.append(CBTypes.TurnEvent.new(
+		CBTypes.EventType.TILES_CRUMBLED,
+		Vector2i(0, lich_y),
+		Vector2i(0, lich_y),
+		Vector2i.ZERO,
+		-1,
+		CBTypes.CauseId.CAUSE_BOSS_PHASE,
+		"",
+		{"cells": fallen_tiles.duplicate(), "seismic": true}
+	))
+
+	var goal: Vector2i = Vector2i(0, lich_y + 1)
+	var path: Array[Vector2i] = _weighted_interphase_path(state, goal, lich_y)
+	var road_cells: Dictionary = {}
+	for i: int in range(path.size()):
+		var p: Vector2i = path[i]
+		var step_dir := Vector2i.ZERO
+		if path.size() > 1:
+			if i < path.size() - 1:
+				step_dir = path[i + 1] - p
+			else:
+				step_dir = p - path[i - 1]
+		_add_road_cell(road_cells, p, lich_y)
+		if step_dir == Vector2i.ZERO:
+			continue
+		elif step_dir.x == 0:
+			_add_road_cell(road_cells, p + Vector2i(-1, 0), lich_y)
+			_add_road_cell(road_cells, p + Vector2i(1, 0), lich_y)
+		else:
+			_add_road_cell(road_cells, p + Vector2i(0, -1), lich_y)
+			_add_road_cell(road_cells, p + Vector2i(0, 1), lich_y)
+
+	road_cells[Vector2i(-1, lich_y + 1)] = true
+	road_cells[Vector2i(0, lich_y + 1)] = true
+	road_cells[Vector2i(1, lich_y + 1)] = true
+
+	var grown_cells: Array[Vector2i] = []
+	var grown_set: Dictionary = {}
+	for key: Variant in road_cells.keys():
+		var rc: Vector2i = key as Vector2i
+		if not state.grid.has(rc):
+			state.set_tile(rc, int(CBTypes.TileType.FLOOR))
+			_append_unique_cell(grown_cells, grown_set, rc)
+			continue
+		var tile: int = state.get_tile(rc)
+		if (
+			tile == int(CBTypes.TileType.WALL)
+			or tile == int(CBTypes.TileType.TREE)
+			or tile == int(CBTypes.TileType.SPIKE_TRAP)
+		):
+			state.set_tile(rc, int(CBTypes.TileType.FLOOR))
+			events.append(CBTypes.TurnEvent.new(
+				CBTypes.EventType.OBSTACLE_DESTROYED,
+				rc,
+				rc,
+				Vector2i.ZERO,
+				-1,
+				CBTypes.CauseId.CAUSE_BOSS_PHASE
+			))
+
+	for x: int in range(-2, 3):
+		var stun_cell: Vector2i = Vector2i(x, lich_y)
+		state.set_tile(stun_cell, int(CBTypes.TileType.BOSS_STUNNED))
+		_append_unique_cell(grown_cells, grown_set, stun_cell)
+
+	state.boss_stunned_active = true
+	state.boss_avatar_spawned = true
+	state.camera_side = 0
+	state.recompute_bounds()
+
+	if not grown_cells.is_empty():
+		events.append(CBTypes.TurnEvent.new(
+			CBTypes.EventType.TILES_GROWN,
+			Vector2i(0, lich_y),
+			Vector2i(0, lich_y),
+			Vector2i.ZERO,
+			-1,
+			CBTypes.CauseId.CAUSE_BOSS_PHASE,
+			"",
+			{"cells": grown_cells.duplicate(), "theatrical": true}
+		))
+
+	events.append(CBTypes.TurnEvent.new(
+		CBTypes.EventType.BOSS_STUN_DROPPED,
+		Vector2i(0, lich_y),
+		Vector2i(0, lich_y),
+		Vector2i.ZERO,
+		-1,
+		CBTypes.CauseId.CAUSE_BOSS_PHASE,
+		"",
+		{"epicenter": Vector2i(0, lich_y), "wave_strength": 0.55}
+	))
+
+	return {
+		"fallen_tiles": fallen_tiles,
+		"grown_cells": grown_cells,
+		"road_cells": road_cells.keys(),
+	}
+
+
+static func _weighted_interphase_path(
+	state: CBWorldState,
+	goal: Vector2i,
+	lich_y: int
+) -> Array[Vector2i]:
+	var min_x: int = -6
+	var max_x: int = 6
+	var min_y: int = lich_y + 1
+	var max_y: int = 6
+	var start: Vector2i = state.player_pos
+	var dist: Dictionary = {start: 0.0}
+	var prev: Dictionary = {}
+	var visited: Dictionary = {}
+	var open: Array[Vector2i] = [start]
+
+	while not open.is_empty():
+		var best_index: int = 0
+		var best_score: float = INF
+		for i: int in range(open.size()):
+			var candidate: Vector2i = open[i]
+			var score: float = float(dist.get(candidate, INF))
+			if score < best_score:
+				best_score = score
+				best_index = i
+		var cur: Vector2i = open[best_index]
+		open.remove_at(best_index)
+		if visited.has(cur):
+			continue
+		visited[cur] = true
+		if cur == goal:
+			break
+		for step: Vector2i in CBTypes.DIRS:
+			var nb: Vector2i = cur + step
+			if nb.x < min_x or nb.x > max_x or nb.y < min_y or nb.y > max_y:
+				continue
+			if visited.has(nb):
+				continue
+			var weight: float = _interphase_cell_weight(state, nb)
+			var tie_break: float = 0.001 * float(CBTypes.manhattan(nb, goal))
+			var next_score: float = best_score + weight + tie_break
+			if next_score < float(dist.get(nb, INF)):
+				dist[nb] = next_score
+				prev[nb] = cur
+				open.append(nb)
+
+	var path: Array[Vector2i] = []
+	if not visited.has(goal):
+		return path
+	var walk: Vector2i = goal
+	while true:
+		path.push_front(walk)
+		if walk == start or not prev.has(walk):
+			break
+		walk = prev[walk]
+	return path
+
+
+static func _interphase_cell_weight(state: CBWorldState, cell: Vector2i) -> float:
+	if not state.grid.has(cell):
+		return 1.70
+	var tile: int = state.get_tile(cell)
+	if tile == int(CBTypes.TileType.FLOOR) or tile == int(CBTypes.TileType.BOSS_BEACON):
+		return 1.0
+	if (
+		tile == int(CBTypes.TileType.TREE)
+		or tile == int(CBTypes.TileType.WALL)
+		or tile == int(CBTypes.TileType.SPIKE_TRAP)
+	):
+		return 1.35
+	return 1.0
+
+
+static func _add_road_cell(road: Dictionary, cell: Vector2i, lich_y: int) -> void:
+	if cell.y < lich_y + 1:
+		return
+	road[cell] = true
+
+
+static func _append_unique_cell(cells: Array[Vector2i], seen: Dictionary, cell: Vector2i) -> void:
+	if seen.has(cell):
+		return
+	seen[cell] = true
+	cells.append(cell)

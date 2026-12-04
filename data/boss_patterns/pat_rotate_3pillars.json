@@ -1,0 +1,73 @@
+{
+	"schema_version": 2,
+	"id": "pat_rotate_3pillars",
+	"title": "Поворот и клещи",
+	"biome": 3,
+	"suspend_contracts": true,
+	"player_max_hp": 5,
+	"phases": [
+		{
+			"id": "phase_1",
+			"title": "Вращение + 3 колонны",
+			"is_checkpoint": false,
+			"tear_contract_on_complete": false,
+			"keep_arena_state": true,
+			"allow_mirror_x": true,
+			"allow_mirror_y": true,
+			"camera_side": 0,
+			"camera_mode": 0,
+			"arena_mask": "WALLED_9X9",
+			"arena_width": 9,
+			"arena_height": 9,
+			"arena_walled": true,
+			"player_start": [0, 0],
+			"tiles_override": [],
+			"initial_enemies": [],
+			"stop_condition": {
+				"type": "TURN_REACHED",
+				"target_count": 5,
+				"loop_from_turn": 0
+			},
+			"turns": [
+				{
+					"turn": 0,
+					"lich_moves": [],
+					"arena_edits": [],
+					"spawns": [],
+					"cutscene": [
+						{"cmd": "CAMERA_SIDE", "side": 1, "duration": 0.45}
+					]
+				},
+				{
+					"turn": 1,
+					"lich_moves": [
+						{"move": "STONE_BARRAGE", "target_mode": "LOCK_PLAYER", "offset": [0, -2], "target_a": [0, -2], "target_b": [0, 0], "dir": [0, 1], "cells": [], "countdown": 2, "params": {"max_slide": 2}},
+						{"move": "STONE_BARRAGE", "target_mode": "LOCK_PLAYER", "offset": [-2, 0], "target_a": [-2, 0], "target_b": [0, 0], "dir": [1, 0], "cells": [], "countdown": 2, "params": {"max_slide": 2}},
+						{"move": "STONE_BARRAGE", "target_mode": "LOCK_PLAYER", "offset": [2, 0], "target_a": [2, 0], "target_b": [0, 0], "dir": [-1, 0], "cells": [], "countdown": 2, "params": {"max_slide": 2}}
+					],
+					"arena_edits": [],
+					"spawns": [],
+					"cutscene": []
+				},
+				{
+					"turn": 3,
+					"lich_moves": [
+						{"move": "HAND_SLAM", "target_mode": "LOCK_PLAYER", "offset": [0, -1], "target_a": [0, 0], "target_b": [0, 0], "dir": [0, 0], "cells": [], "countdown": 1, "params": {"shape": "3X3", "wave_strength": 0.48}}
+					],
+					"arena_edits": [],
+					"spawns": [],
+					"cutscene": []
+				},
+				{
+					"turn": 4,
+					"lich_moves": [],
+					"arena_edits": [],
+					"spawns": [],
+					"cutscene": [
+						{"cmd": "CAMERA_SIDE", "side": 0, "duration": 0.45}
+					]
+				}
+			]
+		}
+	]
+}

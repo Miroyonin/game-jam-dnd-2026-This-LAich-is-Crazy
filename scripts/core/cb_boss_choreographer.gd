@@ -4,176 +4,37 @@ extends RefCounted
 ## 5-phase "Sonnet" Boss Fight choreographer inside isolated BOSS_SANCTUM.
 
 
+static func reset_runtime() -> void:
+	CBBossPlaylistPlayer.reset_runtime()
+
+
 static func enter_boss_sanctum(state: CBWorldState, ensure_four_contracts: bool = false) -> Array[CBTypes.TurnEvent]:
-	if ensure_four_contracts:
-		var playable: Array[CBContractDef] = CBContractCatalog.get_all_playable()
-		if not state.rules.has_contract("vow_origin"):
-			state.rules.sign_contract(CBContractCatalog.create_vow(), state)
-		for idx: int in [0, 4, 8]:
-			if state.rules.signed_contracts.size() >= 4:
-				break
-			if idx < playable.size() and not state.rules.has_contract(playable[idx].id):
-				state.rules.sign_contract(playable[idx], state)
-		for fallback_c: CBContractDef in playable:
-			if state.rules.signed_contracts.size() >= 4:
-				break
-			if not state.rules.has_contract(fallback_c.id):
-				state.rules.sign_contract(fallback_c, state)
-
-	state.boss_initial_contracts = state.rules.signed_contracts.duplicate()
-	state.rules.suspend_all_for_boss(state)
-	state.stage = CBTypes.Stage.BOSS_FIGHT
-	state.biome = CBTypes.Biome.BOSS_SANCTUM
-	state.boss_checkpoint_phase = 1
-	state.boss_completed = false
-	state.selected_ending_id = ""
-	state.player_hp = state.player_max_hp
-
-	var evs: Array[CBTypes.TurnEvent] = setup_phase(state, 1)
-	evs.append(CBTypes.TurnEvent.new(
-		CBTypes.EventType.BOARD_SWEPT,
-		Vector2i.ZERO,
-		Vector2i.ZERO,
-		Vector2i.ZERO,
-		-1,
-		CBTypes.CauseId.CAUSE_BOSS_PHASE,
-		"Все твои контракты теперь у меня. Начнём Сонет."
-	))
-	return evs
+	return CBBossPlaylistPlayer.enter_boss_sanctum(state, ensure_four_contracts)
 
 
 static func setup_phase(state: CBWorldState, phase: int) -> Array[CBTypes.TurnEvent]:
-	var events: Array[CBTypes.TurnEvent] = []
-	state.enemies.clear()
-	state.boss_active_telegraphs.clear()
-	state.pending_lich_move = null
-	state.queued_lich_moves.clear()
-	state.torn_cells.clear()
-	state.clear_chasm()
-	state.has_active_goal = false
-
-	state.boss_phase = clampi(phase, 1, 5)
-	state.boss_act_index = 0
-	state.boss_avatar_spawned = false
-	state.boss_beacons_claimed = 0
-	state.boss_beacons_required = 0
-	state.boss_last_torn_contract = null
-
-	if state.boss_phase >= 3 and state.boss_checkpoint_phase < 3:
-		state.boss_checkpoint_phase = 3
-	if state.boss_phase >= 4 and state.boss_checkpoint_phase < 4:
-		state.boss_checkpoint_phase = 4
-
-	var target_mask: String = "WALLED_9X9"
-	var spawn_p := Vector2i(0, 3)
-	match state.boss_phase:
-		1:
-			target_mask = "WALLED_9X9"
-			spawn_p = Vector2i(0, 3)
-		2:
-			target_mask = "CORRIDOR"
-			spawn_p = Vector2i(0, 3)
-		3:
-			target_mask = "CROSS_4"
-			spawn_p = Vector2i(-2, 2)
-			state.boss_beacons_required = 2
-		4:
-			target_mask = "CORRIDOR"
-			spawn_p = Vector2i(0, 3)
-			state.boss_beacons_required = 3
-		5:
-			target_mask = "OPEN_9X9"
-			spawn_p = Vector2i(0, 3)
-
-	state.grid.clear()
-	var morph: Dictionary = CBBossArenaMorpher.apply_mask(state, target_mask, false)
-	state.player_pos = spawn_p
-	state.prev_player_pos = spawn_p
-	if not state.is_walkable(state.player_pos):
-		CBBossArenaMorpher.apply_mask(state, target_mask, false)
-
-	if state.boss_phase == 3:
-		_spawn_boss_beacon(state, Vector2i(2, -2))
-		_spawn_boss_beacon(state, Vector2i(-2, -2))
-
-	var taunt: String = _phase_start_taunt(state.boss_phase)
-	events.append(CBTypes.TurnEvent.new(
-		CBTypes.EventType.BOSS_ARENA_MORPHED,
-		state.player_pos,
-		state.player_pos,
-		Vector2i.ZERO,
-		-1,
-		CBTypes.CauseId.CAUSE_BOSS_PHASE,
-		taunt,
-		{
-			"mask": target_mask,
-			"crumbled": morph["crumbled"],
-			"grown": morph["grown"],
-		}
-	))
-	return events
+	return CBBossPlaylistPlayer.setup_phase(state, phase)
 
 
 static func respawn_at_checkpoint(state: CBWorldState) -> Array[CBTypes.TurnEvent]:
-	state.player_hp = state.player_max_hp
-	var keep_count: int = clampi(5 - state.boss_checkpoint_phase, 0, state.boss_initial_contracts.size())
-	state.rules.signed_contracts = state.boss_initial_contracts.slice(0, keep_count)
-	state.rules.suspended_for_boss = true
-	state.rules.recompute(state)
-	var evs: Array[CBTypes.TurnEvent] = setup_phase(state, state.boss_checkpoint_phase)
-	evs.append(CBTypes.TurnEvent.new(
-		CBTypes.EventType.BOARD_SWEPT,
-		state.player_pos,
-		state.player_pos,
-		Vector2i.ZERO,
-		-1,
-		CBTypes.CauseId.CAUSE_BOSS_PHASE,
-		"Смерть — не выход из контракта. Повторим."
-	))
-	return evs
+	return CBBossPlaylistPlayer.respawn_at_checkpoint(state)
 
 
 static func on_avatar_struck(state: CBWorldState, events: Array[CBTypes.TurnEvent]) -> String:
-	if state.boss_phase < 5:
-		var torn: CBContractDef = state.rules.pop_newest_contract(state)
-		state.boss_last_torn_contract = torn
-		events.append(CBTypes.TurnEvent.new(
-			CBTypes.EventType.BOSS_CONTRACT_TORN,
-			state.player_pos,
-			state.player_pos,
-			Vector2i.ZERO,
-			-1,
-			CBTypes.CauseId.CAUSE_BOSS_PHASE,
-			_tear_taunt(state.boss_phase),
-			{
-				"title": torn.title if torn != null else "Контракт",
-				"contract_class": int(torn.contract_class) if torn != null else int(CBTypes.ContractClass.VOW),
-				"remaining": state.rules.signed_contracts.size(),
-			}
-		))
-		var next_evs: Array[CBTypes.TurnEvent] = setup_phase(state, state.boss_phase + 1)
-		for nev: CBTypes.TurnEvent in next_evs:
-			events.append(nev)
-		events.append(CBTypes.TurnEvent.new(
-			CBTypes.EventType.BOSS_PHASE_ADVANCED,
-			state.player_pos,
-			state.player_pos,
-			Vector2i.ZERO,
-			-1,
-			CBTypes.CauseId.CAUSE_BOSS_PHASE
-		))
-		return ""
-	state.boss_completed = true
-	events.append(CBTypes.TurnEvent.new(
-		CBTypes.EventType.BOSS_VICTORY,
-		state.player_pos,
-		state.player_pos,
-		Vector2i.ZERO,
-		-1,
-		CBTypes.CauseId.CAUSE_BOSS_PHASE,
-		"Довольно... Ты дописал последнюю строку."
-	))
-	return "BOSS_VICTORY"
+	return CBBossPlaylistPlayer.on_avatar_struck(state, events)
+
+
+static func on_stunned_boss_struck(
+	state: CBWorldState,
+	target: Vector2i,
+	dir: Vector2i,
+	events: Array[CBTypes.TurnEvent]
+) -> String:
+	return CBBossPlaylistPlayer.on_stunned_boss_struck(state, target, dir, events)
+
+
+static func complete_contract_tear_and_advance(state: CBWorldState) -> Array[CBTypes.TurnEvent]:
+	return CBBossPlaylistPlayer.complete_contract_tear_and_advance(state)
 
 
 static func execute_boss_move(
@@ -282,6 +143,12 @@ static func execute_boss_move(
 			return false
 		CBTypes.LichMove.STONE_BARRAGE:
 			return _execute_stone_barrage(state, mv, events)
+		CBTypes.LichMove.SPAWN_RICOCHET:
+			CBJamHazards.spawn_ricochet(state, mv.target_a, events)
+			return false
+		CBTypes.LichMove.SPAWN_INCUBATOR:
+			CBJamHazards.spawn_incubator(state, mv.target_a, events)
+			return false
 		CBTypes.LichMove.SYMMETRY_SHIFT:
 			var shifted_ids: Dictionary = {}
 			return CBTurnResolver._execute_shift_row(state, mv, CBPacingProfile.create_on_game(), events, shifted_ids, true)
@@ -319,90 +186,7 @@ static func _execute_stone_barrage(state: CBWorldState, mv: CBTypes.PendingLichM
 
 
 static func advance_turn(state: CBWorldState, events: Array[CBTypes.TurnEvent]) -> bool:
-	if state.boss_avatar_spawned:
-		return false
-	var any_immediate_danger: bool = false
-	var act: int = state.boss_act_index
-	state.boss_act_index += 1
-
-	match state.boss_phase:
-		1:
-			if act == 0:
-				_queue_slam(state, _area_3x3(state.player_pos, state), state.player_pos, 2, 0.38, events, "Посмотрим, как ты танцуешь.")
-			elif act == 1:
-				var sh1 := CBLichAbilities.build_shift(state, {"width": 2, "distance": 1, "carry_actors": true, "pattern": "SHEAR"})
-				if sh1 != null:
-					sh1.move = CBTypes.LichMove.SYMMETRY_SHIFT
-					sh1.countdown = 1
-					state.boss_active_telegraphs.append(sh1)
-					any_immediate_danger = true
-			elif act == 2:
-				_queue_slam(state, _area_3x3(Vector2i(-2, -2), state), Vector2i(-2, -2), 2, 0.34, events)
-				_queue_slam(state, _area_3x3(Vector2i(2, 2), state), Vector2i(2, 2), 2, 0.34, events)
-				_spawn_boss_beacon(state, Vector2i(0, 0))
-			elif act >= 3 and state.boss_active_telegraphs.is_empty():
-				_spawn_lich_avatar(state, Vector2i(0, -2), events, "Тяжело дышать... Ударь, если дотянешься.")
-		2:
-			if act == 0:
-				_queue_barrage(state, Vector2i(-1, -4), Vector2i(0, 1), 9, 1, events, "Узкая тропа. Беги.")
-				any_immediate_danger = true
-			elif act == 1:
-				_queue_barrage(state, Vector2i(1, -4), Vector2i(0, 1), 9, 1, events)
-				any_immediate_danger = true
-			elif act == 2:
-				_queue_barrage(state, Vector2i(0, -4), Vector2i(0, 1), 9, 1, events)
-				_spawn_boss_beacon(state, Vector2i(-2, 0))
-				any_immediate_danger = true
-			elif act == 3:
-				_queue_morph(state, "WALLED_9X9", 1, events)
-				any_immediate_danger = true
-			elif act == 4:
-				_queue_slam(state, _cross_cells(Vector2i.ZERO, state), Vector2i.ZERO, 2, 0.42, events)
-			elif act >= 5 and state.boss_active_telegraphs.is_empty():
-				_spawn_lich_avatar(state, Vector2i(0, -2), events, "Хватит бегать. Бей!")
-		3:
-			if state.boss_beacons_claimed >= state.boss_beacons_required:
-				if state.boss_active_telegraphs.is_empty():
-					_spawn_lich_avatar(state, Vector2i(-2, 0), events, "Мои щиты пали... Ну же!")
-			elif state.boss_active_telegraphs.is_empty():
-				var parity: int = act % 2
-				var slam_cells: Array[Vector2i] = _checker_cells(state, parity)
-				_queue_slam(state, slam_cells, Vector2i.ZERO, 2, 0.36, events)
-				if act == 0:
-					_queue_trap(state, Vector2i(0, -2), 1, events)
-		4:
-			if act == 0:
-				_queue_barrage(state, Vector2i(-1, -4), Vector2i(0, 1), 9, 1, events, "Обет ещё при мне!")
-				any_immediate_danger = true
-			elif act == 1:
-				_queue_barrage(state, Vector2i(1, -4), Vector2i(0, 1), 9, 1, events)
-				any_immediate_danger = true
-			elif act == 2:
-				_queue_morph(state, "CROSS_4", 1, events)
-				_spawn_boss_beacon(state, Vector2i(-2, -2))
-				_spawn_boss_beacon(state, Vector2i(2, -2))
-				_spawn_boss_beacon(state, Vector2i(2, 2))
-				any_immediate_danger = true
-			else:
-				if state.boss_beacons_claimed >= state.boss_beacons_required:
-					if state.boss_active_telegraphs.is_empty():
-						_spawn_lich_avatar(state, Vector2i(0, 2), events, "Последний контракт... забирай.")
-				elif state.boss_active_telegraphs.size() < 2:
-					var epi: Vector2i = state.player_pos
-					_queue_slam(state, _area_3x3(epi, state), epi, 2, 0.44, events)
-		5:
-			if act == 0:
-				var miss_cell: Vector2i = state.player_pos + Vector2i(2, 0)
-				if not state.grid.has(miss_cell):
-					miss_cell = Vector2i(0, 0)
-				_queue_slam(state, [miss_cell], miss_cell, 3, 0.08, events, "[shake]Ещё... не всё...[/shake]")
-			elif act == 1:
-				_queue_barrage(state, Vector2i(0, -3), Vector2i(0, 1), 1, 1, events)
-			elif act >= 3 and state.boss_active_telegraphs.is_empty():
-				_spawn_lich_avatar(state, Vector2i(0, 0), events, "[shake]Заканчивай...[/shake]")
-
-	return any_immediate_danger
-
+	return CBBossPlaylistPlayer.advance_turn(state, events)
 
 static func _queue_slam(
 	state: CBWorldState,
@@ -507,24 +291,24 @@ static func _checker_cells(state: CBWorldState, parity: int) -> Array[Vector2i]:
 static func _phase_start_taunt(phase: int) -> String:
 	match phase:
 		1:
-			return "Четыре печати. Посмотрим, чего ты стоишь без них."
+			return "Р§РµС‚С‹СЂРµ РїРµС‡Р°С‚Рё. РџРѕСЃРјРѕС‚СЂРёРј, С‡РµРіРѕ С‚С‹ СЃС‚РѕРёС€СЊ Р±РµР· РЅРёС…."
 		2:
-			return "Хватит простора. Шагай по узкой грани!"
+			return "РҐРІР°С‚РёС‚ РїСЂРѕСЃС‚РѕСЂР°. РЁР°РіР°Р№ РїРѕ СѓР·РєРѕР№ РіСЂР°РЅРё!"
 		3:
-			return "Четыре острова. Собери резонанс, если сможешь."
+			return "Р§РµС‚С‹СЂРµ РѕСЃС‚СЂРѕРІР°. РЎРѕР±РµСЂРё СЂРµР·РѕРЅР°РЅСЃ, РµСЃР»Рё СЃРјРѕР¶РµС€СЊ."
 		4:
-			return "Остался лишь первый обет. Держись!"
+			return "РћСЃС‚Р°Р»СЃСЏ Р»РёС€СЊ РїРµСЂРІС‹Р№ РѕР±РµС‚. Р”РµСЂР¶РёСЃСЊ!"
 		_:
-			return "[shake]Силы... иссякают...[/shake]"
+			return "[shake]РЎРёР»С‹... РёСЃСЃСЏРєР°СЋС‚...[/shake]"
 
 
 static func _tear_taunt(phase: int) -> String:
 	match phase:
 		1:
-			return "Тьма Темницы разорвана!"
+			return "РўСЊРјР° РўРµРјРЅРёС†С‹ СЂР°Р·РѕСЂРІР°РЅР°!"
 		2:
-			return "Стены Замка не спасли печать!"
+			return "РЎС‚РµРЅС‹ Р—Р°РјРєР° РЅРµ СЃРїР°СЃР»Рё РїРµС‡Р°С‚СЊ!"
 		3:
-			return "Нет! Даже Лес отступает!"
+			return "РќРµС‚! Р”Р°Р¶Рµ Р›РµСЃ РѕС‚СЃС‚СѓРїР°РµС‚!"
 		_:
-			return "Первый обет... разорван..."
+			return "РџРµСЂРІС‹Р№ РѕР±РµС‚... СЂР°Р·РѕСЂРІР°РЅ..."

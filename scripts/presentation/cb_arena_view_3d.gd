@@ -1600,6 +1600,14 @@ func _spawn_falling_tree_fx(
 	_register_tween(tw)
 
 
+func trigger_camera_shake(strength: float) -> void:
+	_shake_strength = maxf(_shake_strength, maxf(0.0, strength))
+
+
+func play_player_hit_animation() -> void:
+	_play_player_hit()
+
+
 func play_floor_wave(epicenter: Vector2i, strength: float = 0.35) -> void:
 	if not is_inside_tree():
 		return

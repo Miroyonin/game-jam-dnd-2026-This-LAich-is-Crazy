@@ -1,0 +1,81 @@
+{
+	"schema_version": 2,
+	"id": "pat_p1_shear",
+	"title": "Зеркальный сдвиг",
+	"biome": 3,
+	"suspend_contracts": true,
+	"player_max_hp": 5,
+	"phases": [
+		{
+			"id": "pattern_main",
+			"title": "Зеркальный сдвиг",
+			"keep_arena_state": true,
+			"allow_mirror_x": true,
+			"allow_mirror_y": false,
+			"arena_mask": "WALLED_9X9",
+			"arena_width": 9,
+			"arena_height": 9,
+			"arena_walled": true,
+			"player_start": [0, 3],
+			"tiles_override": [],
+			"initial_enemies": [],
+			"turns": [
+				{
+					"turn": 0,
+					"lich_moves": [
+						{
+							"move": "SYMMETRY_SHIFT",
+							"target_mode": "ABSOLUTE",
+							"target_a": [0, 0],
+							"target_b": [0, 0],
+							"dir": [1, 0],
+							"cells": [],
+							"countdown": 1,
+							"params": {"width": 2, "distance": 1, "carry_actors": true, "pattern": "SHEAR"}
+						}
+					],
+					"arena_edits": [],
+					"spawns": [],
+					"cutscene": []
+				},
+				{
+					"turn": 1,
+					"lich_moves": [
+						{
+							"move": "STONE_BARRAGE",
+							"target_mode": "ABSOLUTE",
+							"target_a": [0, -4],
+							"target_b": [0, 4],
+							"dir": [0, 1],
+							"cells": [],
+							"countdown": 1,
+							"params": {"max_slide": 9}
+						}
+					],
+					"arena_edits": [],
+					"spawns": [],
+					"cutscene": []
+				},
+				{
+					"turn": 2,
+					"lich_moves": [
+						{
+							"move": "HAND_SLAM",
+							"target_mode": "LOCK_PLAYER",
+							"offset": [0, 0],
+							"target_a": [0, 0],
+							"target_b": [0, 0],
+							"dir": [0, 0],
+							"cells": [],
+							"countdown": 2,
+							"params": {"shape": "CROSS", "wave_strength": 0.3}
+						}
+					],
+					"arena_edits": [],
+					"spawns": [],
+					"cutscene": []
+				}
+			]
+		}
+	]
+}

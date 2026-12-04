@@ -306,21 +306,64 @@ func build_preview_state(p_idx: int, t_idx: int) -> CBWorldState:
 	return st
 
 
-static func dict_to_pending_move(state: CBWorldState, md: Dictionary) -> CBTypes.PendingLichMove:
+static func _mirror_position(v: Vector2i, mirror_x: bool, mirror_y: bool) -> Vector2i:
+	return Vector2i(-v.x if mirror_x else v.x, -v.y if mirror_y else v.y)
+
+
+static func _mirror_direction(d: Vector2i, mirror_x: bool, mirror_y: bool) -> Vector2i:
+	return Vector2i(-d.x if mirror_x else d.x, -d.y if mirror_y else d.y)
+
+
+static func dict_to_pending_move(
+	state: CBWorldState,
+	md: Dictionary,
+	mirror_x: bool = false,
+	mirror_y: bool = false
+) -> CBTypes.PendingLichMove:
 	var move_str: String = String(md.get("move", "HAND_SLAM"))
+	var target_mode: String = String(md.get("target_mode", "ABSOLUTE"))
 	var ta_arr: Array = md.get("target_a", [0, 0]) as Array
 	var tb_arr: Array = md.get("target_b", [0, 0]) as Array
 	var dir_arr: Array = md.get("dir", [0, 0]) as Array
-	var ta := Vector2i(int(ta_arr[0]), int(ta_arr[1])) if ta_arr.size() >= 2 else Vector2i.ZERO
-	var tb := Vector2i(int(tb_arr[0]), int(tb_arr[1])) if tb_arr.size() >= 2 else ta
-	var d_vec := Vector2i(int(dir_arr[0]), int(dir_arr[1])) if dir_arr.size() >= 2 else Vector2i.ZERO
-	var cells: Array[Vector2i] = []
+	var off_arr: Array = md.get("offset", [0, 0]) as Array
+	var raw_ta := Vector2i(int(ta_arr[0]), int(ta_arr[1])) if ta_arr.size() >= 2 else Vector2i.ZERO
+	var raw_tb := Vector2i(int(tb_arr[0]), int(tb_arr[1])) if tb_arr.size() >= 2 else raw_ta
+	var raw_dir := Vector2i(int(dir_arr[0]), int(dir_arr[1])) if dir_arr.size() >= 2 else Vector2i.ZERO
+	var raw_offset := Vector2i(int(off_arr[0]), int(off_arr[1])) if off_arr.size() >= 2 else Vector2i.ZERO
+	var raw_cells: Array[Vector2i] = []
 	for cv: Variant in (md.get("cells", []) as Array):
 		var ca: Array = cv as Array
 		if ca.size() >= 2:
-			cells.append(Vector2i(int(ca[0]), int(ca[1])))
+			raw_cells.append(Vector2i(int(ca[0]), int(ca[1])))
 	var params: Dictionary = (md.get("params", {}) as Dictionary).duplicate(true)
 	var cd: int = maxi(1, int(md.get("countdown", 1)))
+
+	var ta: Vector2i = raw_ta
+	var tb: Vector2i = raw_tb
+	var d_vec: Vector2i = raw_dir
+	var cells: Array[Vector2i] = []
+	if target_mode == "LOCK_PLAYER":
+		var lock_offset: Vector2i = _mirror_direction(raw_offset, mirror_x, mirror_y)
+		d_vec = _mirror_direction(raw_dir, mirror_x, mirror_y)
+		ta = state.player_pos + lock_offset
+		var lock_delta: Vector2i = ta - raw_ta
+		tb = raw_tb + lock_delta
+		for raw_cell: Vector2i in raw_cells:
+			var shifted_cell: Vector2i = raw_cell + lock_delta
+			if state.grid.has(shifted_cell):
+				cells.append(shifted_cell)
+	else:
+		ta = _mirror_position(raw_ta, mirror_x, mirror_y)
+		tb = _mirror_position(raw_tb, mirror_x, mirror_y)
+		d_vec = _mirror_direction(raw_dir, mirror_x, mirror_y)
+		for raw_cell: Vector2i in raw_cells:
+			cells.append(_mirror_position(raw_cell, mirror_x, mirror_y))
+		if params.has("center"):
+			var pc_v: Variant = params["center"]
+			if pc_v is Array and (pc_v as Array).size() >= 2:
+				var pca: Array = pc_v as Array
+				var pc: Vector2i = _mirror_position(Vector2i(int(pca[0]), int(pca[1])), mirror_x, mirror_y)
+				params["center"] = [pc.x, pc.y]
 
 	var mv: CBTypes.PendingLichMove = null
 	match move_str:
@@ -467,6 +510,10 @@ static func dict_to_pending_move(state: CBWorldState, md: Dictionary) -> CBTypes
 			mv = CBTypes.PendingLichMove.new(CBTypes.LichMove.SUMMON_RARE_ENEMY, CBTypes.CauseId.CAUSE_BOSS_PHASE, ta, ta, Vector2i.ZERO, [ta])
 		"PLACE_TRAP":
 			mv = CBTypes.PendingLichMove.new(CBTypes.LichMove.PLACE_TRAP, CBTypes.CauseId.CAUSE_BOSS_PHASE, ta, ta, Vector2i.ZERO, [ta])
+		"SPAWN_RICOCHET":
+			mv = CBTypes.PendingLichMove.new(CBTypes.LichMove.SPAWN_RICOCHET, CBTypes.CauseId.CAUSE_BOSS_PHASE, ta, tb, d_vec, [ta])
+		"SPAWN_INCUBATOR":
+			mv = CBTypes.PendingLichMove.new(CBTypes.LichMove.SPAWN_INCUBATOR, CBTypes.CauseId.CAUSE_BOSS_PHASE, ta, tb, d_vec, [ta])
 		_:
 			return null
 
@@ -494,6 +541,11 @@ func _step_world_for_preset(
 		events.append(wev)
 	if bool(wr["new_dangerous_telegraph"]):
 		new_danger = true
+
+	if state.stage == CBTypes.Stage.BOSS_FIGHT:
+		CBJamHazards.tick_hazards(state, events)
+		if state.active_ricochet != null:
+			CBJamHazards.reconcile_ricochet_geometry(state, events)
 
 	var remaining: Array[CBTypes.PendingLichMove] = []
 	for bmv: CBTypes.PendingLichMove in saved_boss_tels:

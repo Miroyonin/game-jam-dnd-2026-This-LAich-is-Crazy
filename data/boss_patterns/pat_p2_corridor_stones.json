@@ -1,0 +1,274 @@
+{
+	"schema_version": 2,
+	"id": "pat_p2_corridor_stones",
+	"title": "Фаза 2: Узкая тропа",
+	"biome": 3,
+	"suspend_contracts": true,
+	"player_max_hp": 5,
+	"phases": [
+		{
+			"id": "phase_1",
+			"title": "Фаза 2: Узкая тропа",
+			"is_checkpoint": false,
+			"tear_contract_on_complete": false,
+			"keep_arena_state": false,
+			"allow_mirror_x": true,
+			"allow_mirror_y": false,
+			"camera_side": 0,
+			"camera_mode": 0,
+			"arena_mask": "CORRIDOR",
+			"arena_width": 9,
+			"arena_height": 9,
+			"arena_walled": true,
+			"player_start": [
+				0,
+				3
+			],
+			"tiles_override": [
+				{
+					"x": -2,
+					"y": 0,
+					"tile": 12
+				}
+			],
+			"initial_enemies": [],
+			"stop_condition": {
+				"type": "TURN_REACHED",
+				"target_count": 6,
+				"loop_from_turn": 1
+			},
+			"turns": [
+				{
+					"turn": 0,
+					"lich_moves": [
+						{
+							"move": "ARENA_MORPH",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								0,
+								0
+							],
+							"target_b": [
+								0,
+								0
+							],
+							"dir": [
+								0,
+								0
+							],
+							"cells": [],
+							"countdown": 1,
+							"params": {
+								"mask": "CORRIDOR",
+								"width": 3,
+								"height": 9,
+								"walled": true,
+								"center": [
+									0,
+									0
+								],
+								"post_edits": [
+									{
+										"x": -2,
+										"y": 0,
+										"tile": 12
+									}
+								]
+							}
+						}
+					],
+					"arena_edits": [],
+					"spawns": [],
+					"cutscene": []
+				},
+				{
+					"turn": 1,
+					"lich_moves": [
+						{
+							"move": "STONE_BARRAGE",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								-1,
+								-4
+							],
+							"target_b": [
+								-1,
+								4
+							],
+							"dir": [
+								0,
+								1
+							],
+							"cells": [],
+							"countdown": 1,
+							"params": {
+								"max_slide": 9
+							}
+						}
+					],
+					"arena_edits": [],
+					"spawns": [],
+					"cutscene": []
+				},
+				{
+					"turn": 2,
+					"lich_moves": [
+						{
+							"move": "STONE_BARRAGE",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								1,
+								-4
+							],
+							"target_b": [
+								1,
+								4
+							],
+							"dir": [
+								0,
+								1
+							],
+							"cells": [],
+							"countdown": 1,
+							"params": {
+								"max_slide": 9
+							}
+						},
+						{
+							"move": "SUMMON_RARE_ENEMY",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								0,
+								-3
+							],
+							"target_b": [
+								0,
+								-3
+							],
+							"dir": [
+								0,
+								0
+							],
+							"cells": [],
+							"countdown": 2,
+							"params": {
+								"archetype": 1
+							}
+						}
+					],
+					"arena_edits": [],
+					"spawns": [],
+					"cutscene": []
+				},
+				{
+					"turn": 3,
+					"lich_moves": [
+						{
+							"move": "STONE_BARRAGE",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								0,
+								-4
+							],
+							"target_b": [
+								0,
+								4
+							],
+							"dir": [
+								0,
+								1
+							],
+							"cells": [],
+							"countdown": 1,
+							"params": {
+								"max_slide": 9
+							}
+						}
+					],
+					"arena_edits": [],
+					"spawns": [],
+					"cutscene": []
+				},
+				{
+					"turn": 4,
+					"lich_moves": [
+						{
+							"move": "HAND_SLAM",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								0,
+								1
+							],
+							"target_b": [
+								0,
+								1
+							],
+							"dir": [
+								0,
+								0
+							],
+							"cells": [
+								[
+									-1,
+									0
+								],
+								[
+									0,
+									0
+								],
+								[
+									1,
+									0
+								],
+								[
+									-1,
+									1
+								],
+								[
+									0,
+									1
+								],
+								[
+									1,
+									1
+								]
+							],
+							"countdown": 2,
+							"params": {
+								"shape": "CUSTOM",
+								"wave_strength": 0.4
+							}
+						}
+					],
+					"arena_edits": [],
+					"spawns": [],
+					"cutscene": []
+				}
+			]
+		}
+	]
+}

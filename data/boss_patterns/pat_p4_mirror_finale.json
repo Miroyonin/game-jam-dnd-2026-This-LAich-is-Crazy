@@ -1,0 +1,213 @@
+{
+	"schema_version": 2,
+	"id": "pat_p4_mirror_finale",
+	"title": "Фаза 4: Зеркальный шквал",
+	"biome": 3,
+	"suspend_contracts": true,
+	"player_max_hp": 5,
+	"phases": [
+		{
+			"id": "phase_1",
+			"title": "Фаза 4: Зеркальный шквал",
+			"is_checkpoint": false,
+			"tear_contract_on_complete": false,
+			"keep_arena_state": true,
+			"allow_mirror_x": true,
+			"allow_mirror_y": true,
+			"camera_side": 0,
+			"camera_mode": 0,
+			"arena_mask": "CUSTOM_RECT",
+			"arena_width": 11,
+			"arena_height": 11,
+			"arena_walled": true,
+			"player_start": [
+				0,
+				0
+			],
+			"tiles_override": [],
+			"initial_enemies": [],
+			"stop_condition": {
+				"type": "TURN_REACHED",
+				"target_count": 5,
+				"loop_from_turn": 0
+			},
+			"turns": [
+				{
+					"turn": 0,
+					"lich_moves": [
+						{
+							"move": "SYMMETRY_SHIFT",
+							"target_mode": "ABSOLUTE",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								0,
+								0
+							],
+							"target_b": [
+								0,
+								0
+							],
+							"dir": [
+								1,
+								0
+							],
+							"cells": [],
+							"countdown": 1,
+							"params": {
+								"width": 2,
+								"distance": 1,
+								"carry_actors": true,
+								"pattern": "SHEAR",
+								"require_interesting": false,
+								"respect_repeat_guard": false
+							}
+						}
+					],
+					"arena_edits": [],
+					"spawns": [],
+					"cutscene": [
+						{
+							"cmd": "CAMERA_SIDE",
+							"side": 3,
+							"duration": 0.4
+						}
+					]
+				},
+				{
+					"turn": 1,
+					"lich_moves": [
+						{
+							"move": "HAND_SLAM",
+							"target_mode": "LOCK_PLAYER",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								0,
+								0
+							],
+							"target_b": [
+								0,
+								0
+							],
+							"dir": [
+								0,
+								0
+							],
+							"cells": [],
+							"countdown": 2,
+							"params": {
+								"shape": "CROSS",
+								"wave_strength": 0.44
+							}
+						}
+					],
+					"arena_edits": [],
+					"spawns": [],
+					"cutscene": []
+				},
+				{
+					"turn": 2,
+					"lich_moves": [
+						{
+							"move": "HAND_SLAM",
+							"target_mode": "LOCK_PLAYER",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								0,
+								0
+							],
+							"target_b": [
+								0,
+								0
+							],
+							"dir": [
+								0,
+								0
+							],
+							"cells": [],
+							"countdown": 1,
+							"params": {
+								"shape": "1X1",
+								"wave_strength": 0.24
+							}
+						},
+						{
+							"move": "PLACE_TRAP",
+							"target_mode": "LOCK_PLAYER",
+							"offset": [
+								1,
+								0
+							],
+							"target_a": [
+								1,
+								0
+							],
+							"target_b": [
+								1,
+								0
+							],
+							"dir": [
+								0,
+								0
+							],
+							"cells": [],
+							"countdown": 1,
+							"params": {}
+						}
+					],
+					"arena_edits": [],
+					"spawns": [],
+					"cutscene": []
+				},
+				{
+					"turn": 4,
+					"lich_moves": [
+						{
+							"move": "HAND_SLAM",
+							"target_mode": "LOCK_PLAYER",
+							"offset": [
+								0,
+								0
+							],
+							"target_a": [
+								0,
+								0
+							],
+							"target_b": [
+								0,
+								0
+							],
+							"dir": [
+								0,
+								0
+							],
+							"cells": [],
+							"countdown": 2,
+							"params": {
+								"shape": "3X3",
+								"wave_strength": 0.44
+							}
+						}
+					],
+					"arena_edits": [],
+					"spawns": [],
+					"cutscene": [
+						{
+							"cmd": "CAMERA_SIDE",
+							"side": 0,
+							"duration": 0.4
+						}
+					]
+				}
+			]
+		}
+	]
+}

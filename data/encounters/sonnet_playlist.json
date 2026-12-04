@@ -1,0 +1,425 @@
+{
+	"schema_version": 1,
+	"id": "sonnet_boss",
+	"title": "Сонет Лича (Реворк v1.16.2)",
+	"biome": 3,
+	"suspend_contracts": true,
+	"phases": [
+		{
+			"phase": 1,
+			"title": "Фаза 1: Колизей",
+			"is_checkpoint": false,
+			"tear_contract_on_complete": true,
+			"camera_side": 0,
+			"camera_mode": 0,
+			"arena_mask": "WALLED_9X9",
+			"arena_width": 9,
+			"arena_height": 9,
+			"arena_walled": true,
+			"player_start": [
+				0,
+				3
+			],
+			"initial_tiles_override": [
+				{
+					"x": -4,
+					"y": -4,
+					"tile": 1
+				},
+				{
+					"x": -3,
+					"y": -4,
+					"tile": 1
+				},
+				{
+					"x": -4,
+					"y": -3,
+					"tile": 1
+				},
+				{
+					"x": 4,
+					"y": -4,
+					"tile": 1
+				},
+				{
+					"x": 3,
+					"y": -4,
+					"tile": 1
+				},
+				{
+					"x": 4,
+					"y": -3,
+					"tile": 1
+				},
+				{
+					"x": -4,
+					"y": 4,
+					"tile": 1
+				},
+				{
+					"x": -3,
+					"y": 4,
+					"tile": 1
+				},
+				{
+					"x": -4,
+					"y": 3,
+					"tile": 1
+				},
+				{
+					"x": 4,
+					"y": 4,
+					"tile": 1
+				},
+				{
+					"x": 3,
+					"y": 4,
+					"tile": 1
+				},
+				{
+					"x": 4,
+					"y": 3,
+					"tile": 1
+				},
+				{
+					"x": -2,
+					"y": 0,
+					"tile": 2
+				},
+				{
+					"x": 2,
+					"y": 0,
+					"tile": 2
+				}
+			],
+			"narrative_intro": "BOSS_PHASE_1_START",
+			"fallback_intro_text": "Четыре печати. Посмотрим, чего ты стоишь без них.",
+			"stop_condition": {
+				"type": "AVATAR_STRUCK",
+				"target_count": 1
+			},
+			"patterns": [
+				"pat_p1_colosseum",
+				"pat_p1_forest_claws"
+			],
+			"repeat_mode": "LOOP_LAST",
+			"mirror_on_repeat": true,
+			"inter_pattern_pause_turns": 0,
+			"avatar_spawn": {
+				"mode": "AFTER_PATTERNS",
+				"count": 2,
+				"pos": [
+					0,
+					-2
+				],
+				"taunt": "Тяжело дышать... Ударь, если дотянешься."
+			},
+			"adaptive": {
+				"enabled": true,
+				"cooldown_turns": 3,
+				"max_concurrent_telegraphs": 2,
+				"pool": [
+					"LOCK_PLAYER_SLAM_3X3"
+				]
+			}
+		},
+		{
+			"phase": 2,
+			"title": "Фаза 2: Костяная мельница",
+			"is_checkpoint": false,
+			"tear_contract_on_complete": true,
+			"camera_side": 0,
+			"camera_mode": 0,
+			"arena_mask": "CUSTOM_RECT",
+			"arena_width": 9,
+			"arena_height": 3,
+			"arena_walled": false,
+			"player_start": [
+				0,
+				0
+			],
+			"initial_tiles_override": [
+				{
+					"x": -4,
+					"y": -1,
+					"tile": 2
+				},
+				{
+					"x": -1,
+					"y": -1,
+					"tile": 2
+				},
+				{
+					"x": 4,
+					"y": 1,
+					"tile": 2
+				},
+				{
+					"x": 1,
+					"y": 1,
+					"tile": 2
+				}
+			],
+			"narrative_intro": "BOSS_PHASE_2_START",
+			"fallback_intro_text": "Хватит простора. Шагай в ритме моих колонн!",
+			"stop_condition": {
+				"type": "AVATAR_STRUCK",
+				"target_count": 1
+			},
+			"patterns": [
+				"pat_p2_mill_rhythm",
+				"pat_p2_mill_breakbeat"
+			],
+			"repeat_mode": "LOOP_LAST",
+			"mirror_on_repeat": true,
+			"inter_pattern_pause_turns": 0,
+			"avatar_spawn": {
+				"mode": "AFTER_PATTERNS",
+				"count": 2,
+				"pos": [
+					0,
+					-1
+				],
+				"taunt": "Хватит бегать. Бей!"
+			},
+			"adaptive": {
+				"enabled": false,
+				"cooldown_turns": 99,
+				"max_concurrent_telegraphs": 2,
+				"pool": []
+			}
+		},
+		{
+			"phase": 3,
+			"title": "Фаза 3: Громовые колонны",
+			"is_checkpoint": true,
+			"tear_contract_on_complete": true,
+			"camera_side": 0,
+			"camera_mode": 0,
+			"arena_mask": "CUSTOM_RECT",
+			"arena_width": 9,
+			"arena_height": 5,
+			"arena_walled": false,
+			"player_start": [
+				0,
+				2
+			],
+			"initial_tiles_override": [
+				{
+					"x": -3,
+					"y": 0,
+					"tile": 2
+				},
+				{
+					"x": 0,
+					"y": 0,
+					"tile": 2
+				},
+				{
+					"x": 3,
+					"y": 0,
+					"tile": 2
+				},
+				{
+					"x": -2,
+					"y": -2,
+					"tile": -1
+				},
+				{
+					"x": 2,
+					"y": -2,
+					"tile": -1
+				},
+				{
+					"x": -2,
+					"y": 2,
+					"tile": -1
+				},
+				{
+					"x": 2,
+					"y": 2,
+					"tile": -1
+				}
+			],
+			"narrative_intro": "BOSS_PHASE_3_START",
+			"fallback_intro_text": "Смотри на колонны. Разряд не оставит места на земле.",
+			"stop_condition": {
+				"type": "AVATAR_STRUCK",
+				"target_count": 1
+			},
+			"patterns": [
+				"pat_p3_pillars_trial",
+				"pat_p3_pillars_storm"
+			],
+			"repeat_mode": "LOOP_LAST",
+			"mirror_on_repeat": true,
+			"inter_pattern_pause_turns": 0,
+			"avatar_spawn": {
+				"mode": "AFTER_PATTERNS",
+				"count": 2,
+				"pos": [
+					0,
+					-2
+				],
+				"taunt": "Переждал грозу? Тогда подойди!"
+			},
+			"adaptive": {
+				"enabled": false,
+				"cooldown_turns": 99,
+				"max_concurrent_telegraphs": 2,
+				"pool": []
+			}
+		},
+		{
+			"phase": 4,
+			"title": "Фаза 4: Лабиринт 11x11",
+			"is_checkpoint": true,
+			"tear_contract_on_complete": true,
+			"camera_side": 0,
+			"camera_mode": 0,
+			"arena_mask": "CUSTOM_RECT",
+			"arena_width": 11,
+			"arena_height": 11,
+			"arena_walled": true,
+			"player_start": [
+				0,
+				0
+			],
+			"initial_tiles_override": [
+				{
+					"x": -4,
+					"y": -4,
+					"tile": 12
+				},
+				{
+					"x": 4,
+					"y": -4,
+					"tile": 12
+				},
+				{
+					"x": 4,
+					"y": 4,
+					"tile": 12
+				},
+				{
+					"x": 0,
+					"y": -3,
+					"tile": 2
+				},
+				{
+					"x": 0,
+					"y": 3,
+					"tile": 2
+				},
+				{
+					"x": -3,
+					"y": 0,
+					"tile": 2
+				},
+				{
+					"x": 3,
+					"y": 0,
+					"tile": 2
+				}
+			],
+			"narrative_intro": "BOSS_PHASE_4_START",
+			"fallback_intro_text": "Последний обет ещё при мне! Попробуй собрать маяки в моём лабиринте!",
+			"stop_condition": {
+				"type": "BEACONS_CLAIMED",
+				"target_count": 3
+			},
+			"patterns": [
+				"pat_p4_pacman_11x11",
+				"pat_p4_labyrinth_pressure"
+			],
+			"repeat_mode": "LOOP_LAST",
+			"mirror_on_repeat": true,
+			"inter_pattern_pause_turns": 0,
+			"avatar_spawn": {
+				"mode": "ON_BEACONS_CLAIMED",
+				"count": 3,
+				"pos": [
+					0,
+					2
+				],
+				"taunt": "Стой! Первый контракт — единственное, что нас связывает!"
+			},
+			"adaptive": {
+				"enabled": true,
+				"cooldown_turns": 3,
+				"max_concurrent_telegraphs": 2,
+				"pool": [
+					"LOCK_PLAYER_SLAM_3X3",
+					"SPAWN_RICOCHET",
+					"SPAWN_INCUBATOR"
+				]
+			}
+		},
+		{
+			"phase": 5,
+			"title": "Фаза 5: Последний шквал и Кода",
+			"is_checkpoint": false,
+			"tear_contract_on_complete": false,
+			"camera_side": 0,
+			"camera_mode": 0,
+			"arena_mask": "OPEN_9X9",
+			"arena_width": 9,
+			"arena_height": 9,
+			"arena_walled": false,
+			"player_start": [
+				0,
+				2
+			],
+			"initial_tiles_override": [
+				{
+					"x": -3,
+					"y": -3,
+					"tile": 2
+				},
+				{
+					"x": 3,
+					"y": -3,
+					"tile": 2
+				},
+				{
+					"x": -3,
+					"y": 3,
+					"tile": 2
+				},
+				{
+					"x": 3,
+					"y": 3,
+					"tile": 2
+				}
+			],
+			"narrative_intro": "BOSS_PHASE_5_START",
+			"fallback_intro_text": "Никаких правил. Только ты, я и голая доска!",
+			"stop_condition": {
+				"type": "AVATAR_STRUCK",
+				"target_count": 1
+			},
+			"patterns": [
+				"pat_p5_desperate_barrage",
+				"pat_p5_fading_coda"
+			],
+			"repeat_mode": "LOOP_LAST",
+			"mirror_on_repeat": false,
+			"inter_pattern_pause_turns": 0,
+			"avatar_spawn": {
+				"mode": "AFTER_PATTERNS",
+				"count": 2,
+				"pos": [
+					0,
+					0
+				],
+				"taunt": "[shake]Заканчивай...[/shake]"
+			},
+			"adaptive": {
+				"enabled": false,
+				"cooldown_turns": 99,
+				"max_concurrent_telegraphs": 1,
+				"pool": []
+			}
+		}
+	]
+}

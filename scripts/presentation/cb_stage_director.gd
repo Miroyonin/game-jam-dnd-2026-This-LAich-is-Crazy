@@ -9,6 +9,7 @@ signal camera_release_requested(duration: float)
 signal camera_side_requested(side: int, duration: float)
 signal camera_mode_requested(mode: int)
 signal lich_pose_requested(pose: String, world_target: Variant)
+signal lich_jaw_pulse_requested(strength: float)
 signal hud_visibility_requested(is_visible: bool)
 signal sequence_finished(sequence_id: String)
 signal typing_finished
@@ -87,6 +88,18 @@ var _skip_held: bool = false
 var _skip_hold_timer: float = 0.0
 var _tear_layer: CanvasLayer = null
 var _tear_container: Control = null
+var _tear_left_clip: Control = null
+var _tear_right_clip: Control = null
+var _tear_slash: ColorRect = null
+var _tear_half_w: float = 0.0
+var _tear_card_h: float = 0.0
+var _interactive_tear_active: bool = false
+var _tear_finishing: bool = false
+var _tear_on_torn: Callable = Callable()
+var _tear_drag_active: bool = false
+var _tear_drag_half: int = 0
+var _tear_drag_start_y: float = 0.0
+var _tear_shear_y: float = 0.0
 
 
 func _ready() -> void:
@@ -562,8 +575,10 @@ func _process(delta: float) -> void:
 			var ch: String = _type_plain_text.substr(_type_char_idx, 1)
 			var check: Dictionary = CBLichVoice.should_emit_blip_for_char(ch, _type_spoken_count)
 			if bool(check["is_spoken"]):
-				if bool(check["emit_blip"]) and _voice_ref != null:
-					_voice_ref.play_blip(_type_tone, _sfx_ref)
+				if bool(check["emit_blip"]):
+					if _voice_ref != null:
+						_voice_ref.play_blip(_type_tone, _sfx_ref)
+					lich_jaw_pulse_requested.emit(1.0)
 				_type_spoken_count += 1
 			_type_char_idx += 1
 			_banner_rtl.visible_characters = _type_char_idx
@@ -574,7 +589,7 @@ func _process(delta: float) -> void:
 			if _wait_confirm_after_type:
 				_waiting_confirm = true
 			else:
-				_step_timer = 0.45
+				_step_timer = clampf(1.8 + float(_type_plain_text.length()) * 0.045, 2.2, 5.0)
 				_waiting_timer = true
 		return
 
@@ -689,6 +704,10 @@ func _show_banner(text: String, tone: CBTypes.VoiceTone, wait_confirm: bool) -> 
 	_wait_confirm_after_type = wait_confirm
 	_waiting_confirm = false
 	_banner_panel.visible = true
+	if tone == CBTypes.VoiceTone.DRAMATIC:
+		lich_pose_requested.emit("DRAMATIC_RAISE", null)
+	elif tone == CBTypes.VoiceTone.ANNOYED:
+		lich_pose_requested.emit("ACTION_GESTURE", null)
 	if is_inside_tree() and not _type_plain_text.is_empty():
 		_banner_rtl.visible_characters = 0
 		_typing_active = true
@@ -798,9 +817,17 @@ func _reset_visual_overlays() -> void:
 			ch.free()
 	if _tear_layer != null:
 		_tear_layer.visible = false
+	_interactive_tear_active = false
+	_tear_finishing = false
+	_tear_left_clip = null
+	_tear_right_clip = null
+	_tear_slash = null
+	_tear_on_torn = Callable()
+	_tear_drag_active = false
+	_tear_shear_y = 0.0
 
 
-func play_contract_tear(title: String, seal_color: Color) -> void:
+func _ensure_tear_layer() -> void:
 	ensure_ui()
 	if _tear_layer == null:
 		_tear_layer = CanvasLayer.new()
@@ -816,7 +843,18 @@ func play_contract_tear(title: String, seal_color: Color) -> void:
 	for ch: Node in _tear_container.get_children():
 		_tear_container.remove_child(ch)
 		ch.free()
+	_tear_left_clip = null
+	_tear_right_clip = null
+	_tear_slash = null
+	_interactive_tear_active = false
+	_tear_finishing = false
+	_tear_on_torn = Callable()
+	_tear_drag_active = false
+	_tear_shear_y = 0.0
 
+
+func play_contract_tear(title: String, seal_color: Color) -> void:
+	_ensure_tear_layer()
 	_tear_layer.visible = true
 	var card_w: float = 280.0
 	var card_h: float = 170.0
@@ -895,6 +933,222 @@ func play_contract_tear(title: String, seal_color: Color) -> void:
 			_tear_layer.visible = false
 	)
 	_active_tweens.append(tw)
+
+
+func prompt_interactive_contract_tear(
+	title: String,
+	seal_color: Color,
+	on_torn: Callable,
+	instant: bool = false
+) -> void:
+	if instant or DisplayServer.get_name() == "headless" or not is_inside_tree():
+		if on_torn.is_valid():
+			on_torn.call()
+		return
+
+	_ensure_tear_layer()
+	_tear_layer.visible = true
+	_interactive_tear_active = true
+	_tear_finishing = false
+	_tear_on_torn = on_torn
+	_tear_drag_half = 0
+	_tear_drag_start_y = 0.0
+	_tear_shear_y = 0.0
+
+	var card_w: float = 280.0
+	var card_h: float = 170.0
+	var half_w: float = card_w * 0.5
+	_tear_half_w = half_w
+	_tear_card_h = card_h
+
+	var center_root := Control.new()
+	center_root.set_anchors_preset(Control.PRESET_CENTER)
+	center_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tear_container.add_child(center_root)
+
+	_tear_left_clip = Control.new()
+	_tear_left_clip.clip_contents = true
+	_tear_left_clip.size = Vector2(half_w, card_h)
+	_tear_left_clip.position = Vector2(-half_w, -card_h * 0.5)
+	_tear_left_clip.pivot_offset = Vector2(half_w * 0.5, card_h * 0.5)
+	_tear_left_clip.mouse_filter = Control.MOUSE_FILTER_STOP
+	_tear_left_clip.gui_input.connect(_on_tear_clip_gui_input.bind(0))
+	center_root.add_child(_tear_left_clip)
+
+	_tear_right_clip = Control.new()
+	_tear_right_clip.clip_contents = true
+	_tear_right_clip.size = Vector2(half_w, card_h)
+	_tear_right_clip.position = Vector2(0.0, -card_h * 0.5)
+	_tear_right_clip.pivot_offset = Vector2(half_w * 0.5, card_h * 0.5)
+	_tear_right_clip.mouse_filter = Control.MOUSE_FILTER_STOP
+	_tear_right_clip.gui_input.connect(_on_tear_clip_gui_input.bind(1))
+	center_root.add_child(_tear_right_clip)
+
+	for side_idx: int in range(2):
+		var clip_parent: Control = _tear_left_clip if side_idx == 0 else _tear_right_clip
+		var card := PanelContainer.new()
+		card.size = Vector2(card_w, card_h)
+		card.position = Vector2(0.0 if side_idx == 0 else -half_w, 0.0)
+		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var st := StyleBoxFlat.new()
+		st.bg_color = Color(0.10, 0.08, 0.14, 0.96)
+		st.border_color = seal_color
+		st.set_border_width_all(3)
+		st.set_corner_radius_all(8)
+		card.add_theme_stylebox_override("panel", st)
+		var lbl := Label.new()
+		lbl.text = title
+		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lbl.add_theme_font_size_override("font_size", 18)
+		lbl.add_theme_color_override("font_color", Color("#f4f0ea"))
+		card.add_child(lbl)
+		clip_parent.add_child(card)
+
+	_tear_slash = ColorRect.new()
+	_tear_slash.color = Color("#ffffff")
+	_tear_slash.size = Vector2(6.0, card_h + 24.0)
+	_tear_slash.position = Vector2(-3.0, -card_h * 0.5 - 12.0)
+	_tear_slash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tear_slash.modulate.a = 0.0
+	center_root.add_child(_tear_slash)
+
+	var hint := Label.new()
+	hint.text = "↕ Потяните вверх / вниз, чтобы разорвать  |  Enter / Пробел"
+	hint.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	hint.offset_top = -64.0
+	hint.offset_bottom = -24.0
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hint.add_theme_font_size_override("font_size", 18)
+	hint.add_theme_color_override("font_color", Color("#f4f0ea"))
+	hint.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.85))
+	hint.add_theme_constant_override("shadow_offset_x", 2)
+	hint.add_theme_constant_override("shadow_offset_y", 2)
+	_tear_container.add_child(hint)
+
+	center_root.scale = Vector2(0.4, 0.4)
+	var tw: Tween = create_tween()
+	tw.tween_property(center_root, "scale", Vector2(1.0, 1.0), 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_active_tweens.append(tw)
+
+
+func is_interactive_tear_active() -> bool:
+	return _interactive_tear_active
+
+
+func confirm_interactive_tear() -> void:
+	if not _interactive_tear_active or _tear_finishing:
+		return
+	if not is_inside_tree() or _tear_left_clip == null or _tear_right_clip == null:
+		_trigger_interactive_tear()
+		return
+	_tear_drag_active = false
+	_tear_drag_half = 0
+	var start_shear: float = _tear_shear_y
+	var target_shear: float = 130.0 if start_shear >= 0.0 else -130.0
+	if absf(start_shear) < 1.0:
+		start_shear = 0.0
+		target_shear = 130.0
+	var tw: Tween = create_tween()
+	tw.tween_method(_apply_tear_shear, start_shear, target_shear, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_callback(_trigger_interactive_tear)
+	_active_tweens.append(tw)
+
+
+func _on_tear_clip_gui_input(event: InputEvent, side_idx: int) -> void:
+	if not _interactive_tear_active or _tear_finishing:
+		return
+	if event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event as InputEventMouseButton
+		if mb.button_index != MOUSE_BUTTON_LEFT:
+			return
+		if mb.pressed:
+			_tear_drag_active = true
+			_tear_drag_half = side_idx
+			_tear_drag_start_y = mb.global_position.y
+		else:
+			if not _tear_drag_active:
+				return
+			_tear_drag_active = false
+			if absf(_tear_shear_y) >= 95.0:
+				_trigger_interactive_tear()
+			else:
+				_spring_tear_back()
+	elif event is InputEventMouseMotion and _tear_drag_active:
+		var mm: InputEventMouseMotion = event as InputEventMouseMotion
+		_apply_tear_shear(clampf(mm.global_position.y - _tear_drag_start_y, -140.0, 140.0))
+		if absf(_tear_shear_y) >= 95.0:
+			_trigger_interactive_tear()
+
+
+func _apply_tear_shear(shear_y: float) -> void:
+	if _tear_left_clip == null or _tear_right_clip == null:
+		return
+	_tear_shear_y = shear_y
+	var left_off: float = shear_y if _tear_drag_half == 0 else -shear_y * 0.25
+	var right_off: float = -shear_y * 0.25 if _tear_drag_half == 0 else shear_y
+	_tear_left_clip.position = Vector2(-_tear_half_w, -_tear_card_h * 0.5 + left_off)
+	_tear_right_clip.position = Vector2(0.0, -_tear_card_h * 0.5 + right_off)
+	var left_rot: float = shear_y * 0.08 if _tear_drag_half == 0 else -shear_y * 0.02
+	var right_rot: float = -shear_y * 0.02 if _tear_drag_half == 0 else shear_y * 0.08
+	_tear_left_clip.rotation_degrees = left_rot
+	_tear_right_clip.rotation_degrees = right_rot
+	if _tear_slash != null:
+		_tear_slash.modulate.a = clampf(absf(shear_y) / 35.0, 0.0, 1.0)
+
+
+func _spring_tear_back() -> void:
+	if _tear_left_clip == null or _tear_right_clip == null:
+		return
+	var tw: Tween = create_tween()
+	tw.tween_method(_apply_tear_shear, _tear_shear_y, 0.0, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_active_tweens.append(tw)
+
+
+func _trigger_interactive_tear() -> void:
+	if _tear_finishing or not _interactive_tear_active:
+		return
+	_tear_finishing = true
+	_tear_drag_active = false
+	if _tear_left_clip != null:
+		_tear_left_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if _tear_right_clip != null:
+		_tear_right_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if not is_inside_tree() or _tear_left_clip == null or _tear_right_clip == null:
+		_finish_interactive_tear()
+		return
+	var tw: Tween = create_tween()
+	tw.tween_property(_tear_left_clip, "position", Vector2(-_tear_half_w - 155.0, 190.0), 0.36).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(_tear_left_clip, "rotation_degrees", -24.0, 0.36)
+	tw.parallel().tween_property(_tear_left_clip, "modulate:a", 0.0, 0.36)
+	tw.parallel().tween_property(_tear_right_clip, "position", Vector2(155.0, 190.0), 0.36).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(_tear_right_clip, "rotation_degrees", 24.0, 0.36)
+	tw.parallel().tween_property(_tear_right_clip, "modulate:a", 0.0, 0.36)
+	tw.tween_callback(_finish_interactive_tear)
+	_active_tweens.append(tw)
+
+
+func _finish_interactive_tear() -> void:
+	_interactive_tear_active = false
+	_tear_finishing = false
+	_tear_drag_active = false
+	_tear_left_clip = null
+	_tear_right_clip = null
+	_tear_slash = null
+	_tear_shear_y = 0.0
+	if is_instance_valid(_tear_container):
+		for c: Node in _tear_container.get_children():
+			_tear_container.remove_child(c)
+			c.free()
+	if is_instance_valid(_tear_layer):
+		_tear_layer.visible = false
+	var cb: Callable = _tear_on_torn
+	_tear_on_torn = Callable()
+	if cb.is_valid():
+		cb.call()
 
 
 func _kill_tweens() -> void:

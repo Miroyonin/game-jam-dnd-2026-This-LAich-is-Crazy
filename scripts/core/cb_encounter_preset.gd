@@ -17,6 +17,9 @@ static func make_empty_phase(idx: int) -> Dictionary:
 		"id": "phase_%d" % (idx + 1),
 		"title": "Фаза %d" % (idx + 1),
 		"is_checkpoint": false,
+		"keep_arena_state": false,
+		"allow_mirror_x": false,
+		"allow_mirror_y": false,
 		"tear_contract_on_complete": true,
 		"camera_side": 0,
 		"camera_mode": 0,
@@ -36,6 +39,17 @@ static func make_empty_phase(idx: int) -> Dictionary:
 			{"turn": 0, "lich_moves": [], "arena_edits": [], "spawns": [], "cutscene": []},
 		],
 	}
+
+
+static func normalize_phase(phase: Dictionary) -> Dictionary:
+	var out: Dictionary = phase.duplicate(true)
+	if not out.has("keep_arena_state"):
+		out["keep_arena_state"] = false
+	if not out.has("allow_mirror_x"):
+		out["allow_mirror_x"] = false
+	if not out.has("allow_mirror_y"):
+		out["allow_mirror_y"] = false
+	return out
 
 
 static func ensure_turn_entry(phase: Dictionary, turn_idx: int) -> Dictionary:
@@ -165,6 +179,9 @@ static func build_sonnet_reference_preset() -> CBEncounterPreset:
 
 
 func to_dict() -> Dictionary:
+	var normalized_phases: Array[Dictionary] = []
+	for ph: Dictionary in phases:
+		normalized_phases.append(normalize_phase(ph))
 	return {
 		"schema_version": schema_version,
 		"id": id,
@@ -172,7 +189,7 @@ func to_dict() -> Dictionary:
 		"biome": biome,
 		"suspend_contracts": suspend_contracts,
 		"player_max_hp": player_max_hp,
-		"phases": phases.duplicate(true),
+		"phases": normalized_phases,
 	}
 
 
@@ -192,7 +209,7 @@ static func from_dict(d: Dictionary) -> CBEncounterPreset:
 	p.phases.clear()
 	for ph_v: Variant in raw_phases:
 		if ph_v is Dictionary:
-			p.phases.append((ph_v as Dictionary).duplicate(true))
+			p.phases.append(normalize_phase(ph_v as Dictionary))
 	if p.phases.is_empty():
 		p.phases.append(make_empty_phase(0))
 	return p

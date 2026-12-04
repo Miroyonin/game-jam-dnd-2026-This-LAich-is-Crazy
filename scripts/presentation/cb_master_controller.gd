@@ -140,6 +140,8 @@ func _ready() -> void:
 		_stage_director.camera_mode_requested.connect(_on_director_camera_mode)
 	if not _stage_director.lich_pose_requested.is_connected(_on_director_lich_pose):
 		_stage_director.lich_pose_requested.connect(_on_director_lich_pose)
+	if not _stage_director.lich_jaw_pulse_requested.is_connected(_lich_presence.pulse_jaw):
+		_stage_director.lich_jaw_pulse_requested.connect(_lich_presence.pulse_jaw)
 	if not _stage_director.hud_visibility_requested.is_connected(_on_director_hud_visibility):
 		_stage_director.hud_visibility_requested.connect(_on_director_hud_visibility)
 	if not _stage_director.sequence_finished.is_connected(_on_director_sequence_finished):
@@ -341,9 +343,20 @@ func _resolve_cutscene_cell(cell: Vector2i) -> Vector3:
 	return CBMeshFactory.tile_to_world(cell, 0.2)
 
 
+func _prepare_cutscene_channel() -> void:
+	if _stage_director != null:
+		if _stage_director.is_playing():
+			_stage_director.abort_sequence()
+		else:
+			_stage_director.hide_director_bubble()
+	if _lich_presence != null:
+		_lich_presence.hide_speech_bubble()
+
+
 func _play_transition_cutscene(scenario_id: String) -> bool:
 	if _cutscene_director == null:
 		return false
+	_prepare_cutscene_channel()
 	match scenario_id:
 		"transition_to_castle":
 			_cutscene_director.play_cutscene(
@@ -400,6 +413,9 @@ func _on_move_requested(dir: Vector2i) -> void:
 
 	if new_danger:
 		_input_gateway.flush_and_lock(CBInputGateway.DEFAULT_GUARD_SECONDS)
+
+	if transition_id == "BOSS_VICTORY" and _lich_presence != null:
+		_lich_presence.reset_to_default_state()
 
 	if transition_id != "":
 		if transition_id == "COLLAPSE_EARLY" or transition_id == "COLLAPSE_FULL":
@@ -484,6 +500,9 @@ func _begin_transition_deferred(transition_id: String) -> void:
 	if not is_inside_tree():
 		return
 
+	if transition_id == "BOSS_VICTORY" and _lich_presence != null:
+		_lich_presence.reset_to_default_state()
+
 	var post_events: Array[CBTypes.TurnEvent] = sequencer.apply_transition(transition_id)
 	_process_meta_events(post_events)
 	_rebuild_all(true)
@@ -531,6 +550,7 @@ func _start_tutorial_intro() -> void:
 				if say_value is Dictionary and line_idx < picked_lines.size():
 					(say_value as Dictionary)["text"] = String(picked_lines[line_idx])
 					line_idx += 1
+		_prepare_cutscene_channel()
 		_cutscene_director.play_cutscene(beats)
 
 
@@ -542,7 +562,35 @@ func _apply_post_table_input_mode() -> void:
 		_input_gateway.input_mode = CBInputGateway.InputMode.ARENA
 
 
+func _show_narrative_phase_intro(ev: CBTypes.TurnEvent) -> void:
+	if _cutscene_director != null and _cutscene_director.is_playing():
+		return
+	if _lich_presence == null:
+		return
+	var context: String = String(ev.extra.get("narrative_intro", ""))
+	if not context.is_empty():
+		var picked: Dictionary = CBLichNarrativeEngine.pick_dialogue(
+			context,
+			sequencer.state,
+			{"event": ev.extra},
+			_get_locale()
+		)
+		var text: String = String(picked.get("text", "")).strip_edges()
+		if not text.is_empty():
+			var emotion: String = String(picked.get("emotion", "")).strip_edges()
+			if not emotion.is_empty():
+				_lich_presence.set_director_emotion(emotion)
+			var tone: CBTypes.VoiceTone = int(picked.get("voice_tone", int(CBTypes.VoiceTone.MOCKING))) as CBTypes.VoiceTone
+			_lich_presence.show_speech(text, tone)
+			return
+	if not ev.taunt.is_empty():
+		var fallback_tone: CBTypes.VoiceTone = CBTypes.VoiceTone.WHISPER if (sequencer.state.stage == CBTypes.Stage.BOSS_FIGHT and sequencer.state.boss_phase >= 5) else CBTypes.VoiceTone.MOCKING
+		_lich_presence.show_speech(ev.taunt, fallback_tone)
+
+
 func _process_lich_feedback(events: Array[CBTypes.TurnEvent]) -> void:
+	if _cutscene_director != null and _cutscene_director.is_playing():
+		return
 	var tutorial_ev: CBTypes.TurnEvent = null
 	for ev_t: CBTypes.TurnEvent in events:
 		if ev_t.extra.has("tutorial_outcome"):
@@ -563,10 +611,16 @@ func _process_lich_feedback(events: Array[CBTypes.TurnEvent]) -> void:
 	var saw_bluff_or_respect: bool = false
 	var executed_hand_anim: String = ""
 	for ev: CBTypes.TurnEvent in events:
-		if not ev.taunt.is_empty():
+		if ev.type == CBTypes.EventType.BOSS_ARENA_MORPHED or ev.type == CBTypes.EventType.BOSS_PHASE_ADVANCED:
+			_show_narrative_phase_intro(ev)
+		elif not ev.taunt.is_empty():
 			var vtone: CBTypes.VoiceTone = CBTypes.VoiceTone.WHISPER if (sequencer.state.stage == CBTypes.Stage.BOSS_FIGHT and sequencer.state.boss_phase >= 5) else CBTypes.VoiceTone.MOCKING
 			_lich_presence.show_speech(ev.taunt, vtone)
-		if ev.type == CBTypes.EventType.BOSS_HAND_SLAM:
+		if ev.type == CBTypes.EventType.BOSS_STUN_DROPPED:
+			_on_boss_stun_dropped(ev)
+		elif ev.type == CBTypes.EventType.BOSS_TEAR_PROMPT:
+			_on_boss_tear_prompt(ev)
+		elif ev.type == CBTypes.EventType.BOSS_HAND_SLAM:
 			var epi: Vector2i = ev.extra.get("epicenter", ev.pos) as Vector2i
 			_lich_presence.play_hand_slam_pose(CBMeshFactory.tile_to_world(epi, 0.0))
 		elif ev.type == CBTypes.EventType.BOSS_CONTRACT_TORN:
@@ -621,9 +675,56 @@ func _process_lich_feedback(events: Array[CBTypes.TurnEvent]) -> void:
 			_lich_presence.sync_hands(false, Vector3.ZERO)
 
 
+func _on_boss_stun_dropped(ev: CBTypes.TurnEvent) -> void:
+	set_camera_side(0, 0.30)
+	_lich_presence.play_boss_stun_drop(
+		CBMeshFactory.tile_to_world(ev.pos, 0.0),
+		sequencer.state.boss_phase >= 5
+	)
+	_arena_view.play_floor_wave(Vector2i(0, -6), 0.55)
+	_arena_view.trigger_camera_shake(0.24)
+	_sfx_player.play_file("sfx_hand_slam.wav", 1.0)
+
+
+func _on_boss_tear_prompt(ev: CBTypes.TurnEvent) -> void:
+	_input_gateway.input_mode = CBInputGateway.InputMode.CUTSCENE
+	_input_gateway.clear_buffer()
+	_arena_view.play_player_hit_animation()
+	var title: String = String(ev.extra.get("title", "Контракт"))
+	var seal_cls: int = int(ev.extra.get("contract_class", int(CBTypes.ContractClass.VOW)))
+	var seal_color: Color = CBMinimalHud.SEAL_COLORS.get(seal_cls as CBTypes.ContractClass, Color("#a25ddc")) as Color
+	_stage_director.prompt_interactive_contract_tear(
+		title,
+		seal_color,
+		Callable(self, "_on_interactive_contract_torn"),
+		DisplayServer.get_name() == "headless"
+	)
+
+
+func _on_interactive_contract_torn() -> void:
+	_sfx_player.play_file("sfx_paper_tear.wav", 1.0)
+	var adv_evs: Array[CBTypes.TurnEvent] = CBBossChoreographer.complete_contract_tear_and_advance(sequencer.state)
+	_lich_presence.play_boss_stun_recover()
+	_process_meta_events(adv_evs)
+	for ev: CBTypes.TurnEvent in adv_evs:
+		if ev.type == CBTypes.EventType.BOSS_ARENA_MORPHED:
+			_show_narrative_phase_intro(ev)
+	_lich_presence.set_orbit_contracts(sequencer.state.rules.signed_contracts)
+	_arena_view.rebuild_from_state(sequencer.state, false)
+	_minimal_hud.sync_state(sequencer.state, sequencer.get_current_biome_display_name())
+	_minimal_hud.sync_mind_state(sequencer.state)
+	_frame_camera(sequencer.state, false)
+	_arena_view.set_camera_orbit(_camera_side, _camera_yaw_deg)
+	_input_gateway.clear_buffer()
+	_input_gateway.input_mode = CBInputGateway.InputMode.ARENA
+
+
 func _rebuild_all(cascade_in: bool) -> void:
 	_arena_view.rebuild_from_state(sequencer.state, cascade_in)
+	if sequencer.state.stage != CBTypes.Stage.BOSS_FIGHT:
+		_lich_presence.reset_to_default_state()
 	_lich_presence.frame_for_board(sequencer.state, true)
+	_lich_presence.sync_pose_from_state(sequencer.state)
 	_lich_presence.sync_hands(false, Vector3.ZERO)
 	if sequencer.state.stage == CBTypes.Stage.BOSS_FIGHT:
 		_lich_presence.set_orbit_contracts(sequencer.state.rules.signed_contracts)
@@ -900,7 +1001,12 @@ func _on_debug_jump_boss() -> void:
 	_abort_active_cutscenes()
 	_camera_director_active = false
 	_sync_contract_table_force_close()
+	if _lich_presence != null:
+		_lich_presence.reset_to_default_state()
 	var evs: Array[CBTypes.TurnEvent] = sequencer.debug_jump_to_boss()
+	if _lich_presence != null:
+		_lich_presence.frame_for_board(sequencer.state, true)
+		_lich_presence.sync_pose_from_state(sequencer.state)
 	_process_meta_events(evs)
 	_rebuild_all(true)
 	_process_lich_feedback(evs)
@@ -910,6 +1016,13 @@ func _on_debug_boss_next_phase() -> void:
 	if _is_transitioning:
 		return
 	var evs: Array[CBTypes.TurnEvent] = sequencer.debug_advance_boss_phase()
+	var boss_victory: bool = false
+	for ev: CBTypes.TurnEvent in evs:
+		if ev.type == CBTypes.EventType.BOSS_VICTORY:
+			boss_victory = true
+			break
+	if boss_victory and _lich_presence != null:
+		_lich_presence.reset_to_default_state()
 	_process_meta_events(evs)
 	_rebuild_all(true)
 	_process_lich_feedback(evs)
@@ -973,14 +1086,22 @@ func _process_meta_events(events: Array[CBTypes.TurnEvent]) -> void:
 		sm.call("evaluate_and_unlock_achievements", sequencer.state, events)
 		if meta_dirty:
 			sm.call("save_meta")
+	var has_narrative_intro: bool = false
+	for ev_intro: CBTypes.TurnEvent in events:
+		if not String(ev_intro.extra.get("narrative_intro", "")).is_empty():
+			has_narrative_intro = true
+			break
 	for ev: CBTypes.TurnEvent in events:
 		if ev.type == CBTypes.EventType.BOSS_PHASE_ADVANCED:
 			if sequencer.state.boss_phase == 3 or sequencer.state.boss_phase == 4:
 				_auto_save_run()
-			call_deferred("_show_boss_phase_dialogue")
+			if not has_narrative_intro:
+				call_deferred("_show_boss_phase_dialogue")
 
 
 func _show_boss_phase_dialogue() -> void:
+	if _cutscene_director != null and _cutscene_director.is_playing():
+		return
 	_show_picked_dialogue("BOSS_PHASE_START")
 
 
@@ -1146,10 +1267,15 @@ func _on_menu_start_story() -> void:
 		return
 	if _main_menu_ui != null:
 		_main_menu_ui.hide_menu(true)
+	if _lich_presence != null:
+		_lich_presence.reset_to_default_state()
 	var sm: Node = _get_save_manager()
 	if sm != null:
 		sm.call("clear_run")
 	sequencer.start_story_from_menu(-1, true)
+	if _lich_presence != null:
+		_lich_presence.frame_for_board(sequencer.state, true)
+		_lich_presence.sync_pose_from_state(sequencer.state)
 	_rebuild_all(false)
 
 
@@ -1162,9 +1288,14 @@ func _on_menu_continue_run() -> void:
 	var d: Variant = sm.call("load_run")
 	if not (d is Dictionary):
 		return
+	if _lich_presence != null:
+		_lich_presence.reset_to_default_state()
 	if sequencer.from_save_dict(d as Dictionary):
 		if _main_menu_ui != null:
 			_main_menu_ui.hide_menu(true)
+		if _lich_presence != null:
+			_lich_presence.frame_for_board(sequencer.state, true)
+			_lich_presence.sync_pose_from_state(sequencer.state)
 		_rebuild_all(true)
 
 
@@ -1173,7 +1304,12 @@ func _on_menu_start_tutorial() -> void:
 		return
 	if _main_menu_ui != null:
 		_main_menu_ui.hide_menu(true)
+	if _lich_presence != null:
+		_lich_presence.reset_to_default_state()
 	sequencer.start_tutorial_from_menu()
+	if _lich_presence != null:
+		_lich_presence.frame_for_board(sequencer.state, true)
+		_lich_presence.sync_pose_from_state(sequencer.state)
 	_rebuild_all(true)
 	_start_tutorial_intro()
 
@@ -1190,6 +1326,8 @@ func return_to_main_menu() -> void:
 	_abort_active_cutscenes()
 	if _arena_view != null:
 		_arena_view.kill_all_tweens()
+	if _lich_presence != null:
+		_lich_presence.reset_to_default_state()
 	_camera_director_active = false
 	_sync_contract_table_force_close()
 	sequencer.return_to_main_menu()
@@ -1200,6 +1338,9 @@ func return_to_main_menu() -> void:
 
 
 func _on_cutscene_confirm() -> void:
+	if _stage_director != null and _stage_director.is_interactive_tear_active():
+		_stage_director.confirm_interactive_tear()
+		return
 	if _cutscene_director != null and _cutscene_director.is_playing():
 		_cutscene_director.on_confirm_pressed()
 		return
@@ -1269,6 +1410,9 @@ func _on_director_camera_release(duration: float) -> void:
 
 
 func _on_director_lich_pose(pose: String, world_target: Variant) -> void:
+	if pose == "DRAMATIC_RAISE":
+		_lich_presence.play_dramatic_raise_pose()
+		return
 	if _lich_presence == null:
 		return
 	if pose == "SWEEP_ARC":
@@ -1313,6 +1457,22 @@ func _on_director_arena_signal(action: String, payload: Dictionary) -> void:
 	elif action == "RESOLVE_SPOTLIGHT":
 		var wp: Vector3 = _resolve_world_target(payload.get("target", "LICH"))
 		_stage_director.update_spotlight_world(wp)
+
+
+func _start_ending_epilogue(ending_id: String) -> void:
+	if _lich_presence != null:
+		_lich_presence.reset_to_default_state()
+		_lich_presence.set_director_stage_slot("CENTER_NORTH", _resolve_cutscene_board_center(), 0.0)
+		_lich_presence.set_director_emotion("curious")
+		_lich_presence.visible = true
+	_on_director_camera_direct("LICH", 0.85, 0.0)
+	var steps: Array[Dictionary] = CBEndingCatalog.build_epilogue_sequence(ending_id)
+	for step: Dictionary in steps:
+		if String(step.get("cmd", "")) == "LICH_SAY":
+			step["wait_confirm"] = true
+	_input_gateway.input_mode = CBInputGateway.InputMode.CUTSCENE
+	if _stage_director != null:
+		_stage_director.play_sequence("ENDING_EPILOGUE", steps)
 
 
 func _on_director_sequence_finished(seq_id: String) -> void:
@@ -1420,8 +1580,7 @@ func _on_table_card_selected(card_index: int) -> void:
 		_sync_contract_table_state(false)
 		_is_transitioning = false
 		_input_gateway.external_blocked = false
-		_input_gateway.input_mode = CBInputGateway.InputMode.CUTSCENE
-		_stage_director.play_sequence("ENDING_EPILOGUE", CBEndingCatalog.build_epilogue_sequence(ending_id))
+		_start_ending_epilogue(ending_id)
 		return
 	_is_transitioning = true
 	_input_gateway.external_blocked = true
@@ -1680,8 +1839,7 @@ func _on_table_outro_snap_requested(card_index: int, exit_profile: Dictionary) -
 				_input_gateway.external_blocked = false
 				_input_gateway.clear_buffer()
 				if was_ending:
-					_input_gateway.input_mode = CBInputGateway.InputMode.CUTSCENE
-					_stage_director.play_sequence("ENDING_EPILOGUE", CBEndingCatalog.build_epilogue_sequence(ending_holder[0]))
+					_start_ending_epilogue(ending_holder[0])
 				elif sequencer.state.stage == CBTypes.Stage.CUTSCENE and sequencer.active_scenario != null:
 					_input_gateway.input_mode = CBInputGateway.InputMode.CUTSCENE
 					var scenario_id: String = sequencer.active_scenario.id
@@ -1707,8 +1865,7 @@ func _on_table_outro_snap_requested(card_index: int, exit_profile: Dictionary) -
 		if _lich_presence != null:
 			_lich_presence.visible = true
 		if was_ending:
-			_input_gateway.input_mode = CBInputGateway.InputMode.CUTSCENE
-			_stage_director.play_sequence("ENDING_EPILOGUE", CBEndingCatalog.build_epilogue_sequence(ending_holder[0]))
+			_start_ending_epilogue(ending_holder[0])
 		else:
 			_minimal_hud.sync_state(sequencer.state, sequencer.get_current_biome_display_name())
 			_minimal_hud.sync_mind_state(sequencer.state)

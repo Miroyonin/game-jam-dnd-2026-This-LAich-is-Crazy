@@ -57,6 +57,7 @@ var _orbit_nodes: Array[Node3D] = []
 var _current_emotion: String = "idle"
 var _jaw_open: float = 0.0
 var _whisper_jaw_timer: float = 0.0
+var _stun_jaw_hold: float = 0.0
 var _left_hand_anim: String = "idle"
 var _right_hand_anim: String = "idle"
 var _hand_anim_time: float = 0.0
@@ -80,6 +81,91 @@ func _exit_tree() -> void:
 	if _stage_tween != null and is_instance_valid(_stage_tween):
 		_stage_tween.kill()
 	_stage_tween = null
+
+
+func reset_to_default_state() -> void:
+	ensure_visuals()
+	visible = true
+	scale = Vector3.ONE
+	rotation_degrees = Vector3.ZERO
+	_kill_hand_tweens()
+	if _stage_tween != null and is_instance_valid(_stage_tween):
+		_stage_tween.kill()
+	_stage_tween = null
+
+	director_override = false
+	side_name = "front"
+	_current_emotion = "idle"
+	_stun_jaw_hold = 0.0
+	_jaw_open = 0.0
+	_whisper_jaw_timer = 0.0
+	_glitch_active = false
+	_glitch_timer = 0.0
+	_glitch_flip = false
+	_glitch_phase = 0
+	current_pose = HandPose.IDLE_FLOAT
+	_left_hand_anim = "idle"
+	_right_hand_anim = "idle"
+	_hand_anim_time = 0.0
+	_last_action_anim = "telekinesis"
+
+	hide_speech_bubble()
+	_type_plain_text = ""
+	_type_char_idx = 0
+	_type_spoken_count = 0
+	_type_accum = 0.0
+	_type_tone = CBTypes.VoiceTone.MOCKING
+
+	set_orbit_contracts([])
+
+	_target_x = 0.0
+	_target_z = -6.8
+	_target_yaw_deg = 0.0
+	_orbit_cx = 0.0
+	_orbit_cz = 0.0
+	_orbit_rx = 6.8
+	_orbit_rz = 6.8
+	_orbit_angle = -PI * 0.5
+	_target_cx = 0.0
+	_target_cz = 0.0
+	_target_rx = 6.8
+	_target_rz = 6.8
+	_target_angle = -PI * 0.5
+
+	if _body != null:
+		_body.visible = true
+		_body.scale = Vector3.ONE
+		_body.rotation_degrees = Vector3(0.0, _target_yaw_deg, 0.0)
+		_body.position = Vector3(_target_x, LICH_BASE_Y, _target_z)
+		var rig: Node3D = _body.get_node_or_null("SpriteRig") as Node3D
+		if rig != null:
+			rig.visible = true
+			rig.position = Vector3.ZERO
+		_reset_glitch_visuals()
+	if _left_hand != null:
+		_left_hand.visible = true
+		_left_hand.scale = Vector3.ONE
+		_left_hand.rotation_degrees = Vector3.ZERO
+		_left_hand.position = _hand_world(HAND_REST_L)
+	if _right_hand != null:
+		_right_hand.visible = true
+		_right_hand.scale = Vector3.ONE
+		_right_hand.rotation_degrees = Vector3.ZERO
+		_right_hand.position = _hand_world(HAND_REST_R)
+	if _body != null and _left_hand != null and _right_hand != null:
+		var cam_yaw_deg: float = _camera_ref.rotation_degrees.y if _camera_ref != null else 0.0
+		CBLichVisuals.update_lich_rig(_body, _left_hand, _right_hand, side_name, _current_emotion, _idle_time, _jaw_open, cam_yaw_deg, _left_hand_anim, _right_hand_anim, _hand_anim_time)
+
+
+func hide_speech_bubble() -> void:
+	_typing_active = false
+	_speech_timer = 0.0
+	current_speech = ""
+	if _speech_label != null:
+		_speech_label.visible_characters = -1
+	if _speech_panel != null:
+		_speech_panel.visible = false
+		_speech_panel.modulate.a = 1.0
 
 
 func ensure_visuals() -> void:
@@ -436,7 +522,9 @@ func _sync_sprite_rig(delta: float) -> void:
 	if _whisper_jaw_timer > 0.0:
 		_whisper_jaw_timer = maxf(0.0, _whisper_jaw_timer - delta)
 	if director_override:
-		if not _typing_active:
+		if _stun_jaw_hold > 0.0:
+			_jaw_open = _stun_jaw_hold
+		elif not _typing_active:
 			_jaw_open = move_toward(_jaw_open, 0.0, delta * 5.8)
 	else:
 		var jaw_target: float = 0.0
@@ -574,6 +662,108 @@ func play_action_gesture(anim_name: String = "") -> void:
 		_set_hand_anims("idle", "idle")
 	)
 	_hand_tweens.append(tw)
+
+
+func play_dramatic_raise_pose() -> void:
+	ensure_visuals()
+	_kill_hand_tweens()
+	current_pose = HandPose.ACTION_GESTURE
+	if not is_inside_tree():
+		current_pose = HandPose.IDLE_FLOAT
+		_set_hand_anims("idle", "idle")
+		return
+	_set_hand_anims("summon", "summon", true)
+
+	var high_l: Vector3 = _hand_world(Vector3(-2.45, 2.35, 0.55))
+	var high_r: Vector3 = _hand_world(Vector3(2.45, 2.35, 0.55))
+	var rest_l: Vector3 = _hand_world(HAND_REST_L)
+	var rest_r: Vector3 = _hand_world(HAND_REST_R)
+
+	var tw: Tween = create_tween()
+	tw.tween_property(_left_hand, "position", high_l, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(_right_hand, "position", high_r, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(0.65)
+	tw.tween_property(_left_hand, "position", rest_l, 0.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.parallel().tween_property(_right_hand, "position", rest_r, 0.35).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_callback(func() -> void:
+		current_pose = HandPose.IDLE_FLOAT
+		_set_hand_anims("idle", "idle")
+	)
+	_hand_tweens.append(tw)
+
+
+func play_boss_stun_drop(world_pos: Vector3, is_phase_5: bool = false) -> void:
+	ensure_visuals()
+	_kill_hand_tweens()
+	if _stage_tween != null and is_instance_valid(_stage_tween):
+		_stage_tween.kill()
+	_stage_tween = null
+	director_override = true
+	side_name = "front"
+	current_pose = HandPose.IDLE_FLOAT
+	_set_hand_anims("idle", "idle")
+	set_director_emotion("glitch" if is_phase_5 else "curious")
+	_stun_jaw_hold = 0.35
+	_jaw_open = 0.35
+
+	var target_pos := Vector3(world_pos.x, world_pos.y - 0.45, world_pos.z)
+	var hover_pos := Vector3(target_pos.x, target_pos.y + 1.35, target_pos.z)
+	var hand_l := Vector3(-2.15, 0.10, -5.45)
+	var hand_r := Vector3(2.15, 0.10, -5.45)
+
+	if not is_inside_tree():
+		_body.position = target_pos
+		_body.rotation.y = 0.0
+		_left_hand.position = hand_l
+		_right_hand.position = hand_r
+		return
+
+	_body.rotation.y = 0.0
+	_stage_tween = create_tween()
+	_stage_tween.tween_property(_body, "position", hover_pos, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_stage_tween.tween_property(_body, "position", target_pos, 0.14).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	_stage_tween.parallel().tween_property(_left_hand, "position", hand_l, 0.14).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	_stage_tween.parallel().tween_property(_right_hand, "position", hand_r, 0.14).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+
+
+func play_boss_stun_recover() -> void:
+	ensure_visuals()
+	_kill_hand_tweens()
+	if _stage_tween != null and is_instance_valid(_stage_tween):
+		_stage_tween.kill()
+	_stage_tween = null
+	_glitch_active = false
+	_reset_glitch_visuals()
+	_stun_jaw_hold = 0.0
+	_jaw_open = 0.0
+	set_director_emotion("idle")
+
+	var rise_pos := Vector3(_body.position.x, LICH_BASE_Y, _body.position.z)
+	var rest_l: Vector3 = rise_pos + Basis(Vector3.UP, _body.rotation.y) * HAND_REST_L
+	var rest_r: Vector3 = rise_pos + Basis(Vector3.UP, _body.rotation.y) * HAND_REST_R
+
+	if not is_inside_tree():
+		director_override = false
+		current_pose = HandPose.IDLE_FLOAT
+		_set_hand_anims("idle", "idle")
+		_body.position = rise_pos
+		_left_hand.position = rest_l
+		_right_hand.position = rest_r
+		_set_sprite_glow(0.38, 0.42)
+		return
+
+	_set_sprite_glow(1.45, 1.45)
+	_stage_tween = create_tween()
+	_stage_tween.tween_interval(0.06)
+	_stage_tween.tween_property(_body, "position", rise_pos, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_stage_tween.parallel().tween_property(_left_hand, "position", rest_l, 0.18).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_stage_tween.parallel().tween_property(_right_hand, "position", rest_r, 0.18).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_stage_tween.tween_callback(func() -> void:
+		director_override = false
+		current_pose = HandPose.IDLE_FLOAT
+		_set_hand_anims("idle", "idle")
+		_set_sprite_glow(0.38, 0.42)
+	)
 
 
 func play_sweep_pose() -> void:
