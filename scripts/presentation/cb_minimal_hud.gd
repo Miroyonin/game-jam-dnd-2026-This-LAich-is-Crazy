@@ -48,6 +48,7 @@ func ensure_ui() -> void:
 
 	_hud_margin = MarginContainer.new()
 	_hud_margin.name = "HudMargin"
+	_hud_margin.theme = CBUiFonts.get_shared_theme()
 	_hud_margin.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_hud_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud_margin.add_theme_constant_override("margin_left", 24)

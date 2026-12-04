@@ -25,6 +25,20 @@ const LICH_HAND_TEX_PATH: String = "res://assets/ui/lich_hand.png"
 const LICH_HAND_SHADER_PATH: String = "res://shaders/cb_lich_hand_2d.gdshader"
 const CONTRACT_CARD_TEX_PATH: String = "res://assets/ui/contract.png"
 const CONTRACT_TEAR_SHADER_PATH: String = "res://shaders/cb_contract_card.gdshader"
+const INK_TEX_PATH: String = "res://assets/ui/ink_1.png"
+const FEATHER_TEX_PATH: String = "res://assets/ui/feather_1.png"
+const PURPLE_FLAME_SHADER_PATH: String = "res://shaders/cb_purple_flame_2d.gdshader"
+const INK_PIXEL_SCALE: float = 4.0
+const FEATHER_PIXEL_SCALE: float = 6.0
+const FEATHER_HOTSPOT_PX: Vector2 = Vector2(9.5, 56.5)
+const TABLE_DIM_IDLE: Color = Color(0.03, 0.02, 0.05, 0.42)
+const TABLE_DIM_SIGNING: Color = Color(0.02, 0.015, 0.04, 0.78)
+const SIG_CANVAS_W: int = 72
+const SIG_CANVAS_H: int = 22
+const SIG_INK_BLACK_COLOR: Color = Color("#121018")
+const SIG_INK_BLOOD_COLOR: Color = Color("#a8141c")
+const SIG_MIN_PIXELS: int = 20
+const BURN_DURATION: float = 1.35
 const CONTRACT_CARD_PIXEL_SCALE: int = 3
 const CONTRACT_CARD_PALETTES: Array = [
 	["151515", "272727", "373737", "464545", "5A5958"],
@@ -36,6 +50,10 @@ static var _contract_card_variants: Array[ImageTexture] = []
 static var _contract_tear_shader: Shader = null
 static var _lich_hand_tex: Texture2D = null
 static var _lich_hand_shader: Shader = null
+static var _ink_tex: Texture2D = null
+static var _ink_blood_tex: Texture2D = null
+static var _feather_tex: Texture2D = null
+static var _purple_flame_shader: Shader = null
 
 var theme: CBTableTheme = null
 
@@ -76,6 +94,34 @@ var _poke_count: int = 0
 var _fade_tween: Tween = null
 var _cam_tween: Tween = null
 
+# Interactive Signing Phase
+var _signing_active: bool = false
+var _signing_burning: bool = false
+var _signing_card_idx: int = -1
+var _signing_drawing: bool = false
+var _signing_last_px: Vector2i = Vector2i(-1, -1)
+var _signing_drawn_pixels: int = 0
+var _signing_is_blood: bool = false
+var _active_ink_color: Color = SIG_INK_BLACK_COLOR
+var _sig_image: Image = null
+var _sig_texture: ImageTexture = null
+var _saved_title_text: String = ""
+var _saved_hint_text: String = ""
+var _signing_input_layer: Control = null
+var _inkwell_rect: TextureRect = null
+var _feather_cursor: TextureRect = null
+var _cursor_dot: ColorRect = null
+var _flame_overlay: ColorRect = null
+var _ink_tween: Tween = null
+var _burn_tween: Tween = null
+var _zoom_tween: Tween = null
+var _dim_tween: Tween = null
+var _burn_elapsed: float = 0.0
+var _feather_target_pos: Vector2 = Vector2.ZERO
+var _feather_current_pos: Vector2 = Vector2.ZERO
+var _signing_title_label: Label = null
+var _signing_hint_label: Label = null
+
 # Isolated 3D SubViewport for the Table & LichGazeRig3D
 var _viewport_container: SubViewportContainer = null
 var _sub_viewport: SubViewport = null
@@ -97,6 +143,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	_cleanup_signing_state()
 	_kill_fade_tween()
 	_kill_cam_tween()
 	_clear_cards()
@@ -147,6 +194,10 @@ func is_looking_up() -> bool:
 	return _is_looking_up
 
 
+func is_signing() -> bool:
+	return _signing_active or _signing_burning
+
+
 func get_hand_target_pos() -> Vector2:
 	return _hand_target_pos
 
@@ -156,7 +207,17 @@ func get_poke_button() -> TextureButton:
 
 
 func _process(delta: float) -> void:
-	if not _active or _hand_rig == null:
+	if not _active:
+		return
+	if _signing_active and not _signing_burning and _feather_cursor != null and _feather_cursor.visible:
+		var prev_pos: Vector2 = _feather_current_pos
+		_feather_current_pos = _feather_current_pos.lerp(_feather_target_pos, clampf(delta * 16.0, 0.0, 1.0))
+		var vel: Vector2 = (_feather_current_pos - prev_pos) / maxf(delta, 0.001)
+		var base_rot: float = -10.0 if _signing_drawing else 0.0
+		var inertia_rot: float = clampf((_feather_target_pos.x - _feather_current_pos.x) * 0.22 + vel.x * 0.006, -16.0, 16.0)
+		_feather_cursor.position = _feather_current_pos - FEATHER_HOTSPOT_PX * FEATHER_PIXEL_SCALE
+		_feather_cursor.rotation_degrees = base_rot + inertia_rot
+	if _hand_rig == null:
 		return
 	_hand_anim_time += delta
 	if _hand_press_timer > 0.0:
@@ -195,6 +256,7 @@ func ensure_ui() -> void:
 
 	_root = Control.new()
 	_root.name = "ContractTableRoot"
+	_root.theme = CBUiFonts.get_shared_theme()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_root)
@@ -246,12 +308,13 @@ func ensure_ui() -> void:
 	_dim_rect = ColorRect.new()
 	_dim_rect.name = "TableDim"
 	_dim_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_dim_rect.color = Color(0.04, 0.03, 0.06, 0.14)
+	_dim_rect.color = TABLE_DIM_IDLE
 	_dim_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_sub_viewport.add_child(_dim_rect)
 
 	_table_content = Control.new()
 	_table_content.name = "TableContent"
+	_table_content.theme = CBUiFonts.get_shared_theme()
 	_table_content.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_table_content.mouse_filter = Control.MOUSE_FILTER_PASS
 	_sub_viewport.add_child(_table_content)
@@ -401,6 +464,72 @@ func ensure_ui() -> void:
 	_poke_button.pressed.connect(_on_poke_button_pressed)
 	_root.add_child(_poke_button)
 
+	# Interactive Signing Phase Overlays
+	_signing_input_layer = Control.new()
+	_signing_input_layer.name = "SigningInputLayer"
+	_signing_input_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_signing_input_layer.visible = false
+	_signing_input_layer.z_index = 35
+	_signing_input_layer.mouse_filter = Control.MOUSE_FILTER_STOP
+	_signing_input_layer.gui_input.connect(_on_signing_gui_input)
+	_root.add_child(_signing_input_layer)
+
+	_signing_title_label = Label.new()
+	_signing_title_label.name = "SigningTitleLabel"
+	_signing_title_label.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_signing_title_label.offset_top = 18.0
+	_signing_title_label.offset_bottom = 52.0
+	_signing_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_signing_title_label.text = "ПОДПИШИТЕ КОНТРАКТ"
+	_signing_title_label.add_theme_font_size_override("font_size", 24)
+	_signing_title_label.add_theme_color_override("font_color", Color("#f4b41b"))
+	_signing_title_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_signing_input_layer.add_child(_signing_title_label)
+
+	_signing_hint_label = Label.new()
+	_signing_hint_label.name = "SigningHintLabel"
+	_signing_hint_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_signing_hint_label.offset_top = -38.0
+	_signing_hint_label.offset_bottom = -12.0
+	_signing_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_signing_hint_label.text = "Зажмите ЛКМ и распишитесь в поле подписи  |  ПКМ / Esc — отмена"
+	_signing_hint_label.add_theme_font_size_override("font_size", 15)
+	_signing_hint_label.add_theme_color_override("font_color", Color("#cfc6b8"))
+	_signing_hint_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_signing_input_layer.add_child(_signing_hint_label)
+
+	_inkwell_rect = TextureRect.new()
+	_inkwell_rect.name = "SigningInkwell"
+	_inkwell_rect.visible = false
+	_inkwell_rect.z_index = 38
+	_inkwell_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_inkwell_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_inkwell_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_inkwell_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_inkwell_rect.size = Vector2(32.0, 64.0) * INK_PIXEL_SCALE
+	_root.add_child(_inkwell_rect)
+
+	_feather_cursor = TextureRect.new()
+	_feather_cursor.name = "SigningFeatherCursor"
+	_feather_cursor.visible = false
+	_feather_cursor.z_index = 45
+	_feather_cursor.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_feather_cursor.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_feather_cursor.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_feather_cursor.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_feather_cursor.size = Vector2(32.0, 64.0) * FEATHER_PIXEL_SCALE
+	_feather_cursor.pivot_offset = FEATHER_HOTSPOT_PX * FEATHER_PIXEL_SCALE
+	_root.add_child(_feather_cursor)
+
+	_cursor_dot = ColorRect.new()
+	_cursor_dot.name = "SigningCursorDot"
+	_cursor_dot.visible = false
+	_cursor_dot.z_index = 46
+	_cursor_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cursor_dot.size = Vector2(4.0, 4.0)
+	_cursor_dot.color = Color("#e5a3c0")
+	_root.add_child(_cursor_dot)
+
 
 static func _get_lich_hand_tex() -> Texture2D:
 	if _lich_hand_tex == null and ResourceLoader.exists(LICH_HAND_TEX_PATH):
@@ -462,11 +591,18 @@ func show_cards(cards: Array[CBContractDef], table_mode: String, player_max_hp: 
 		_sub_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	if _table_3d != null:
 		_table_3d.play_flip_in(Vector3.ZERO, true)
+		_table_3d.roll_session_variation()
 	if _table_camera != null:
 		_table_camera.position = TABLE_CAM_POS
 		_table_camera.rotation_degrees = Vector3(TABLE_CAM_PITCH, 0.0, 0.0)
 	_table_content.visible = true
 	_table_content.modulate.a = 1.0
+	if _dim_rect != null:
+		_dim_rect.color = TABLE_DIM_IDLE
+	if _title_label != null:
+		_title_label.visible = true
+	if _hint_label != null:
+		_hint_label.visible = true
 	_tooltip_panel.visible = false
 	_look_up_zone.visible = true
 	_look_down_zone.visible = false
@@ -479,13 +615,14 @@ func show_cards(cards: Array[CBContractDef], table_mode: String, player_max_hp: 
 	else:
 		_title_label.text = "СТАРЫЙ СТОЛ: ВЫБЕРИТЕ КОНТРАКТ"
 
-	var card_w: float = 340.0 if table_mode == "VOW" else 260.0
-	var card_h: float = 220.0 if table_mode == "VOW" else 270.0
+	var card_w: float = 360.0 if table_mode == "VOW" else 270.0
+	var card_h: float = 260.0 if table_mode == "VOW" else 360.0
 
 	for i: int in range(cards.size()):
 		var cdef: CBContractDef = cards[i]
 		var card := PanelContainer.new()
 		card.custom_minimum_size = Vector2(card_w, card_h)
+		card.pivot_offset = Vector2(card_w, card_h) * 0.5
 		card.mouse_filter = Control.MOUSE_FILTER_STOP
 		var cls_col: Color = CLASS_COLORS.get(cdef.contract_class, Color("#a25ddc")) as Color
 		card.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -498,8 +635,10 @@ func show_cards(cards: Array[CBContractDef], table_mode: String, player_max_hp: 
 		var card_id: int = card.get_instance_id()
 		card.resized.connect(func() -> void:
 			var c: PanelContainer = instance_from_id(card_id) as PanelContainer
-			if c != null and is_instance_valid(c) and c.material is ShaderMaterial:
-				(c.material as ShaderMaterial).set_shader_parameter("u_card_size", c.size)
+			if c != null and is_instance_valid(c):
+				c.pivot_offset = c.size * 0.5
+				if c.material is ShaderMaterial:
+					(c.material as ShaderMaterial).set_shader_parameter("u_card_size", c.size)
 		)
 		var hp_cost: int = cdef.hp_sacrifice_cost
 		var locked_sacrifice: bool = _current_max_hp - hp_cost < 1
@@ -589,6 +728,62 @@ func show_cards(cards: Array[CBContractDef], table_mode: String, player_max_hp: 
 		body_rtl.meta_hover_ended.connect(_on_meta_hover_ended)
 		inner.add_child(body_rtl)
 
+		var sig_box := HBoxContainer.new()
+		sig_box.name = "SignatureField"
+		sig_box.add_theme_constant_override("separation", 8)
+		sig_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		inner.add_child(sig_box)
+
+		var sig_label := Label.new()
+		sig_label.name = "SignatureLabel"
+		sig_label.text = "Подпись:"
+		sig_label.add_theme_font_size_override("font_size", 13)
+		sig_label.add_theme_color_override("font_color", Color("#cfc6b8"))
+		sig_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		sig_box.add_child(sig_label)
+
+		var sig_pad := Control.new()
+		sig_pad.name = "SignaturePad"
+		sig_pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sig_pad.custom_minimum_size = Vector2(0.0, 44.0)
+		sig_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		sig_box.add_child(sig_pad)
+
+		var sig_pad_bg := ColorRect.new()
+		sig_pad_bg.name = "SignaturePadBg"
+		sig_pad_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+		sig_pad_bg.color = Color(0.06, 0.04, 0.09, 0.45)
+		sig_pad_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		sig_pad.add_child(sig_pad_bg)
+
+		var sig_line := ColorRect.new()
+		sig_line.name = "SignatureLine"
+		sig_line.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+		sig_line.offset_top = -2.0
+		sig_line.color = Color(0.82, 0.76, 0.68, 0.65)
+		sig_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		sig_pad.add_child(sig_line)
+
+		var sig_canvas := TextureRect.new()
+		sig_canvas.name = "SignatureCanvas"
+		sig_canvas.set_anchors_preset(Control.PRESET_FULL_RECT)
+		sig_canvas.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		sig_canvas.stretch_mode = TextureRect.STRETCH_SCALE
+		sig_canvas.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		sig_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		sig_pad.add_child(sig_canvas)
+
+		var sig_mark := Label.new()
+		sig_mark.name = "SignatureMark"
+		sig_mark.text = ""
+		sig_mark.set_anchors_preset(Control.PRESET_FULL_RECT)
+		sig_mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		sig_mark.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		sig_mark.add_theme_font_size_override("font_size", 13)
+		sig_mark.add_theme_color_override("font_color", Color("#f4b41b"))
+		sig_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		sig_pad.add_child(sig_mark)
+
 		card.mouse_entered.connect(_on_card_mouse_entered.bind(i))
 		card.mouse_exited.connect(_on_card_mouse_exited.bind(i))
 		card.gui_input.connect(_on_card_gui_input.bind(i))
@@ -596,10 +791,12 @@ func show_cards(cards: Array[CBContractDef], table_mode: String, player_max_hp: 
 		_cards_box.add_child(card)
 		_card_panels.append(card)
 
+	_refresh_hover_visuals()
 	_update_hand_target_for_index(0, true)
 
 
 func hide_cards() -> void:
+	_cleanup_signing_state()
 	_active = false
 	_is_looking_up = false
 	sacrifice_preview_changed.emit(0)
@@ -624,7 +821,7 @@ func hide_cards() -> void:
 
 
 func set_looking_up(looking_up: bool, instant: bool = false) -> void:
-	if not _active or _table_content == null:
+	if not _active or _table_content == null or is_signing():
 		return
 	_is_looking_up = looking_up
 	_kill_fade_tween()
@@ -645,9 +842,12 @@ func set_looking_up(looking_up: bool, instant: bool = false) -> void:
 	var target_pitch: float = LOOKUP_CAM_PITCH if looking_up else TABLE_CAM_PITCH
 	var target_pos: Vector3 = LOOKUP_CAM_POS if looking_up else TABLE_CAM_POS
 	var target_alpha: float = 0.0 if looking_up else 1.0
+	var target_dim: Color = Color(TABLE_DIM_IDLE.r, TABLE_DIM_IDLE.g, TABLE_DIM_IDLE.b, 0.0) if looking_up else TABLE_DIM_IDLE
 	if instant or not is_inside_tree():
 		_table_content.modulate.a = target_alpha
 		_table_content.visible = not looking_up
+		if _dim_rect != null:
+			_dim_rect.color = target_dim
 		if _table_camera != null:
 			_table_camera.rotation_degrees.x = target_pitch
 			_table_camera.position = target_pos
@@ -656,6 +856,8 @@ func set_looking_up(looking_up: bool, instant: bool = false) -> void:
 		_table_content.visible = true
 	_fade_tween = create_tween()
 	_fade_tween.tween_property(_table_content, "modulate:a", target_alpha, 0.20)
+	if _dim_rect != null:
+		_fade_tween.parallel().tween_property(_dim_rect, "color", target_dim, 0.24)
 	if looking_up:
 		_fade_tween.tween_callback(func() -> void:
 			if _table_content != null and _is_looking_up:
@@ -675,6 +877,9 @@ func play_sign_stamp(card_index: int) -> void:
 	var p: PanelContainer = _card_panels[card_index]
 	if p == null or not is_instance_valid(p):
 		return
+	var sig_mark: Label = p.find_child("SignatureMark", true, false) as Label
+	if sig_mark != null:
+		sig_mark.text = "✓ Лич & Герой"
 	if theme != null and theme.stamp_signed_tex != null:
 		var stamp := TextureRect.new()
 		stamp.texture = theme.stamp_signed_tex
@@ -693,14 +898,14 @@ func trigger_poke() -> int:
 
 
 func navigate(delta: int) -> void:
-	if not _active or _is_looking_up or _card_panels.is_empty():
+	if not _active or _is_looking_up or is_signing() or _card_panels.is_empty():
 		return
 	var next_idx: int = posmod(_selected_idx + delta, _card_panels.size())
 	select_index(next_idx)
 
 
 func select_index(idx: int) -> void:
-	if not _active or _is_looking_up or _card_panels.is_empty():
+	if not _active or _is_looking_up or is_signing() or _card_panels.is_empty():
 		return
 	_selected_idx = clampi(idx, 0, _card_panels.size() - 1)
 	_refresh_hover_visuals()
@@ -709,10 +914,16 @@ func select_index(idx: int) -> void:
 
 
 func confirm_selected() -> void:
-	if not _active or _is_looking_up or _card_panels.is_empty():
+	if not _active or _is_looking_up or _signing_burning or _card_panels.is_empty():
+		return
+	if _signing_active:
+		_auto_draw_and_complete_signing()
 		return
 	if _is_card_locked(_selected_idx):
 		_update_hand_bubble(_selected_idx)
+		return
+	if is_inside_tree() and DisplayServer.get_name() != "headless":
+		_begin_signing(_selected_idx)
 		return
 	play_sign_stamp(_selected_idx)
 	card_selected.emit(_selected_idx)
@@ -786,6 +997,20 @@ static func _get_contract_card_variant(palette_idx: int) -> ImageTexture:
 
 
 func _apply_card_style(card: PanelContainer, cls_col: Color, hovered: bool) -> void:
+	var locked: bool = bool(card.get_meta("locked_sacrifice", false))
+	var multi_cards: bool = _card_panels.size() > 1
+	var active_hover: bool = hovered and not locked
+	if card.material is ShaderMaterial:
+		(card.material as ShaderMaterial).set_shader_parameter("u_outline_strength", 1.0 if active_hover else 0.0)
+	card.z_index = 5 if active_hover else 0
+	card.scale = Vector2(1.07, 1.07) if active_hover else (Vector2(0.96, 0.96) if multi_cards else Vector2.ONE)
+	if locked:
+		card.modulate = Color(0.45, 0.40, 0.45, 0.65)
+	elif active_hover or not multi_cards:
+		card.modulate = Color(1.0, 1.0, 1.0, 1.0)
+	else:
+		card.modulate = Color(0.68, 0.65, 0.72, 0.88)
+
 	var variant_tex: ImageTexture = _get_contract_card_variant(int(card.get_meta("palette_idx", 0)))
 	if variant_tex != null:
 		var sb := StyleBoxTexture.new()
@@ -801,9 +1026,9 @@ func _apply_card_style(card: PanelContainer, cls_col: Color, hovered: bool) -> v
 		sb.content_margin_right = 20.0
 		sb.content_margin_top = 18.0
 		sb.content_margin_bottom = 18.0
-		sb.modulate_color = Color(1.12, 1.12, 1.12, 1.0) if hovered else Color(1.0, 1.0, 1.0, 1.0)
+		sb.modulate_color = Color(1.08, 1.08, 1.08, 1.0) if active_hover else Color(1.0, 1.0, 1.0, 1.0)
 		card.add_theme_stylebox_override("panel", sb)
-		card.position.y = -10.0 if hovered else 0.0
+		card.position.y = -12.0 if active_hover else 0.0
 		return
 	var is_vow: bool = bool(card.get_meta("is_vow", false))
 	var bg_tex: Texture2D = null
@@ -915,7 +1140,7 @@ func _emit_sacrifice_preview(idx: int) -> void:
 
 
 func _on_card_mouse_entered(idx: int) -> void:
-	if not _active or _is_looking_up:
+	if not _active or _is_looking_up or is_signing():
 		return
 	_selected_idx = idx
 	_refresh_hover_visuals()
@@ -924,14 +1149,14 @@ func _on_card_mouse_entered(idx: int) -> void:
 
 
 func _on_card_mouse_exited(_idx: int) -> void:
-	if not _active or _is_looking_up:
+	if not _active or _is_looking_up or is_signing():
 		return
 	sacrifice_preview_changed.emit(0)
 	card_unhovered.emit()
 
 
 func _on_card_gui_input(event: InputEvent, idx: int) -> void:
-	if not _active or _is_looking_up:
+	if not _active or _is_looking_up or is_signing():
 		return
 	if _is_card_locked(idx):
 		_update_hand_bubble(idx)
@@ -939,12 +1164,15 @@ func _on_card_gui_input(event: InputEvent, idx: int) -> void:
 	if event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
-			play_sign_stamp(idx)
-			card_selected.emit(idx)
+			if is_inside_tree() and DisplayServer.get_name() != "headless":
+				_begin_signing(idx)
+			else:
+				play_sign_stamp(idx)
+				card_selected.emit(idx)
 
 
 func _on_look_up_zone_entered() -> void:
-	if _active and not _is_looking_up:
+	if _active and not _is_looking_up and not is_signing():
 		look_up_requested.emit(true)
 
 
@@ -986,3 +1214,484 @@ func _kill_cam_tween() -> void:
 	if _cam_tween != null and is_instance_valid(_cam_tween):
 		_cam_tween.kill()
 	_cam_tween = null
+
+
+func _input(event: InputEvent) -> void:
+	if not _signing_active or _signing_burning:
+		return
+	if event is InputEventKey:
+		var ke: InputEventKey = event as InputEventKey
+		if ke.pressed and not ke.echo and ke.keycode == KEY_ESCAPE:
+			_cancel_signing()
+			if is_inside_tree() and get_viewport() != null:
+				get_viewport().set_input_as_handled()
+
+
+static func _get_ink_tex(is_blood: bool = false) -> Texture2D:
+	if _ink_tex == null and ResourceLoader.exists(INK_TEX_PATH):
+		_ink_tex = load(INK_TEX_PATH) as Texture2D
+	if not is_blood or _ink_tex == null:
+		return _ink_tex
+	if _ink_blood_tex == null:
+		var src_img: Image = _ink_tex.get_image()
+		if src_img != null and not src_img.is_empty():
+			if src_img.is_compressed():
+				src_img.decompress()
+			if src_img.get_format() != Image.FORMAT_RGBA8:
+				src_img.convert(Image.FORMAT_RGBA8)
+			var out_img: Image = src_img.duplicate() as Image
+			for y: int in range(out_img.get_height()):
+				for x: int in range(out_img.get_width()):
+					var px: Color = out_img.get_pixel(x, y)
+					if px.a < 0.1:
+						continue
+					if px.r < 0.02 and px.g < 0.02 and px.b < 0.02:
+						out_img.set_pixel(x, y, Color(0.545, 0.067, 0.094, px.a))
+					elif absf(px.r - 0.098) < 0.03 and absf(px.g - 0.090) < 0.03 and absf(px.b - 0.173) < 0.03:
+						out_img.set_pixel(x, y, Color(0.294, 0.047, 0.078, px.a))
+			_ink_blood_tex = ImageTexture.create_from_image(out_img)
+	return _ink_blood_tex if _ink_blood_tex != null else _ink_tex
+
+
+static func _get_feather_tex() -> Texture2D:
+	if _feather_tex == null and ResourceLoader.exists(FEATHER_TEX_PATH):
+		_feather_tex = load(FEATHER_TEX_PATH) as Texture2D
+	return _feather_tex
+
+
+static func _get_purple_flame_shader() -> Shader:
+	if _purple_flame_shader == null and ResourceLoader.exists(PURPLE_FLAME_SHADER_PATH):
+		_purple_flame_shader = load(PURPLE_FLAME_SHADER_PATH) as Shader
+	return _purple_flame_shader
+
+
+func _set_mouse_hidden(hidden: bool) -> void:
+	if not is_inside_tree() or DisplayServer.get_name() == "headless":
+		return
+	Input.set_mouse_mode(Input.MOUSE_MODE_HIDDEN if hidden else Input.MOUSE_MODE_VISIBLE)
+
+
+func _get_signing_pad_control(idx: int) -> Control:
+	if idx < 0 or idx >= _card_panels.size():
+		return null
+	var card: PanelContainer = _card_panels[idx]
+	if card == null or not is_instance_valid(card):
+		return null
+	return card.find_child("SignaturePad", true, false) as Control
+
+
+func _begin_signing(idx: int) -> void:
+	if idx < 0 or idx >= _card_panels.size():
+		return
+	var card: PanelContainer = _card_panels[idx]
+	if card == null or not is_instance_valid(card):
+		return
+
+	_signing_active = true
+	_signing_burning = false
+	_signing_card_idx = idx
+	_selected_idx = idx
+	_signing_drawing = false
+	_signing_last_px = Vector2i(-1, -1)
+	_signing_drawn_pixels = 0
+	var cdef: CBContractDef = _card_defs[idx] if idx < _card_defs.size() else null
+	_signing_is_blood = cdef != null and cdef.hp_sacrifice_cost >= 2
+	_active_ink_color = SIG_INK_BLOOD_COLOR if _signing_is_blood else SIG_INK_BLACK_COLOR
+	if _signing_hint_label != null:
+		_signing_hint_label.text = (
+			"Зажмите ЛКМ и распишитесь кровью в поле подписи  |  ПКМ / Esc — отмена"
+			if _signing_is_blood
+			else "Зажмите ЛКМ и распишитесь чернилами в поле подписи  |  ПКМ / Esc — отмена"
+		)
+
+	if _title_label != null:
+		_title_label.visible = false
+	if _hint_label != null:
+		_hint_label.visible = false
+
+	if _hand_rig != null:
+		_hand_rig.visible = false
+	if _hand_bubble_panel != null:
+		_hand_bubble_panel.visible = false
+	if _tooltip_panel != null:
+		_tooltip_panel.visible = false
+	if _look_up_zone != null:
+		_look_up_zone.visible = false
+
+	if _dim_rect != null:
+		if _dim_tween != null and is_instance_valid(_dim_tween):
+			_dim_tween.kill()
+		_dim_tween = create_tween()
+		_dim_tween.tween_property(_dim_rect, "color", TABLE_DIM_SIGNING, 0.28).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+	var vp_size: Vector2 = get_viewport().get_visible_rect().size if get_viewport() != null else Vector2(1280.0, 720.0)
+	for i: int in range(_card_panels.size()):
+		var p: PanelContainer = _card_panels[i]
+		if p == null or not is_instance_valid(p):
+			continue
+		if i == idx:
+			p.modulate = Color(1.0, 1.0, 1.0, 1.0)
+			p.z_index = 20
+			if p.material is ShaderMaterial:
+				(p.material as ShaderMaterial).set_shader_parameter("u_outline_strength", 0.0)
+			var bg: ColorRect = p.find_child("SignaturePadBg", true, false) as ColorRect
+			if bg != null:
+				bg.color = Color(0.84, 0.79, 0.70, 0.92)
+			var sline: ColorRect = p.find_child("SignatureLine", true, false) as ColorRect
+			if sline != null:
+				sline.color = Color(0.24, 0.18, 0.16, 0.72)
+		else:
+			p.modulate = Color(0.0, 0.0, 0.0, 0.0)
+
+	var card_size: Vector2 = card.size if card.size.x > 1.0 else card.custom_minimum_size
+	card.pivot_offset = card_size * 0.5
+	var target_scale_f: float = clampf(minf((vp_size.y * 0.74) / maxf(card_size.y, 1.0), (vp_size.x * 0.64) / maxf(card_size.x, 1.0)), 1.0, 2.2)
+	var current_center: Vector2 = card.global_position + card_size * 0.5
+	var target_pos: Vector2 = card.position + (vp_size * 0.5 - current_center)
+	if _zoom_tween != null and is_instance_valid(_zoom_tween):
+		_zoom_tween.kill()
+	_zoom_tween = create_tween()
+	_zoom_tween.set_parallel(true)
+	_zoom_tween.tween_property(card, "scale", Vector2(target_scale_f, target_scale_f), 0.28).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_zoom_tween.tween_property(card, "position", target_pos, 0.28).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+	_sig_image = Image.create(SIG_CANVAS_W, SIG_CANVAS_H, false, Image.FORMAT_RGBA8)
+	_sig_image.fill(Color(0.0, 0.0, 0.0, 0.0))
+	_sig_texture = ImageTexture.create_from_image(_sig_image)
+	var sig_canvas: TextureRect = card.find_child("SignatureCanvas", true, false) as TextureRect
+	if sig_canvas != null:
+		sig_canvas.texture = _sig_texture
+
+	if _signing_input_layer != null:
+		_signing_input_layer.visible = true
+
+	var f_tex: Texture2D = _get_feather_tex()
+	if _feather_cursor != null:
+		_feather_cursor.texture = f_tex
+		_feather_cursor.visible = f_tex != null
+		_feather_cursor.rotation_degrees = 0.0
+	if _cursor_dot != null:
+		_cursor_dot.visible = true
+
+	_set_mouse_hidden(true)
+	var mpos: Vector2 = get_viewport().get_mouse_position() if get_viewport() != null else vp_size * 0.5
+	_feather_target_pos = mpos
+	_feather_current_pos = mpos
+	if _feather_cursor != null and _feather_cursor.visible:
+		_feather_cursor.position = mpos - FEATHER_HOTSPOT_PX * FEATHER_PIXEL_SCALE
+	_update_feather_visual(mpos)
+
+	if _inkwell_rect != null:
+		var i_tex: Texture2D = _get_ink_tex(_signing_is_blood)
+		if i_tex != null:
+			_inkwell_rect.texture = i_tex
+			_inkwell_rect.visible = true
+			_inkwell_rect.position = Vector2(vp_size.x + 24.0, vp_size.y * 0.56 - _inkwell_rect.size.y * 0.5)
+			var target_x: float = vp_size.x - _inkwell_rect.size.x - 20.0
+			if _ink_tween != null and is_instance_valid(_ink_tween):
+				_ink_tween.kill()
+			_ink_tween = create_tween()
+			_ink_tween.tween_property(_inkwell_rect, "position:x", target_x, 0.35).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+
+func _update_feather_visual(mpos: Vector2) -> void:
+	_feather_target_pos = mpos
+	if _cursor_dot != null and _cursor_dot.visible:
+		_cursor_dot.position = mpos - Vector2(2.0, 2.0)
+		var pad: Control = _get_signing_pad_control(_signing_card_idx)
+		var over_pad: bool = pad != null and pad.get_global_rect().has_point(mpos)
+		if _signing_is_blood:
+			_cursor_dot.color = Color("#e6482e") if (_signing_drawing or over_pad) else Color("#a8141c")
+		else:
+			_cursor_dot.color = Color("#121018") if (_signing_drawing or over_pad) else Color("#cfc6b8")
+
+
+func _screen_to_sig_px(mpos: Vector2, pad_rect: Rect2) -> Vector2i:
+	var nx: float = clampf((mpos.x - pad_rect.position.x) / maxf(pad_rect.size.x, 1.0), 0.0, 0.999)
+	var ny: float = clampf((mpos.y - pad_rect.position.y) / maxf(pad_rect.size.y, 1.0), 0.0, 0.999)
+	return Vector2i(
+		clampi(int(floor(nx * float(SIG_CANVAS_W))), 0, SIG_CANVAS_W - 1),
+		clampi(int(floor(ny * float(SIG_CANVAS_H))), 0, SIG_CANVAS_H - 1)
+	)
+
+
+func _plot_sig_pixel(px: Vector2i) -> void:
+	if _sig_image == null:
+		return
+	if px.x < 0 or px.x >= SIG_CANVAS_W or px.y < 0 or px.y >= SIG_CANVAS_H:
+		return
+	var cur: Color = _sig_image.get_pixel(px.x, px.y)
+	if cur.a < 0.5 or cur != _active_ink_color:
+		_sig_image.set_pixel(px.x, px.y, _active_ink_color)
+		_signing_drawn_pixels += 1
+
+
+func _draw_sig_line(from_px: Vector2i, to_px: Vector2i) -> void:
+	var x0: int = from_px.x
+	var y0: int = from_px.y
+	var x1: int = to_px.x
+	var y1: int = to_px.y
+	var dx: int = absi(x1 - x0)
+	var sx: int = 1 if x0 < x1 else -1
+	var dy: int = -absi(y1 - y0)
+	var sy: int = 1 if y0 < y1 else -1
+	var err: int = dx + dy
+	while true:
+		_plot_sig_pixel(Vector2i(x0, y0))
+		if x0 == x1 and y0 == y1:
+			break
+		var e2: int = 2 * err
+		if e2 >= dy:
+			err += dy
+			x0 += sx
+		if e2 <= dx:
+			err += dx
+			y0 += sy
+
+
+func _on_signing_gui_input(event: InputEvent) -> void:
+	if not _signing_active or _signing_burning:
+		return
+	var pad: Control = _get_signing_pad_control(_signing_card_idx)
+	if pad == null:
+		return
+	var pad_rect: Rect2 = pad.get_global_rect()
+
+	if event is InputEventMouseMotion:
+		var mm: InputEventMouseMotion = event as InputEventMouseMotion
+		_update_feather_visual(mm.position)
+		if _signing_drawing and _sig_image != null and _sig_texture != null:
+			var cur_px: Vector2i = _screen_to_sig_px(mm.position, pad_rect)
+			if _signing_last_px.x >= 0:
+				_draw_sig_line(_signing_last_px, cur_px)
+			else:
+				_plot_sig_pixel(cur_px)
+			_signing_last_px = cur_px
+			_sig_texture.update(_sig_image)
+		return
+
+	if event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event as InputEventMouseButton
+		_update_feather_visual(mb.position)
+		if mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
+			_cancel_signing()
+			return
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.pressed:
+				if pad_rect.has_point(mb.position) and _sig_image != null and _sig_texture != null:
+					_signing_drawing = true
+					var start_px: Vector2i = _screen_to_sig_px(mb.position, pad_rect)
+					_plot_sig_pixel(start_px)
+					_signing_last_px = start_px
+					_sig_texture.update(_sig_image)
+					_update_feather_visual(mb.position)
+			else:
+				if _signing_drawing:
+					_signing_drawing = false
+					_signing_last_px = Vector2i(-1, -1)
+					_update_feather_visual(mb.position)
+					if _signing_drawn_pixels >= SIG_MIN_PIXELS:
+						_complete_signing()
+
+
+func _cancel_signing() -> void:
+	_set_mouse_hidden(false)
+	var prev_idx: int = _signing_card_idx
+	_signing_active = false
+	_signing_burning = false
+	_signing_drawing = false
+	_signing_card_idx = -1
+	_signing_last_px = Vector2i(-1, -1)
+	_signing_drawn_pixels = 0
+
+	if _signing_input_layer != null:
+		_signing_input_layer.visible = false
+	if _feather_cursor != null:
+		_feather_cursor.visible = false
+	if _cursor_dot != null:
+		_cursor_dot.visible = false
+
+	if _zoom_tween != null and is_instance_valid(_zoom_tween):
+		_zoom_tween.kill()
+	_zoom_tween = null
+	if _dim_rect != null:
+		if _dim_tween != null and is_instance_valid(_dim_tween):
+			_dim_tween.kill()
+		_dim_tween = create_tween()
+		_dim_tween.tween_property(_dim_rect, "color", TABLE_DIM_IDLE, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+	for i: int in range(_card_panels.size()):
+		var p: PanelContainer = _card_panels[i]
+		if p == null or not is_instance_valid(p):
+			continue
+		if i == prev_idx:
+			var bg: ColorRect = p.find_child("SignaturePadBg", true, false) as ColorRect
+			if bg != null:
+				bg.color = Color(0.06, 0.04, 0.09, 0.45)
+			var sline: ColorRect = p.find_child("SignatureLine", true, false) as ColorRect
+			if sline != null:
+				sline.color = Color(0.82, 0.76, 0.68, 0.65)
+			var sig_canvas: TextureRect = p.find_child("SignatureCanvas", true, false) as TextureRect
+			if sig_canvas != null:
+				sig_canvas.texture = null
+
+	_sig_image = null
+	_sig_texture = null
+
+	if _cards_box != null:
+		_cards_box.queue_sort()
+	_refresh_hover_visuals()
+
+	if _hand_rig != null:
+		_hand_rig.visible = true
+	if _look_up_zone != null:
+		_look_up_zone.visible = true
+	if _title_label != null:
+		_title_label.visible = true
+	if _hint_label != null:
+		_hint_label.visible = true
+
+	_slide_inkwell_out(0.22)
+
+
+func _slide_inkwell_out(duration: float) -> void:
+	if _inkwell_rect == null or not _inkwell_rect.visible:
+		return
+	var vp_size: Vector2 = get_viewport().get_visible_rect().size if get_viewport() != null else Vector2(1280.0, 720.0)
+	if _ink_tween != null and is_instance_valid(_ink_tween):
+		_ink_tween.kill()
+	_ink_tween = create_tween()
+	_ink_tween.tween_property(_inkwell_rect, "position:x", vp_size.x + 28.0, duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	_ink_tween.tween_callback(Callable(self, "_hide_inkwell_if_idle"))
+
+
+func _hide_inkwell_if_idle() -> void:
+	if _inkwell_rect != null and not _signing_active:
+		_inkwell_rect.visible = false
+
+
+func _auto_draw_and_complete_signing() -> void:
+	if _sig_image != null and _sig_texture != null:
+		_draw_sig_line(Vector2i(10, 14), Vector2i(26, 8))
+		_draw_sig_line(Vector2i(26, 8), Vector2i(36, 15))
+		_draw_sig_line(Vector2i(36, 15), Vector2i(56, 10))
+		_sig_texture.update(_sig_image)
+	_complete_signing()
+
+
+func _complete_signing() -> void:
+	if _signing_burning:
+		return
+	_signing_burning = true
+	_signing_drawing = false
+	_set_mouse_hidden(false)
+
+	if _feather_cursor != null:
+		_feather_cursor.visible = false
+	if _cursor_dot != null:
+		_cursor_dot.visible = false
+	_slide_inkwell_out(0.28)
+
+	var card: PanelContainer = _card_panels[_signing_card_idx] if (_signing_card_idx >= 0 and _signing_card_idx < _card_panels.size()) else null
+	if card == null or not is_instance_valid(card) or not is_inside_tree():
+		_on_burn_finished()
+		return
+
+	var card_rect: Rect2 = card.get_global_rect()
+	var flame_rect: Rect2 = card_rect.grow(16.0)
+
+	if _flame_overlay != null and is_instance_valid(_flame_overlay):
+		_flame_overlay.queue_free()
+		_flame_overlay = null
+
+	var flame_shader: Shader = _get_purple_flame_shader()
+	if flame_shader != null:
+		_flame_overlay = ColorRect.new()
+		_flame_overlay.name = "PurpleFlameOverlay"
+		_flame_overlay.position = flame_rect.position
+		_flame_overlay.size = flame_rect.size
+		_flame_overlay.z_index = 42
+		_flame_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_flame_overlay.color = Color(1.0, 1.0, 1.0, 1.0)
+		var f_mat := ShaderMaterial.new()
+		f_mat.shader = flame_shader
+		f_mat.set_shader_parameter("u_rect_size", flame_rect.size)
+		f_mat.set_shader_parameter("u_pixel_size", float(CONTRACT_CARD_PIXEL_SCALE))
+		f_mat.set_shader_parameter("u_progress", 0.0)
+		f_mat.set_shader_parameter("u_time", 0.0)
+		f_mat.set_shader_parameter("u_seed", float(_signing_card_idx) * 19.7 + 3.1)
+		_flame_overlay.material = f_mat
+		_root.add_child(_flame_overlay)
+
+	_burn_elapsed = 0.0
+	if _burn_tween != null and is_instance_valid(_burn_tween):
+		_burn_tween.kill()
+	_burn_tween = create_tween()
+	_burn_tween.tween_method(Callable(self, "_update_burn_progress"), 0.0, 1.0, BURN_DURATION)
+	_burn_tween.tween_callback(Callable(self, "_on_burn_finished"))
+
+
+func _update_burn_progress(p: float) -> void:
+	_burn_elapsed = p * BURN_DURATION
+	if _signing_card_idx >= 0 and _signing_card_idx < _card_panels.size():
+		var card: PanelContainer = _card_panels[_signing_card_idx]
+		if card != null and is_instance_valid(card):
+			if card.material is ShaderMaterial:
+				var c_mat: ShaderMaterial = card.material as ShaderMaterial
+				c_mat.set_shader_parameter("u_burn_progress", p)
+				c_mat.set_shader_parameter("u_burn_time", _burn_elapsed)
+			if card.get_child_count() > 0:
+				var inner: CanvasItem = card.get_child(0) as CanvasItem
+				if inner != null:
+					inner.modulate = Color(1.0, 1.0 - p * 0.45, 1.0, clampf(1.0 - p * 1.45, 0.0, 1.0))
+	if _flame_overlay != null and is_instance_valid(_flame_overlay) and _flame_overlay.material is ShaderMaterial:
+		var f_mat: ShaderMaterial = _flame_overlay.material as ShaderMaterial
+		f_mat.set_shader_parameter("u_progress", p)
+		f_mat.set_shader_parameter("u_time", _burn_elapsed)
+
+
+func _on_burn_finished() -> void:
+	var finished_idx: int = _signing_card_idx
+	_cleanup_signing_state()
+	if finished_idx >= 0 and finished_idx < _card_panels.size():
+		card_selected.emit(finished_idx)
+
+
+func _cleanup_signing_state() -> void:
+	_set_mouse_hidden(false)
+	_signing_active = false
+	_signing_burning = false
+	_signing_drawing = false
+	_signing_card_idx = -1
+	_signing_last_px = Vector2i(-1, -1)
+	_signing_drawn_pixels = 0
+	_sig_image = null
+	_sig_texture = null
+
+	if _ink_tween != null and is_instance_valid(_ink_tween):
+		_ink_tween.kill()
+	_ink_tween = null
+	if _burn_tween != null and is_instance_valid(_burn_tween):
+		_burn_tween.kill()
+	_burn_tween = null
+	if _zoom_tween != null and is_instance_valid(_zoom_tween):
+		_zoom_tween.kill()
+	_zoom_tween = null
+	if _dim_tween != null and is_instance_valid(_dim_tween):
+		_dim_tween.kill()
+	_dim_tween = null
+	if _dim_rect != null:
+		_dim_rect.color = TABLE_DIM_IDLE
+	if _flame_overlay != null and is_instance_valid(_flame_overlay):
+		_flame_overlay.queue_free()
+	_flame_overlay = null
+	if _signing_input_layer != null:
+		_signing_input_layer.visible = false
+	if _inkwell_rect != null:
+		_inkwell_rect.visible = false
+	if _feather_cursor != null:
+		_feather_cursor.visible = false
+	if _cursor_dot != null:
+		_cursor_dot.visible = false
+	if _hand_rig != null:
+		_hand_rig.visible = true

@@ -149,6 +149,8 @@ func _ready() -> void:
 
 	_lich_presence.set_camera(_camera)
 	_minimal_hud.set_camera(_camera)
+	if is_inside_tree() and get_tree() != null and get_tree().root != null:
+		get_tree().root.theme = CBUiFonts.get_shared_theme()
 	_lich_presence.set_voice_and_sfx(_lich_voice, _sfx_player)
 	_stage_director.set_camera(_camera)
 	_stage_director.set_voice_and_sfx(_lich_voice, _sfx_player)
@@ -1162,6 +1164,8 @@ func set_table_look_up(looking_up: bool, instant: bool = false) -> void:
 
 func _on_table_look_up_requested(looking_up: bool) -> void:
 	if _is_transitioning or sequencer.state.stage != CBTypes.Stage.CONTRACT_TABLE:
+		return
+	if _contract_table_ui != null and _contract_table_ui.is_signing():
 		return
 	set_table_look_up(looking_up, not is_inside_tree())
 

@@ -4,6 +4,9 @@ uniform vec2 u_card_size = vec2(260.0, 270.0);
 uniform float u_pixel_size = 3.0;
 uniform float u_seed = 0.0;
 uniform float u_tear_strength : hint_range(0.0, 1.0, 0.05) = 1.0;
+uniform float u_outline_strength : hint_range(0.0, 1.0) = 0.0;
+uniform float u_burn_progress : hint_range(0.0, 1.0) = 0.0;
+uniform float u_burn_time = 0.0;
 
 varying vec2 v_local_px;
 
@@ -89,6 +92,31 @@ void fragment() {
 	vec4 col = COLOR;
 	if (min_m < 1.0 && active_tear > 0.5) {
 		col.rgb *= 0.58;
+	}
+	if (min_m < 1.0 && u_outline_strength > 0.01) {
+		col.rgb = mix(col.rgb, vec3(0.98, 0.97, 1.0), u_outline_strength);
+	}
+
+	if (u_burn_progress > 0.001) {
+		vec2 uv_center = abs((px + vec2(0.5)) / grid - vec2(0.5)) * 2.0;
+		float edge_dist = mix(max(uv_center.x, uv_center.y), length(uv_center) * 0.7071, 0.35);
+		float block_noise = hash11(floor(px.x * 0.5) * 19.3 + floor(px.y * 0.5) * 37.7 + u_seed * 3.1) * 0.14;
+		float cell_noise = hash11(px.x * 13.7 + px.y * 29.3 + floor(u_burn_time * 9.0) * 7.1 + u_seed) * 0.08;
+		float burn_front = mix(1.16, -0.18, u_burn_progress) + block_noise + cell_noise - 0.08;
+		if (edge_dist > burn_front) {
+			discard;
+		} else if (edge_dist > burn_front - 0.14) {
+			float rim = (edge_dist - (burn_front - 0.14)) / 0.14;
+			if (rim > 0.76) {
+				col.rgb = mix(col.rgb, vec3(0.680, 0.420, 0.780), 0.78);
+			} else if (rim > 0.46) {
+				col.rgb = mix(col.rgb, vec3(0.450, 0.165, 0.620), 0.75);
+			} else if (rim > 0.20) {
+				col.rgb = mix(col.rgb, vec3(0.240, 0.075, 0.340), 0.75);
+			} else {
+				col.rgb = mix(col.rgb, vec3(0.090, 0.030, 0.140), 0.75);
+			}
+		}
 	}
 	COLOR = col;
 }

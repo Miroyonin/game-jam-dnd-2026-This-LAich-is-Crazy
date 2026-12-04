@@ -33,6 +33,7 @@ func ensure_ui() -> void:
 		return
 	_root = Control.new()
 	_root.name = "MainMenuRoot"
+	_root.theme = CBUiFonts.get_shared_theme()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_PASS
 	add_child(_root)
@@ -82,6 +83,7 @@ func ensure_ui() -> void:
 	_add_menu_button("ОБУЧЕНИЕ", "TUTORIAL", false)
 	_add_menu_button("АРКАДА  (скоро в v2.0)", "ARCADE", true)
 	_add_menu_button("РИТМ  (скоро в v2.1)", "RHYTHM", true)
+	_add_menu_button(CBUiFonts.get_menu_toggle_label(), "TOGGLE_FONT", false)
 	_add_menu_button("ВЫХОД", "QUIT", false)
 
 	var hint := Label.new()
@@ -168,5 +170,10 @@ func _trigger_action(action_id: String) -> void:
 			start_story_requested.emit()
 		"TUTORIAL":
 			start_tutorial_requested.emit()
+		"TOGGLE_FONT":
+			CBUiFonts.set_pixel_font_enabled(not CBUiFonts.is_pixel_font_enabled(), get_tree())
+			for i: int in range(_action_ids.size()):
+				if _action_ids[i] == "TOGGLE_FONT" and i < _buttons.size():
+					_buttons[i].text = CBUiFonts.get_menu_toggle_label()
 		"QUIT":
 			quit_requested.emit()

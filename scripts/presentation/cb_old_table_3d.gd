@@ -9,12 +9,21 @@ const FLIP_IN_DURATION: float = 0.28
 const FLIP_OUT_DURATION: float = 0.20
 const WOOD_DESK_TEX_PATH: String = "res://assets/ui/wooden_desk.png"
 const CARPET_TEX_PATH: String = "res://assets/ui/carpet.png"
+const TABLE_LICH_DIR: String = "res://assets/lich/table"
+const TABLE_LICH_SHADER_PATH: String = "res://shaders/cb_lich_table_sprite.gdshader"
+const TABLE_LICH_PIXEL_SIZE: float = 0.036
+const TABLE_LICH_SPRITE_PX: Vector2 = Vector2(64.0, 128.0)
+const TABLE_LICH_ANIM_FPS: float = 6.0
+const TABLE_LICH_FRAME_COUNT: int = 6
+const EYE_ORIGIN_OFFSET_Y_NORM: float = -0.42
 const TABLE_PIXEL_SCALE: int = 3
 const WOOD_DESK_LUT: Array[String] = ["171C1F", "241D29", "3B2631", "52303C"]
 const CARPET_LUT: Array[String] = ["100F24", "222034", "45283C"]
 
 static var _wood_desk_tiled_tex: ImageTexture = null
 static var _carpet_tiled_tex: ImageTexture = null
+static var _table_lich_shader: Shader = null
+static var _table_lich_frames: Dictionary = {}
 
 var _theme: CBTableTheme = null
 var _board_pivot: Node3D = null
@@ -22,13 +31,16 @@ var _cloth_sprite: Sprite3D = null
 var _frame_sprite: Sprite3D = null
 
 var _gaze_rig: Node3D = null
-var _torso_sprite: Sprite3D = null
-var _head_sprite: Sprite3D = null
+var _lich_body_mesh: MeshInstance3D = null
+var _lich_body_mat: ShaderMaterial = null
 var _eyes_sprite: Sprite3D = null
-var _jaw_sprite: Sprite3D = null
 
-var _eyes_base_pos: Vector3 = Vector3(0.0, 2.35, 0.04)
-var _jaw_base_pos: Vector3 = Vector3(0.0, 1.98, 0.03)
+var _eyes_base_pos: Vector3 = Vector3(0.0, 2.25, 0.02)
+var _gaze_base_y: float = 0.0
+var _table_variant: int = 0
+var _is_angry: bool = false
+var _anim_time: float = 0.0
+var _anim_frame_idx: int = -1
 var _table_tween: Tween = null
 var _jaw_tween: Tween = null
 
@@ -68,6 +80,7 @@ func ensure_visuals() -> void:
 	_frame_sprite.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
 	_frame_sprite.position = Vector3(0.0, 0.0, 0.0)
 	_frame_sprite.pixel_size = 0.011
+	_frame_sprite.modulate = Color(0.76, 0.74, 0.80, 1.0)
 	_frame_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	_frame_sprite.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 	_board_pivot.add_child(_frame_sprite)
@@ -77,42 +90,44 @@ func ensure_visuals() -> void:
 	_cloth_sprite.rotation_degrees = Vector3(-90.0, -2.0, 0.0)
 	_cloth_sprite.position = Vector3(0.0, 0.03, 0.0)
 	_cloth_sprite.pixel_size = 0.009
+	_cloth_sprite.modulate = Color(0.76, 0.74, 0.80, 1.0)
 	_cloth_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	_cloth_sprite.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 	_board_pivot.add_child(_cloth_sprite)
 
 	_gaze_rig = Node3D.new()
 	_gaze_rig.name = "LichGazeRig3D"
-	_gaze_rig.position = Vector3(0.0, 0.0, -3.4)
+	_gaze_rig.position = Vector3(0.0, _gaze_base_y, -3.4)
 	add_child(_gaze_rig)
 
-	_torso_sprite = Sprite3D.new()
-	_torso_sprite.name = "TorsoSprite3D"
-	_torso_sprite.position = Vector3(0.0, 1.35, 0.0)
-	_torso_sprite.pixel_size = 0.0045
-	_torso_sprite.billboard = BaseMaterial3D.BILLBOARD_DISABLED
-	_gaze_rig.add_child(_torso_sprite)
-
-	_head_sprite = Sprite3D.new()
-	_head_sprite.name = "HeadSprite3D"
-	_head_sprite.position = Vector3(0.0, 2.25, 0.02)
-	_head_sprite.pixel_size = 0.0045
-	_head_sprite.billboard = BaseMaterial3D.BILLBOARD_DISABLED
-	_gaze_rig.add_child(_head_sprite)
+	_lich_body_mesh = MeshInstance3D.new()
+	_lich_body_mesh.name = "LichBodyMesh3D"
+	var quad := QuadMesh.new()
+	quad.size = TABLE_LICH_SPRITE_PX * TABLE_LICH_PIXEL_SIZE
+	_lich_body_mesh.mesh = quad
+	_lich_body_mesh.position = Vector3(0.0, 2.25, 0.0)
+	if _table_lich_shader == null and ResourceLoader.exists(TABLE_LICH_SHADER_PATH):
+		_table_lich_shader = load(TABLE_LICH_SHADER_PATH) as Shader
+	if _table_lich_shader != null:
+		_lich_body_mat = ShaderMaterial.new()
+		_lich_body_mat.shader = _table_lich_shader
+		_lich_body_mesh.material_override = _lich_body_mat
+	else:
+		var fallback_mat := StandardMaterial3D.new()
+		fallback_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		fallback_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		fallback_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		_lich_body_mesh.material_override = fallback_mat
+	_gaze_rig.add_child(_lich_body_mesh)
 
 	_eyes_sprite = Sprite3D.new()
 	_eyes_sprite.name = "EyesSprite3D"
 	_eyes_sprite.position = _eyes_base_pos
-	_eyes_sprite.pixel_size = 0.0045
+	_eyes_sprite.pixel_size = TABLE_LICH_PIXEL_SIZE
+	_eyes_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	_eyes_sprite.shaded = false
 	_eyes_sprite.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 	_gaze_rig.add_child(_eyes_sprite)
-
-	_jaw_sprite = Sprite3D.new()
-	_jaw_sprite.name = "JawSprite3D"
-	_jaw_sprite.position = _jaw_base_pos
-	_jaw_sprite.pixel_size = 0.0045
-	_jaw_sprite.billboard = BaseMaterial3D.BILLBOARD_DISABLED
-	_gaze_rig.add_child(_jaw_sprite)
 
 	_apply_theme_textures()
 
@@ -218,6 +233,57 @@ static func _get_carpet_texture() -> ImageTexture:
 	return _carpet_tiled_tex
 
 
+func _process(delta: float) -> void:
+	if not visible or _gaze_rig == null:
+		return
+	_anim_time += delta
+	var frame_idx: int = int(floor(_anim_time * TABLE_LICH_ANIM_FPS)) % TABLE_LICH_FRAME_COUNT
+	if frame_idx != _anim_frame_idx:
+		_apply_lich_frame(frame_idx)
+
+
+func roll_session_variation() -> void:
+	_table_variant = randi() % 2
+	_anim_time = 0.0
+	_anim_frame_idx = -1
+	_apply_lich_frame(0)
+
+
+static func _get_table_lich_anim_frames(anim_key: String) -> Array[Texture2D]:
+	if _table_lich_frames.has(anim_key):
+		return _table_lich_frames[anim_key] as Array[Texture2D]
+	var arr: Array[Texture2D] = []
+	for i: int in range(1, TABLE_LICH_FRAME_COUNT + 1):
+		var path: String = "%s/%s_%d.png" % [TABLE_LICH_DIR, anim_key, i]
+		var tex: Texture2D = load(path) as Texture2D if ResourceLoader.exists(path) else null
+		arr.append(tex)
+	_table_lich_frames[anim_key] = arr
+	return arr
+
+
+func _get_active_anim_name() -> String:
+	if _is_angry:
+		return "angry_2" if _table_variant == 1 else "angry"
+	return "idle_2" if _table_variant == 1 else "idle"
+
+
+func _apply_lich_frame(frame_idx: int) -> void:
+	_anim_frame_idx = frame_idx
+	var anim_name: String = _get_active_anim_name()
+	var body_frames: Array[Texture2D] = _get_table_lich_anim_frames(anim_name)
+	var eye_frames: Array[Texture2D] = _get_table_lich_anim_frames("eye_%s" % anim_name)
+	var body_tex: Texture2D = body_frames[frame_idx] if frame_idx >= 0 and frame_idx < body_frames.size() else null
+	var eye_tex: Texture2D = eye_frames[frame_idx] if frame_idx >= 0 and frame_idx < eye_frames.size() else null
+
+	if body_tex != null:
+		if _lich_body_mat != null:
+			_lich_body_mat.set_shader_parameter("u_sprite_tex", body_tex)
+		elif _lich_body_mesh != null and _lich_body_mesh.material_override is StandardMaterial3D:
+			(_lich_body_mesh.material_override as StandardMaterial3D).albedo_texture = body_tex
+	if _eyes_sprite != null:
+		_eyes_sprite.texture = eye_tex
+
+
 func _apply_theme_textures() -> void:
 	if _theme == null:
 		return
@@ -227,60 +293,51 @@ func _apply_theme_textures() -> void:
 	if _cloth_sprite != null:
 		var carpet_tex: Texture2D = _theme.table_cloth_tex if _theme.table_cloth_tex != null else _get_carpet_texture()
 		_cloth_sprite.texture = carpet_tex if carpet_tex != null else CBTableTheme.make_solid_texture(Vector2i(900, 500), _theme.cloth_color)
-	if _torso_sprite != null:
-		_torso_sprite.texture = _theme.lich_torso_tex if _theme.lich_torso_tex != null else CBTableTheme.make_solid_texture(Vector2i(420, 320), _theme.lich_cloak_color)
-	if _head_sprite != null:
-		_head_sprite.texture = _theme.lich_head_neutral_tex if _theme.lich_head_neutral_tex != null else CBTableTheme.make_solid_texture(Vector2i(200, 220), _theme.lich_bone_color)
-	if _eyes_sprite != null:
-		_eyes_sprite.texture = _theme.lich_eyes_tex if _theme.lich_eyes_tex != null else CBTableTheme.make_solid_texture(Vector2i(96, 28), _theme.lich_eye_color)
-	if _jaw_sprite != null:
-		_jaw_sprite.texture = _theme.lich_jaw_tex if _theme.lich_jaw_tex != null else CBTableTheme.make_solid_texture(Vector2i(110, 44), _theme.lich_bone_color.darkened(0.16))
+	_apply_lich_frame(maxi(0, _anim_frame_idx))
 
 
 func set_gaze_mood(mood: int, poke_count: int) -> void:
 	ensure_visuals()
-	if _head_sprite == null or _theme == null:
-		return
-	if poke_count >= 3 or mood == CBLichMind.Mood.HERD or mood == CBLichMind.Mood.AMBUSH or mood == CBLichMind.Mood.CATASTROPHE:
-		if _theme.lich_head_annoyed_tex != null:
-			_head_sprite.texture = _theme.lich_head_annoyed_tex
-		_head_sprite.modulate = Color(1.0, 0.88, 0.86, 1.0)
-		if _eyes_sprite != null:
-			_eyes_sprite.modulate = Color("#e6482e")
-	elif mood == CBLichMind.Mood.PLAYFUL or mood == CBLichMind.Mood.MERCY_TEST:
-		if _theme.lich_head_amused_tex != null:
-			_head_sprite.texture = _theme.lich_head_amused_tex
-		_head_sprite.modulate = Color(1.0, 0.98, 0.92, 1.0)
-		if _eyes_sprite != null:
-			_eyes_sprite.modulate = Color("#f4b41b")
-	else:
-		if _theme.lich_head_neutral_tex != null:
-			_head_sprite.texture = _theme.lich_head_neutral_tex
-		_head_sprite.modulate = Color.WHITE
-		if _eyes_sprite != null:
-			_eyes_sprite.modulate = Color.WHITE
+	var next_angry: bool = (
+		poke_count >= 3
+		or mood == CBLichMind.Mood.HERD
+		or mood == CBLichMind.Mood.AMBUSH
+		or mood == CBLichMind.Mood.CATASTROPHE
+	)
+	_is_angry = next_angry
+	if _lich_body_mat != null:
+		var tint: Color = Color(1.0, 0.92, 0.90, 1.0) if _is_angry else Color.WHITE
+		_lich_body_mat.set_shader_parameter("u_modulate", tint)
+	if _eyes_sprite != null:
+		_eyes_sprite.modulate = Color.WHITE
+	_apply_lich_frame(maxi(0, _anim_frame_idx))
 
 
 func update_eye_tracking(norm_cursor: Vector2) -> void:
 	if _eyes_sprite == null:
 		return
-	var ox: float = clampf(norm_cursor.x, -1.0, 1.0) * 0.08
-	var oy: float = clampf(-norm_cursor.y, -1.0, 1.0) * 0.05
-	_eyes_sprite.position = _eyes_base_pos + Vector3(ox, oy, 0.0)
+	var rel_y: float = norm_cursor.y - EYE_ORIGIN_OFFSET_Y_NORM
+	var py: int = 0
+	if rel_y < -0.18:
+		py = 1
+	elif rel_y > 0.18:
+		py = -1
+	var px: int = clampi(int(round(norm_cursor.x * 1.5)), -1, 1) if py != 0 else clampi(int(round(norm_cursor.x * 2.3)), -2, 2)
+	_eyes_sprite.position = _eyes_base_pos + Vector3(float(px) * TABLE_LICH_PIXEL_SIZE, float(py) * TABLE_LICH_PIXEL_SIZE, 0.0)
 
 
 func pulse_jaw(speaking: bool) -> void:
-	if _jaw_sprite == null:
+	if _gaze_rig == null:
 		return
 	if _jaw_tween != null and is_instance_valid(_jaw_tween):
 		_jaw_tween.kill()
 		_jaw_tween = null
 	if not speaking or not is_inside_tree():
-		_jaw_sprite.position = _jaw_base_pos
+		_gaze_rig.position.y = _gaze_base_y
 		return
 	_jaw_tween = create_tween()
-	_jaw_tween.tween_property(_jaw_sprite, "position", _jaw_base_pos + Vector3(0.0, -0.07, 0.0), 0.08)
-	_jaw_tween.tween_property(_jaw_sprite, "position", _jaw_base_pos, 0.10)
+	_jaw_tween.tween_property(_gaze_rig, "position:y", _gaze_base_y + 0.05, 0.08)
+	_jaw_tween.tween_property(_gaze_rig, "position:y", _gaze_base_y, 0.10)
 
 
 func get_table_top_y() -> float:

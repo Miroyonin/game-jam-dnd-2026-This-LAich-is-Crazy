@@ -104,6 +104,7 @@ func ensure_visuals() -> void:
 
 	_speech_panel = PanelContainer.new()
 	_speech_panel.name = "SpeechBubble"
+	_speech_panel.theme = CBUiFonts.get_shared_theme()
 	_speech_panel.visible = false
 	_speech_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
