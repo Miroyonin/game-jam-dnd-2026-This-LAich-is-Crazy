@@ -76,6 +76,7 @@ const REQUIRED_FILES: Array[String] = [
 	"sfx_lightning_hit.wav",
 	"mouse_click_on.wav",
 	"mouse_click_off.wav",
+	"sfx_hero_fall.wav",
 ]
 
 var _pool: Array[AudioStreamPlayer] = []

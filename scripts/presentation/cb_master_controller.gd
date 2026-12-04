@@ -471,6 +471,8 @@ func _on_move_requested(dir: Vector2i) -> void:
 			_pending_collapse_outro = true
 			_input_gateway.input_mode = CBInputGateway.InputMode.CUTSCENE
 			_input_gateway.clear_buffer()
+			_sfx_player.play_file("sfx_hero_fall.wav", 0.0)
+			_arena_view.play_hero_fall_with_tile(sequencer.state.player_pos, 0.85)
 			var outro_steps: Array[Dictionary] = (
 				CBScriptedSequence.build_dungeon_collapse_outro_full()
 				if transition_id == "COLLAPSE_FULL"

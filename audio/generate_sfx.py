@@ -522,6 +522,26 @@ def gen_blood_seal() -> list[int]:
     return finalize(out, fade_in_ms=3.0, fade_out_ms=18.0, target_peak=0.66)
 
 
+def gen_hero_fall() -> list[int]:
+    """sfx_hero_fall (~950 ms): Undertale / Enter the Gungeon style falling pitch-drop square + wind noise."""
+    dur = 0.950
+    n = int(SAMPLE_RATE * dur)
+    noise = LfsrNoise(0x8C53)
+    phase = 0.0
+    out: list[float] = []
+    for i in range(n):
+        u = i / max(1, n - 1)
+        # Smooth downward retro pitch sweep (680 Hz -> 92 Hz) with slight vibrato
+        base_freq = 680.0 * ((92.0 / 680.0) ** (u ** 0.88))
+        vib = 1.0 + 0.018 * math.sin(u * 26.0 * math.pi)
+        phase += (base_freq * vib) / SAMPLE_RATE
+        env = math.sin(min(1.0, u * 6.0) * math.pi * 0.5) * exp_env(u, 1.45)
+        sq = (pulse(phase, 0.25) * 0.52 + triangle_4bit(phase) * 0.32) * env
+        wind = noise.sample(lerp(3200.0, 680.0, u)) * env * 0.24
+        out.append(sq + wind)
+    return finalize(out, fade_in_ms=8.0, fade_out_ms=65.0, target_peak=0.76)
+
+
 RECIPES = {
     "sfx_step.wav": gen_step,
     "sfx_bump.wav": gen_bump,
@@ -548,6 +568,7 @@ RECIPES = {
     "sfx_look_up.wav": gen_look_up,
     "sfx_lich_poke.wav": gen_lich_poke,
     "sfx_blood_seal.wav": gen_blood_seal,
+    "sfx_hero_fall.wav": gen_hero_fall,
 }
 
 

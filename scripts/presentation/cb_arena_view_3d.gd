@@ -2149,3 +2149,25 @@ func _clear_children(root: Node3D) -> void:
 	for child: Node in root.get_children():
 		root.remove_child(child)
 		child.free()
+
+
+func play_hero_fall_with_tile(tile_pos: Vector2i, duration: float = 0.85) -> void:
+	if not is_inside_tree() or DisplayServer.get_name() == "headless":
+		return
+	var tw: Tween = create_tween().set_parallel(true)
+	if _player_node != null and is_instance_valid(_player_node):
+		var start_p: Vector3 = _player_node.position
+		tw.tween_property(_player_node, "position", start_p + Vector3(0.0, -13.5, 0.0), duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_property(_player_node, "rotation_degrees:z", _player_node.rotation_degrees.z + 280.0, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+		tw.tween_property(_player_node, "rotation_degrees:x", _player_node.rotation_degrees.x + 42.0, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+		tw.tween_property(_player_node, "scale", Vector3.ONE * 0.45, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	if _hero_scarf != null and is_instance_valid(_hero_scarf):
+		_hero_scarf.visible = false
+	if _tile_nodes.has(tile_pos):
+		var tile_n: Node3D = _tile_nodes[tile_pos] as Node3D
+		if tile_n != null and is_instance_valid(tile_n):
+			var start_t: Vector3 = tile_n.position
+			tw.tween_property(tile_n, "position", start_t + Vector3(0.0, -13.5, 0.0), duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			tw.tween_property(tile_n, "rotation_degrees:x", tile_n.rotation_degrees.x + 52.0, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+			tw.tween_property(tile_n, "rotation_degrees:z", tile_n.rotation_degrees.z - 38.0, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	_active_tweens.append(tw)
