@@ -48,6 +48,7 @@ func _process(delta: float) -> void:
 func ensure_ui() -> void:
 	if _hp_label != null:
 		return
+	layer = 5
 
 	_hud_margin = MarginContainer.new()
 	_hud_margin.name = "HudMargin"

@@ -50,6 +50,7 @@ var _flash_overlay: ColorRect = null
 var _speech_anchor_provider: Callable = Callable()
 var _spotlight_provider: Callable = Callable()
 var _bubble_typing: bool = false
+var _bubble_full_text: String = ""
 var _bubble_plain_text: String = ""
 var _bubble_char_idx: int = 0
 var _bubble_spoken_count: int = 0
@@ -212,7 +213,7 @@ func ensure_ui() -> void:
 	_bubble_panel.name = "DirectorSpeechBubble"
 	_bubble_panel.visible = false
 	_bubble_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_bubble_panel.custom_minimum_size = Vector2(220.0, 56.0)
+	_bubble_panel.custom_minimum_size = Vector2(372.0, 48.0)
 	var bubble_style := StyleBoxFlat.new()
 	bubble_style.bg_color = Color(0.07, 0.05, 0.11, 0.94)
 	bubble_style.border_color = Color("#a25ddc")
@@ -231,7 +232,7 @@ func ensure_ui() -> void:
 	_bubble_rtl.fit_content = true
 	_bubble_rtl.scroll_active = false
 	_bubble_rtl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_bubble_rtl.custom_minimum_size = Vector2(260.0, 24.0)
+	_bubble_rtl.custom_minimum_size = Vector2(340.0, 24.0)
 	_bubble_rtl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bubble_rtl.add_theme_font_size_override("normal_font_size", 19)
 	_bubble_rtl.add_theme_color_override("default_color", Color("#f4f0ea"))
@@ -345,6 +346,7 @@ func set_skip_hint_visible(is_visible: bool, progress: float = 0.0) -> void:
 
 func show_director_bubble(text: String, cps: float = 36.0, wait_input: bool = true, on_char_blip: Callable = Callable()) -> void:
 	ensure_ui()
+	_bubble_full_text = text
 	_bubble_rtl.text = text
 	_bubble_plain_text = _bubble_rtl.get_parsed_text()
 	_bubble_cps = maxf(1.0, cps)
@@ -358,7 +360,6 @@ func show_director_bubble(text: String, cps: float = 36.0, wait_input: bool = tr
 	_bubble_tail.visible = true
 	_bubble_next_hint.visible = false
 	_bubble_next_hint.modulate.a = 1.0
-	_update_bubble_screen_position()
 	if not is_inside_tree() or _bubble_plain_text.is_empty():
 		_bubble_rtl.visible_characters = -1
 		_bubble_typing = false
@@ -366,8 +367,14 @@ func show_director_bubble(text: String, cps: float = 36.0, wait_input: bool = tr
 			_bubble_next_hint.visible = true
 		typing_finished.emit()
 	else:
-		_bubble_rtl.visible_characters = 0
+		if _bubble_full_text == _bubble_plain_text:
+			_bubble_rtl.text = ""
+			_bubble_rtl.visible_characters = -1
+		else:
+			_bubble_rtl.visible_characters = 0
 		_bubble_typing = true
+	_bubble_panel.reset_size()
+	_update_bubble_screen_position()
 
 
 func finish_typing_immediately() -> void:
@@ -375,7 +382,10 @@ func finish_typing_immediately() -> void:
 		return
 	_bubble_typing = false
 	_bubble_char_idx = _bubble_plain_text.length()
+	_bubble_rtl.text = _bubble_full_text
 	_bubble_rtl.visible_characters = -1
+	_bubble_panel.reset_size()
+	_update_bubble_screen_position()
 	if _bubble_wait_input:
 		_bubble_next_hint.visible = true
 		_bubble_next_hint.modulate.a = 1.0
@@ -537,11 +547,18 @@ func _process(delta: float) -> void:
 					_bubble_on_char_blip.call()
 				_bubble_spoken_count += 1
 			_bubble_char_idx += 1
-			_bubble_rtl.visible_characters = _bubble_char_idx
+			if _bubble_full_text == _bubble_plain_text:
+				_bubble_rtl.text = _bubble_plain_text.substr(0, _bubble_char_idx)
+			else:
+				_bubble_rtl.visible_characters = _bubble_char_idx
 			_bubble_accum += bubble_step + float(bcheck["extra_pause"])
+		_bubble_panel.reset_size()
+		_update_bubble_screen_position()
 		if _bubble_char_idx >= _bubble_plain_text.length():
 			_bubble_typing = false
+			_bubble_rtl.text = _bubble_full_text
 			_bubble_rtl.visible_characters = -1
+			_bubble_panel.reset_size()
 			if _bubble_wait_input:
 				_bubble_next_hint.visible = true
 				_bubble_hint_time = 0.0

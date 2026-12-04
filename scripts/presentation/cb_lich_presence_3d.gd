@@ -43,6 +43,7 @@ var _speech_layer: CanvasLayer = null
 var _speech_panel: PanelContainer = null
 var _speech_label: RichTextLabel = null
 var _speech_timer: float = 0.0
+var _type_full_text: String = ""
 var _camera_ref: Camera3D = null
 var _voice_ref: CBLichVoice = null
 var _sfx_ref: CBSfxPlayer = null
@@ -193,6 +194,7 @@ func ensure_visuals() -> void:
 	_speech_panel.theme = CBUiFonts.get_shared_theme()
 	_speech_panel.visible = false
 	_speech_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_speech_panel.custom_minimum_size = Vector2(304.0, 36.0)
 
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.11, 0.09, 0.16, 0.90)
@@ -209,7 +211,8 @@ func ensure_visuals() -> void:
 	_speech_label = RichTextLabel.new()
 	_speech_label.bbcode_enabled = true
 	_speech_label.fit_content = true
-	_speech_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_speech_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_speech_label.custom_minimum_size = Vector2(280.0, 0.0)
 	_speech_label.scroll_active = false
 	_speech_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_speech_label.add_theme_font_size_override("normal_font_size", 18)
@@ -557,6 +560,25 @@ func _get_cam_yaw_deg() -> float:
 	return 0.0
 
 
+func set_occlude_fade(fade_value: float) -> void:
+	if _body == null or not is_instance_valid(_body):
+		return
+	var rig: Node3D = _body.get_node_or_null("SpriteRig") as Node3D
+	if rig == null:
+		return
+	var clamped: float = clampf(fade_value, 0.0, 1.0)
+	_apply_occlude_fade_recursive(rig, clamped)
+
+
+func _apply_occlude_fade_recursive(node: Node, fade_value: float) -> void:
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.material_override is ShaderMaterial:
+			(mi.material_override as ShaderMaterial).set_shader_parameter("u_occlude_fade", fade_value)
+	for ch: Node in node.get_children():
+		_apply_occlude_fade_recursive(ch, fade_value)
+
+
 func _set_sprite_glow(head_value: float, torso_value: float) -> void:
 	if _body == null or not is_instance_valid(_body):
 		return
@@ -836,6 +858,7 @@ func show_speech(text: String, tone: CBTypes.VoiceTone = CBTypes.VoiceTone.MOCKI
 	if text.is_empty():
 		return
 	current_speech = text
+	_type_full_text = text
 	_speech_label.text = text
 	_type_plain_text = _speech_label.get_parsed_text()
 	_type_tone = tone
@@ -843,11 +866,16 @@ func show_speech(text: String, tone: CBTypes.VoiceTone = CBTypes.VoiceTone.MOCKI
 	_type_spoken_count = 0
 	_type_accum = 0.0
 	if is_inside_tree() and not _type_plain_text.is_empty():
-		_speech_label.visible_characters = 0
+		if _type_full_text == _type_plain_text:
+			_speech_label.text = ""
+			_speech_label.visible_characters = -1
+		else:
+			_speech_label.visible_characters = 0
 		_typing_active = true
 	else:
 		_speech_label.visible_characters = -1
 		_typing_active = false
+	_speech_panel.reset_size()
 	_speech_timer = 2.6
 	_speech_panel.modulate.a = 1.0
 	_speech_panel.visible = true
@@ -868,11 +896,16 @@ func _update_speech_overlay(delta: float) -> void:
 					_voice_ref.play_blip(_type_tone, _sfx_ref)
 				_type_spoken_count += 1
 			_type_char_idx += 1
-			_speech_label.visible_characters = _type_char_idx
+			if _type_full_text == _type_plain_text:
+				_speech_label.text = _type_plain_text.substr(0, _type_char_idx)
+			else:
+				_speech_label.visible_characters = _type_char_idx
 			_type_accum += step + float(check["extra_pause"])
 		if _type_char_idx >= _type_plain_text.length():
 			_typing_active = false
+			_speech_label.text = _type_full_text
 			_speech_label.visible_characters = -1
+		_speech_panel.reset_size()
 	else:
 		_speech_timer -= delta
 		if _speech_timer <= 0.0:
@@ -890,9 +923,24 @@ func _reposition_speech_bubble() -> void:
 	if viewport == null:
 		return
 	var vp_size: Vector2 = viewport.get_visible_rect().size
-	var world_anchor: Vector3 = _body.position + Vector3(0.95, 1.85, 0.0)
-	var screen_pos: Vector2 = _camera_ref.unproject_position(world_anchor) + Vector2(20.0, -30.0)
-	var panel_size: Vector2 = _speech_panel.get_combined_minimum_size()
+	var lich_center_w: Vector3 = _body.position + Vector3(0.0, 1.0, 0.0)
+	var lich_bottom_w: Vector3 = _body.position + Vector3(0.0, -0.35, 0.0)
+	var lich_center_s: Vector2 = _camera_ref.unproject_position(lich_center_w)
+	var lich_bottom_s: Vector2 = _camera_ref.unproject_position(lich_bottom_w)
+	var panel_size: Vector2 = _speech_panel.size
+	if panel_size.x < 1.0 or panel_size.y < 1.0:
+		panel_size = _speech_panel.get_combined_minimum_size()
+
+	var is_near_top: bool = lich_center_s.y < vp_size.y * 0.22
+	var is_near_bottom: bool = (lich_center_s.y > vp_size.y * 0.68) or (lich_bottom_s.y + 12.0 + panel_size.y > vp_size.y - 16.0)
+	var screen_pos: Vector2
+	if is_near_top or is_near_bottom:
+		var place_right: bool = lich_center_s.x < vp_size.x * 0.55
+		var side_x: float = (lich_center_s.x + 88.0) if place_right else (lich_center_s.x - panel_size.x - 88.0)
+		screen_pos = Vector2(side_x, lich_center_s.y - panel_size.y * 0.5)
+	else:
+		screen_pos = Vector2(lich_center_s.x - panel_size.x * 0.5, lich_bottom_s.y + 12.0)
+
 	screen_pos.x = clampf(screen_pos.x, 16.0, maxf(16.0, vp_size.x - panel_size.x - 16.0))
 	screen_pos.y = clampf(screen_pos.y, 16.0, maxf(16.0, vp_size.y - panel_size.y - 16.0))
 	_speech_panel.position = screen_pos

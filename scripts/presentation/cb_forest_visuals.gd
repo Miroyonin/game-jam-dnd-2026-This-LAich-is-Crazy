@@ -468,19 +468,30 @@ static func _maybe_restore_base_prop_mat(prop_mesh: MeshInstance3D) -> void:
 		var smat: ShaderMaterial = prop_mesh.material_override as ShaderMaterial
 		var hold_raw: Variant = smat.get_shader_parameter("u_lich_hold")
 		var occ_raw: Variant = smat.get_shader_parameter("u_occlude_fade")
+		var elec_raw: Variant = smat.get_shader_parameter("u_electrified")
 		var hold_v: float = float(hold_raw) if hold_raw != null else 0.0
 		var occ_v: float = float(occ_raw) if occ_raw != null else 0.0
-		if hold_v > 0.001 or occ_v > 0.001:
+		var elec_v: float = float(elec_raw) if elec_raw != null else 0.0
+		if hold_v > 0.001 or occ_v > 0.001 or elec_v > 0.001:
 			return
 	var orig_mat: Material = prop_mesh.get_meta("base_prop_mat") as Material
 	prop_mesh.material_override = orig_mat
 	prop_mesh.remove_meta("base_prop_mat")
 
 
+static func get_prop_mesh_node(tree_v: Node3D) -> MeshInstance3D:
+	if tree_v == null or not is_instance_valid(tree_v):
+		return null
+	var prop_mesh: MeshInstance3D = tree_v.get_node_or_null("ForestProp") as MeshInstance3D
+	if prop_mesh == null:
+		prop_mesh = tree_v.get_node_or_null("CastleProp") as MeshInstance3D
+	return prop_mesh
+
+
 static func set_prop_lich_hold(tree_v: Node3D, active: bool, hold_value: float = 1.0) -> void:
 	if tree_v == null or not is_instance_valid(tree_v):
 		return
-	var prop_mesh: MeshInstance3D = tree_v.get_node_or_null("ForestProp") as MeshInstance3D
+	var prop_mesh: MeshInstance3D = get_prop_mesh_node(tree_v)
 	if prop_mesh != null:
 		if active:
 			_ensure_unique_prop_mat(prop_mesh)
@@ -506,7 +517,7 @@ static func set_prop_lich_hold(tree_v: Node3D, active: bool, hold_value: float =
 static func set_prop_occlude_fade(tree_v: Node3D, fade_value: float) -> void:
 	if tree_v == null or not is_instance_valid(tree_v):
 		return
-	var prop_mesh: MeshInstance3D = tree_v.get_node_or_null("ForestProp") as MeshInstance3D
+	var prop_mesh: MeshInstance3D = get_prop_mesh_node(tree_v)
 	if prop_mesh == null:
 		return
 	var clamped: float = clampf(fade_value, 0.0, 1.0)
@@ -523,7 +534,7 @@ static func set_prop_occlude_fade(tree_v: Node3D, fade_value: float) -> void:
 static func set_prop_lich_hold_value(tree_v: Node3D, hold_value: float) -> void:
 	if tree_v == null or not is_instance_valid(tree_v):
 		return
-	var prop_mesh: MeshInstance3D = tree_v.get_node_or_null("ForestProp") as MeshInstance3D
+	var prop_mesh: MeshInstance3D = get_prop_mesh_node(tree_v)
 	if prop_mesh != null and prop_mesh.has_meta("base_prop_mat") and prop_mesh.material_override is ShaderMaterial:
 		(prop_mesh.material_override as ShaderMaterial).set_shader_parameter("u_lich_hold", clampf(hold_value, 0.0, 1.0))
 
@@ -534,6 +545,26 @@ static func stop_lich_lift_particles(tree_v: Node3D) -> void:
 	var lp: Node = tree_v.get_node_or_null("LichLiftParticles")
 	if lp != null and is_instance_valid(lp) and lp is CPUParticles3D:
 		(lp as CPUParticles3D).emitting = false
+
+
+static func set_prop_electrified(tree_v: Node3D, active: bool, blink: bool = false) -> void:
+	if tree_v == null or not is_instance_valid(tree_v):
+		return
+	var prop_mesh: MeshInstance3D = get_prop_mesh_node(tree_v)
+	if prop_mesh == null:
+		return
+	if active:
+		_ensure_unique_prop_mat(prop_mesh)
+		if prop_mesh.material_override is ShaderMaterial:
+			var smat := prop_mesh.material_override as ShaderMaterial
+			smat.set_shader_parameter("u_electrified", 1.0)
+			smat.set_shader_parameter("u_electrified_blink", 1.0 if blink else 0.0)
+	else:
+		if prop_mesh.has_meta("base_prop_mat") and prop_mesh.material_override is ShaderMaterial:
+			var smat := prop_mesh.material_override as ShaderMaterial
+			smat.set_shader_parameter("u_electrified", 0.0)
+			smat.set_shader_parameter("u_electrified_blink", 0.0)
+		_maybe_restore_base_prop_mat(prop_mesh)
 
 
 static func get_prop_spec_key(spec: Dictionary) -> String:

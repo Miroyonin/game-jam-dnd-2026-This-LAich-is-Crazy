@@ -11,6 +11,7 @@ group_uniforms masks;
 uniform lowp float u_enable_stars : hint_range(0.0, 1.0, 1.0) = 0.0;
 uniform lowp vec4 u_white_glow_color : source_color = vec4(0.71, 0.31, 1.0, 1.0);
 uniform lowp float u_white_glow_strength : hint_range(0.0, 1.0, 0.05) = 0.45;
+uniform lowp float u_occlude_fade : hint_range(0.0, 1.0, 0.05) = 0.0;
 
 varying highp vec2 v_uv;
 
@@ -19,6 +20,13 @@ void vertex() {
 }
 
 void fragment() {
+	if (u_occlude_fade > 0.01) {
+		ivec2 fp = ivec2(FRAGCOORD.xy);
+		float bayer = float(((fp.x & 1) * 2 + (fp.y & 1)) + (((fp.x >> 1) & 1) * 2 + ((fp.y >> 1) & 1)) * 4) / 16.0;
+		if (u_occlude_fade * 0.68 > bayer) {
+			discard;
+		}
+	}
 	highp float local_x = mix(v_uv.x, 1.0 - v_uv.x, step(0.5, u_flip_x));
 	highp vec2 uv = clamp(vec2(local_x, v_uv.y), vec2(0.001), vec2(0.999));
 

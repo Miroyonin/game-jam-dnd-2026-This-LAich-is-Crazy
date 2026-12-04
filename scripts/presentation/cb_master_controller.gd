@@ -188,12 +188,35 @@ func _process(_delta: float) -> void:
 		return
 	if _camera != null and _arena_view != null and _camera.is_inside_tree():
 		_camera.global_position = _camera_current_pos + _arena_view.get_camera_shake_offset()
+		_update_lich_beacon_occlusion()
 	if _is_looking_up and _contract_table_ui != null and is_inside_tree() and get_viewport() != null:
 		var vp_size: Vector2 = get_viewport().get_visible_rect().size
 		if vp_size.x > 1.0 and vp_size.y > 1.0:
 			var mp: Vector2 = get_viewport().get_mouse_position()
 			var norm := Vector2((mp.x / vp_size.x) * 2.0 - 1.0, (mp.y / vp_size.y) * 2.0 - 1.0)
 			_contract_table_ui.update_gaze_eyes(norm)
+
+
+func _update_lich_beacon_occlusion() -> void:
+	if _lich_presence == null or _arena_view == null or _camera == null or not _camera.is_inside_tree():
+		return
+	var lich_world: Vector3 = _lich_presence.get_speech_anchor_world_pos()
+	if _camera.is_position_behind(lich_world):
+		_lich_presence.set_occlude_fade(0.0)
+		return
+	var lich_screen: Vector2 = _camera.unproject_position(lich_world)
+	var lich_dist: float = _camera.global_position.distance_to(lich_world)
+	var occludes_beacon: bool = false
+	for b_world: Vector3 in _arena_view.get_beacon_world_positions():
+		if _camera.is_position_behind(b_world):
+			continue
+		if _camera.global_position.distance_to(b_world) <= lich_dist:
+			continue
+		var b_screen: Vector2 = _camera.unproject_position(b_world)
+		if b_screen.distance_to(lich_screen) < 120.0:
+			occludes_beacon = true
+			break
+	_lich_presence.set_occlude_fade(0.75 if occludes_beacon else 0.0)
 
 
 func _resolve_children() -> void:

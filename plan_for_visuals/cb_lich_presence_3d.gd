@@ -43,6 +43,7 @@ var _speech_layer: CanvasLayer = null
 var _speech_panel: PanelContainer = null
 var _speech_label: RichTextLabel = null
 var _speech_timer: float = 0.0
+var _type_full_text: String = ""
 var _camera_ref: Camera3D = null
 var _voice_ref: CBLichVoice = null
 var _sfx_ref: CBSfxPlayer = null
@@ -62,6 +63,14 @@ var _right_hand_anim: String = "idle"
 var _hand_anim_time: float = 0.0
 var _last_action_anim: String = "telekinesis"
 
+var director_override: bool = false
+var side_name: String = "front"
+var _glitch_active: bool = false
+var _glitch_timer: float = 0.0
+var _glitch_flip: bool = false
+var _glitch_phase: int = 0
+var _stage_tween: Tween = null
+
 
 func _ready() -> void:
 	ensure_visuals()
@@ -69,6 +78,9 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	_kill_hand_tweens()
+	if _stage_tween != null and is_instance_valid(_stage_tween):
+		_stage_tween.kill()
+	_stage_tween = null
 
 
 func ensure_visuals() -> void:
@@ -82,7 +94,7 @@ func ensure_visuals() -> void:
 	add_child(_body)
 	add_child(_left_hand)
 	add_child(_right_hand)
-
+ 
 	_left_hand.position = HAND_REST_L
 	_right_hand.position = HAND_REST_R
 
@@ -96,6 +108,7 @@ func ensure_visuals() -> void:
 	_speech_panel.theme = CBUiFonts.get_shared_theme()
 	_speech_panel.visible = false
 	_speech_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_speech_panel.custom_minimum_size = Vector2(304.0, 36.0)
 
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.11, 0.09, 0.16, 0.90)
@@ -112,7 +125,8 @@ func ensure_visuals() -> void:
 	_speech_label = RichTextLabel.new()
 	_speech_label.bbcode_enabled = true
 	_speech_label.fit_content = true
-	_speech_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_speech_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_speech_label.custom_minimum_size = Vector2(280.0, 0.0)
 	_speech_label.scroll_active = false
 	_speech_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_speech_label.add_theme_font_size_override("normal_font_size", 18)
@@ -137,8 +151,178 @@ func _hand_world(local_offset: Vector3) -> Vector3:
 	return _body.position + Basis(Vector3.UP, _body.rotation.y) * local_offset
 
 
+func get_face_anchor_world_pos() -> Vector3:
+	ensure_visuals()
+	if _body == null:
+		return Vector3.ZERO
+	var head_anchor: Node3D = _body.get_node_or_null("SpriteRig/HeadAnchor") as Node3D
+	if head_anchor != null and is_instance_valid(head_anchor):
+		if _body.is_inside_tree():
+			return head_anchor.global_position
+		return _body.position + Vector3(0.0, 2.2, 0.0)
+	if _body.is_inside_tree():
+		return _body.global_position + Vector3(0.0, 2.2, 0.0)
+	return _body.position + Vector3(0.0, 2.2, 0.0)
+
+
+func get_speech_anchor_world_pos() -> Vector3:
+	return get_face_anchor_world_pos() + Vector3(0.0, 1.35, 0.0)
+
+
+func set_director_stage_slot(slot_name: String, anchor_world_center: Vector3, duration: float = 0.4) -> Tween:
+	ensure_visuals()
+	director_override = true
+	var cam_yaw_deg: float = _get_cam_yaw_deg()
+	var basis: Basis = Basis(Vector3.UP, deg_to_rad(cam_yaw_deg))
+	var offset: Vector3
+	var slot_side: String = "front"
+	match slot_name:
+		"CENTER_NORTH":
+			offset = Vector3(0.0, 0.0, -5.6)
+			slot_side = "front"
+		"CLOSE_FRONT":
+			offset = Vector3(0.0, -0.35, -3.6)
+			slot_side = "front"
+		"LEFT_FLANK":
+			offset = Vector3(-5.8, 0.0, -0.6)
+			slot_side = "left"
+		"RIGHT_FLANK":
+			offset = Vector3(5.8, 0.0, -0.6)
+			slot_side = "right"
+		"HIDDEN_VOID":
+			offset = Vector3(0.0, 3.5, -10.5)
+			slot_side = "front"
+		_:
+			return null
+	side_name = slot_side
+	var target_pos: Vector3 = anchor_world_center + basis * offset
+
+	if _stage_tween != null and is_instance_valid(_stage_tween):
+		_stage_tween.kill()
+	_stage_tween = null
+
+	if duration <= 0.0 or not is_inside_tree():
+		_body.position = target_pos
+		return null
+
+	_stage_tween = create_tween()
+	_stage_tween.tween_property(_body, "position", target_pos, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	return _stage_tween
+
+
+func set_director_emotion(emotion_name: String) -> void:
+	ensure_visuals()
+	var key: String = emotion_name.strip_edges().to_lower()
+	if key == "glitch":
+		_glitch_active = true
+		_glitch_timer = 0.0
+		_glitch_flip = false
+		_glitch_phase = 0
+		return
+	_glitch_active = false
+	_reset_glitch_visuals()
+	match key:
+		"idle", "neutral", "":
+			_current_emotion = "idle"
+		"happy", "smug", "amused":
+			_current_emotion = "happy"
+		"curious", "observe":
+			_current_emotion = "curious"
+		"angry", "annoyed", "rage":
+			_current_emotion = "angry"
+		_:
+			_current_emotion = "idle"
+
+
+func apply_tutorial_reaction(emotion: String, pose: String) -> void:
+	ensure_visuals()
+	var key: String = emotion.strip_edges().to_lower()
+	match key:
+		"happy", "smug", "amused":
+			_current_emotion = "happy"
+		"curious", "observe":
+			_current_emotion = "curious"
+		"angry", "annoyed", "rage":
+			_current_emotion = "angry"
+		_:
+			_current_emotion = "idle"
+	match pose.strip_edges().to_upper():
+		"APPLAUSE_SHRUG":
+			play_applause_shrug()
+		"ACTION_GESTURE":
+			play_action_gesture()
+		"SWEEP_CLEAN":
+			play_sweep_pose()
+		_:
+			pass
+
+
+func pulse_jaw(strength: float = 1.0) -> void:
+	_jaw_open = clampf(maxf(_jaw_open, strength), 0.0, 1.0)
+
+
+func close_jaw() -> void:
+	_jaw_open = 0.0
+
+
+func set_director_hands(
+	left_anim: String = "idle",
+	right_anim: String = "idle",
+	hand_mode: String = "DEFAULT",
+	target_world_pos: Vector3 = Vector3.ZERO,
+	duration: float = 0.35
+) -> void:
+	ensure_visuals()
+	var valid: Array[String] = ["idle", "telekinesis", "summon", "deformation", "smash"]
+	var l_anim: String = left_anim if valid.has(left_anim) else "idle"
+	var r_anim: String = right_anim if valid.has(right_anim) else "idle"
+	if hand_mode == "POINT_AT" and r_anim == "idle":
+		r_anim = "telekinesis"
+	elif hand_mode == "LOOM_CLAWS":
+		if l_anim == "idle":
+			l_anim = "summon"
+		if r_anim == "idle":
+			r_anim = "summon"
+	elif hand_mode == "SLAM_POSE":
+		if l_anim == "idle":
+			l_anim = "smash"
+		if r_anim == "idle":
+			r_anim = "smash"
+
+	_kill_hand_tweens()
+	current_pose = HandPose.POISED_HOVER
+
+	var left_target: Vector3 = _hand_world(HAND_REST_L)
+	var right_target: Vector3 = _hand_world(HAND_REST_R)
+	match hand_mode:
+		"POINT_AT":
+			right_target = _body.position.lerp(target_world_pos, 0.55)
+			right_target.y += 1.2
+		"LOOM_CLAWS":
+			left_target = _hand_world(Vector3(-2.35, 1.35, 1.15))
+			right_target = _hand_world(Vector3(2.35, 1.35, 1.15))
+		"SLAM_POSE":
+			left_target = _hand_world(Vector3(-1.55, 2.55, 1.0))
+			right_target = _hand_world(Vector3(1.55, 2.55, 1.0))
+		_:
+			pass
+
+	_set_hand_anims(l_anim, r_anim, true)
+	if duration <= 0.0 or not is_inside_tree():
+		_left_hand.position = left_target
+		_right_hand.position = right_target
+		return
+
+	var tw: Tween = create_tween()
+	tw.tween_property(_left_hand, "position", left_target, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(_right_hand, "position", right_target, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_hand_tweens.append(tw)
+
+
 func frame_for_board(state: CBWorldState, immediate: bool = false, camera_side: int = -1) -> void:
 	ensure_visuals()
+	if director_override:
+		return
 	var cx: float = 0.0
 	var cz: float = 0.0
 	var half_x: float = 0.0
@@ -220,30 +404,31 @@ func _process(delta: float) -> void:
 	ensure_visuals()
 	_idle_time += delta
 
-	var t: float = minf(1.0, delta * 4.0)
-	_orbit_cx = lerpf(_orbit_cx, _target_cx, t)
-	_orbit_cz = lerpf(_orbit_cz, _target_cz, t)
-	_orbit_rx = lerpf(_orbit_rx, _target_rx, t)
-	_orbit_rz = lerpf(_orbit_rz, _target_rz, t)
-	var diff: float = wrapf(_target_angle - _orbit_angle, -PI, PI)
-	if absf(diff) > 2.95:
-		if cos(_orbit_angle) < -0.5:
-			diff = PI
-		elif cos(_orbit_angle) > 0.5:
-			diff = -PI
-	_orbit_angle = wrapf(_orbit_angle + diff * t, -PI, PI)
+	if not director_override:
+		var t: float = minf(1.0, delta * 4.0)
+		_orbit_cx = lerpf(_orbit_cx, _target_cx, t)
+		_orbit_cz = lerpf(_orbit_cz, _target_cz, t)
+		_orbit_rx = lerpf(_orbit_rx, _target_rx, t)
+		_orbit_rz = lerpf(_orbit_rz, _target_rz, t)
+		var diff: float = wrapf(_target_angle - _orbit_angle, -PI, PI)
+		if absf(diff) > 2.95:
+			if cos(_orbit_angle) < -0.5:
+				diff = PI
+			elif cos(_orbit_angle) > 0.5:
+				diff = -PI
+		_orbit_angle = wrapf(_orbit_angle + diff * t, -PI, PI)
 
-	var bob_y: float = LICH_BASE_Y + sin(_idle_time * 2.1) * 0.12
-	_body.position.x = _orbit_cx + cos(_orbit_angle) * _orbit_rx
-	_body.position.z = _orbit_cz + sin(_orbit_angle) * _orbit_rz
-	_body.position.y = bob_y
-	_body.rotation.y = lerp_angle(_body.rotation.y, deg_to_rad(_target_yaw_deg), minf(1.0, delta * 6.0))
+		var bob_y: float = LICH_BASE_Y + sin(_idle_time * 2.1) * 0.12
+		_body.position.x = _orbit_cx + cos(_orbit_angle) * _orbit_rx
+		_body.position.z = _orbit_cz + sin(_orbit_angle) * _orbit_rz
+		_body.position.y = bob_y
+		_body.rotation.y = lerp_angle(_body.rotation.y, deg_to_rad(_target_yaw_deg), minf(1.0, delta * 6.0))
 
-	if current_pose == HandPose.IDLE_FLOAT:
-		var l_target := _hand_world(HAND_REST_L + Vector3(0.0, sin(_idle_time * 2.6) * 0.12, 0.0))
-		var r_target := _hand_world(HAND_REST_R + Vector3(0.0, cos(_idle_time * 2.6) * 0.12, 0.0))
-		_left_hand.position = _left_hand.position.lerp(l_target, minf(1.0, delta * 10.0))
-		_right_hand.position = _right_hand.position.lerp(r_target, minf(1.0, delta * 10.0))
+		if current_pose == HandPose.IDLE_FLOAT:
+			var l_target := _hand_world(HAND_REST_L + Vector3(0.0, sin(_idle_time * 2.6) * 0.12, 0.0))
+			var r_target := _hand_world(HAND_REST_R + Vector3(0.0, cos(_idle_time * 2.6) * 0.12, 0.0))
+			_left_hand.position = _left_hand.position.lerp(l_target, minf(1.0, delta * 10.0))
+			_right_hand.position = _right_hand.position.lerp(r_target, minf(1.0, delta * 10.0))
 
 	_update_orbit(delta)
 	_update_speech_overlay(delta)
@@ -253,24 +438,96 @@ func _process(delta: float) -> void:
 func _sync_sprite_rig(delta: float) -> void:
 	if _whisper_jaw_timer > 0.0:
 		_whisper_jaw_timer = maxf(0.0, _whisper_jaw_timer - delta)
-	var jaw_target: float = 0.0
-	if _typing_active:
-		jaw_target = 0.35 + 0.65 * absf(sin(_idle_time * 18.0))
-	elif _whisper_jaw_timer > 0.0:
-		jaw_target = 0.55
-	_jaw_open = lerpf(_jaw_open, jaw_target, minf(1.0, maxf(delta, 0.016) * 20.0))
+	if director_override:
+		if not _typing_active:
+			_jaw_open = move_toward(_jaw_open, 0.0, delta * 5.8)
+	else:
+		var jaw_target: float = 0.0
+		if _typing_active:
+			jaw_target = 0.35 + 0.65 * absf(sin(_idle_time * 18.0))
+		elif _whisper_jaw_timer > 0.0:
+			jaw_target = 0.55
+		_jaw_open = lerpf(_jaw_open, jaw_target, minf(1.0, maxf(delta, 0.016) * 20.0))
 
-	var cam_yaw_deg: float = 0.0
-	if _camera_ref != null and is_instance_valid(_camera_ref):
-		cam_yaw_deg = _camera_ref.rotation_degrees.y
-	var rel_yaw: float = wrapf(_target_yaw_deg - cam_yaw_deg, -180.0, 180.0)
-	var side_name: String = "front"
-	if rel_yaw >= 45.0:
-		side_name = "left"
-	elif rel_yaw <= -45.0:
-		side_name = "right"
+	var cam_yaw_deg: float = _get_cam_yaw_deg()
+	if not director_override:
+		var rel_yaw: float = wrapf(_target_yaw_deg - cam_yaw_deg, -180.0, 180.0)
+		if rel_yaw >= 45.0:
+			side_name = "left"
+		elif rel_yaw <= -45.0:
+			side_name = "right"
+		else:
+			side_name = "front"
+	if _glitch_active:
+		_update_glitch(delta)
 	_hand_anim_time += delta
 	CBLichVisuals.update_lich_rig(_body, _left_hand, _right_hand, side_name, _current_emotion, _idle_time, _jaw_open, cam_yaw_deg, _left_hand_anim, _right_hand_anim, _hand_anim_time)
+
+
+func _get_cam_yaw_deg() -> float:
+	if _camera_ref != null and is_instance_valid(_camera_ref):
+		if _camera_ref.is_inside_tree():
+			return _camera_ref.global_rotation_degrees.y
+		return _camera_ref.rotation_degrees.y
+	return 0.0
+
+
+func set_occlude_fade(fade_value: float) -> void:
+	if _body == null or not is_instance_valid(_body):
+		return
+	var rig: Node3D = _body.get_node_or_null("SpriteRig") as Node3D
+	if rig == null:
+		return
+	var clamped: float = clampf(fade_value, 0.0, 1.0)
+	_apply_occlude_fade_recursive(rig, clamped)
+
+
+func _apply_occlude_fade_recursive(node: Node, fade_value: float) -> void:
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.material_override is ShaderMaterial:
+			(mi.material_override as ShaderMaterial).set_shader_parameter("u_occlude_fade", fade_value)
+	for ch: Node in node.get_children():
+		_apply_occlude_fade_recursive(ch, fade_value)
+
+
+func _set_sprite_glow(head_value: float, torso_value: float) -> void:
+	if _body == null or not is_instance_valid(_body):
+		return
+	var rig: Node3D = _body.get_node_or_null("SpriteRig") as Node3D
+	if rig == null:
+		return
+	var head_inst: MeshInstance3D = rig.get_node_or_null("HeadAnchor/HeadSprite") as MeshInstance3D
+	if head_inst != null and head_inst.material_override is ShaderMaterial:
+		(head_inst.material_override as ShaderMaterial).set_shader_parameter("u_white_glow_strength", head_value)
+	var torso_inst: MeshInstance3D = rig.get_node_or_null("TorsoSprite") as MeshInstance3D
+	if torso_inst != null and torso_inst.material_override is ShaderMaterial:
+		(torso_inst.material_override as ShaderMaterial).set_shader_parameter("u_white_glow_strength", torso_value)
+
+
+func _reset_glitch_visuals() -> void:
+	if _body == null or not is_instance_valid(_body):
+		return
+	var rig: Node3D = _body.get_node_or_null("SpriteRig") as Node3D
+	if rig != null:
+		rig.position.x = 0.0
+	_set_sprite_glow(0.38, 0.42)
+
+
+func _update_glitch(delta: float) -> void:
+	_glitch_timer += delta
+	if _glitch_timer < 0.08:
+		return
+	_glitch_timer = fmod(_glitch_timer, 0.08)
+	var cycle: Array[String] = ["angry", "curious", "idle"]
+	_current_emotion = cycle[_glitch_phase % cycle.size()]
+	_glitch_phase += 1
+	_glitch_flip = not _glitch_flip
+	if _body != null:
+		var rig: Node3D = _body.get_node_or_null("SpriteRig") as Node3D
+		if rig != null:
+			rig.position.x = 0.09 if _glitch_flip else -0.09
+	_set_sprite_glow(1.1, 1.1)
 
 
 func _set_hand_anims(left_anim: String, right_anim: String, reset_time: bool = false) -> void:
@@ -282,6 +539,8 @@ func _set_hand_anims(left_anim: String, right_anim: String, reset_time: bool = f
 
 func sync_hands(has_telegraph: bool, target_world_pos: Vector3, move_kind: CBTypes.LichMove = CBTypes.LichMove.NONE) -> void:
 	ensure_visuals()
+	if director_override:
+		return
 	_kill_hand_tweens()
 
 	if not has_telegraph:
@@ -409,6 +668,7 @@ func show_speech(text: String, tone: CBTypes.VoiceTone = CBTypes.VoiceTone.MOCKI
 	if text.is_empty():
 		return
 	current_speech = text
+	_type_full_text = text
 	_speech_label.text = text
 	_type_plain_text = _speech_label.get_parsed_text()
 	_type_tone = tone
@@ -416,11 +676,16 @@ func show_speech(text: String, tone: CBTypes.VoiceTone = CBTypes.VoiceTone.MOCKI
 	_type_spoken_count = 0
 	_type_accum = 0.0
 	if is_inside_tree() and not _type_plain_text.is_empty():
-		_speech_label.visible_characters = 0
+		if _type_full_text == _type_plain_text:
+			_speech_label.text = ""
+			_speech_label.visible_characters = -1
+		else:
+			_speech_label.visible_characters = 0
 		_typing_active = true
 	else:
 		_speech_label.visible_characters = -1
 		_typing_active = false
+	_speech_panel.reset_size()
 	_speech_timer = 2.6
 	_speech_panel.modulate.a = 1.0
 	_speech_panel.visible = true
@@ -441,11 +706,16 @@ func _update_speech_overlay(delta: float) -> void:
 					_voice_ref.play_blip(_type_tone, _sfx_ref)
 				_type_spoken_count += 1
 			_type_char_idx += 1
-			_speech_label.visible_characters = _type_char_idx
+			if _type_full_text == _type_plain_text:
+				_speech_label.text = _type_plain_text.substr(0, _type_char_idx)
+			else:
+				_speech_label.visible_characters = _type_char_idx
 			_type_accum += step + float(check["extra_pause"])
 		if _type_char_idx >= _type_plain_text.length():
 			_typing_active = false
+			_speech_label.text = _type_full_text
 			_speech_label.visible_characters = -1
+		_speech_panel.reset_size()
 	else:
 		_speech_timer -= delta
 		if _speech_timer <= 0.0:
@@ -463,9 +733,24 @@ func _reposition_speech_bubble() -> void:
 	if viewport == null:
 		return
 	var vp_size: Vector2 = viewport.get_visible_rect().size
-	var world_anchor: Vector3 = _body.position + Vector3(0.95, 1.85, 0.0)
-	var screen_pos: Vector2 = _camera_ref.unproject_position(world_anchor) + Vector2(20.0, -30.0)
-	var panel_size: Vector2 = _speech_panel.get_combined_minimum_size()
+	var lich_center_w: Vector3 = _body.position + Vector3(0.0, 1.0, 0.0)
+	var lich_bottom_w: Vector3 = _body.position + Vector3(0.0, -0.35, 0.0)
+	var lich_center_s: Vector2 = _camera_ref.unproject_position(lich_center_w)
+	var lich_bottom_s: Vector2 = _camera_ref.unproject_position(lich_bottom_w)
+	var panel_size: Vector2 = _speech_panel.size
+	if panel_size.x < 1.0 or panel_size.y < 1.0:
+		panel_size = _speech_panel.get_combined_minimum_size()
+
+	var is_near_top: bool = lich_center_s.y < vp_size.y * 0.22
+	var is_near_bottom: bool = (lich_center_s.y > vp_size.y * 0.68) or (lich_bottom_s.y + 12.0 + panel_size.y > vp_size.y - 16.0)
+	var screen_pos: Vector2
+	if is_near_top or is_near_bottom:
+		var place_right: bool = lich_center_s.x < vp_size.x * 0.55
+		var side_x: float = (lich_center_s.x + 88.0) if place_right else (lich_center_s.x - panel_size.x - 88.0)
+		screen_pos = Vector2(side_x, lich_center_s.y - panel_size.y * 0.5)
+	else:
+		screen_pos = Vector2(lich_center_s.x - panel_size.x * 0.5, lich_bottom_s.y + 12.0)
+
 	screen_pos.x = clampf(screen_pos.x, 16.0, maxf(16.0, vp_size.x - panel_size.x - 16.0))
 	screen_pos.y = clampf(screen_pos.y, 16.0, maxf(16.0, vp_size.y - panel_size.y - 16.0))
 	_speech_panel.position = screen_pos
@@ -594,6 +879,8 @@ func sync_pose_from_state(
 	saw_bluff_or_respect: bool = false,
 	action_anim: String = ""
 ) -> void:
+	if director_override:
+		return
 	if state == null:
 		return
 	if state.stage == CBTypes.Stage.BOSS_FIGHT:

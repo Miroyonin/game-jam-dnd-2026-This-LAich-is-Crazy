@@ -73,6 +73,24 @@ static func create_tile_node(
 		and stage != CBTypes.Stage.INTERMISSION_FIELD
 		and tile_type != int(CBTypes.TileType.BOSS_STUNNED)
 	)
+	var is_castle_bridge: bool = (
+		biome == CBTypes.Biome.CASTLE
+		and stage == CBTypes.Stage.SCRIPTED_SCENARIO
+		and cell.y >= -7
+		and cell.y <= 0
+		and cell.x >= 0
+		and cell.x <= 3
+	)
+	var use_castle_visuals: bool = (
+		biome == CBTypes.Biome.CASTLE
+		and not is_castle_bridge
+		and tile_type != int(CBTypes.TileType.BOSS_STUNNED)
+	)
+	var use_dungeon_visuals: bool = (
+		biome == CBTypes.Biome.DUNGEON
+		and stage != CBTypes.Stage.INTERMISSION_FIELD
+		and tile_type != int(CBTypes.TileType.BOSS_STUNNED)
+	)
 	var floor_color: Color = CBPalette.FLOOR_FOREST
 	if stage == CBTypes.Stage.INTERMISSION_FIELD:
 		floor_color = CBPalette.FLOOR_INTERMISSION
@@ -118,6 +136,28 @@ static func create_tile_node(
 				var dsx: float = -ds if bool(d_spec["flip_x"]) else ds
 				decor_mesh.scale = Vector3(dsx, ds, ds)
 				root.add_child(decor_mesh)
+	elif is_castle_bridge and (tile_type == int(CBTypes.TileType.FLOOR) or tile_type == int(CBTypes.TileType.SKIP_WARNING)):
+		CBCastleVisuals.add_bridge_visuals(root, cell, tile_type == int(CBTypes.TileType.SKIP_WARNING))
+	elif use_castle_visuals:
+		var castle_spec: Dictionary = CBForestVisuals.get_cell_floor_spec(cell, grid, seed_val)
+		floor_mesh.mesh = CBForestVisuals.get_floor_mesh()
+		floor_mesh.material_override = CBCastleVisuals.get_castle_floor_material(
+			int(castle_spec["col"]),
+			int(castle_spec["variation"]),
+			int(castle_spec["rot"]),
+			tile_type == int(CBTypes.TileType.SKIP_WARNING)
+		)
+		root.add_child(floor_mesh)
+	elif use_dungeon_visuals:
+		var dungeon_spec: Dictionary = CBCastleVisuals.get_dungeon_floor_spec(cell, grid, seed_val)
+		floor_mesh.mesh = CBForestVisuals.get_floor_mesh()
+		floor_mesh.material_override = CBCastleVisuals.get_dungeon_floor_material(
+			int(dungeon_spec["col"]),
+			int(dungeon_spec["variation"]),
+			int(dungeon_spec["rot"]),
+			tile_type == int(CBTypes.TileType.SKIP_WARNING)
+		)
+		root.add_child(floor_mesh)
 	else:
 		var floor_box := BoxMesh.new()
 		floor_box.size = Vector3(0.94, 0.16, 0.94)
@@ -140,29 +180,9 @@ static func create_tile_node(
 			var tree_root := Node3D.new()
 			tree_root.name = "TreeVisual"
 			if biome == CBTypes.Biome.CASTLE:
-				var plinth := MeshInstance3D.new()
-				var pl_box := BoxMesh.new()
-				pl_box.size = Vector3(0.62, 0.14, 0.62)
-				plinth.mesh = pl_box
-				plinth.position = Vector3(0.0, 0.07, 0.0)
-				plinth.material_override = CBPalette.make_mat(CBPalette.CHARGER_ARMOR)
-				tree_root.add_child(plinth)
-
-				var column := MeshInstance3D.new()
-				var col_box := BoxMesh.new()
-				col_box.size = Vector3(0.42, 0.76, 0.42)
-				column.mesh = col_box
-				column.position = Vector3(0.0, 0.52, 0.0)
-				column.material_override = CBPalette.make_mat(CBPalette.CASTLE_PILLAR, 0.05)
-				tree_root.add_child(column)
-
-				var capital := MeshInstance3D.new()
-				var cap_box := BoxMesh.new()
-				cap_box.size = Vector3(0.56, 0.12, 0.56)
-				capital.mesh = cap_box
-				capital.position = Vector3(0.0, 0.96, 0.0)
-				capital.material_override = CBPalette.make_mat(CBPalette.CASTLE_PILLAR_TRIM, 0.08)
-				tree_root.add_child(capital)
+				var prop_spec: Dictionary = prop_spec_override if not prop_spec_override.is_empty() else CBCastleVisuals.get_castle_prop_spec(cell, seed_val)
+				CBCastleVisuals.add_castle_prop_visuals(tree_root, prop_spec)
+				root.set_meta("prop_spec_key", CBForestVisuals.get_prop_spec_key(prop_spec))
 			elif biome == CBTypes.Biome.DUNGEON or biome == CBTypes.Biome.BOSS_SANCTUM:
 				var ob_plinth := MeshInstance3D.new()
 				var op_box := BoxMesh.new()
@@ -316,28 +336,7 @@ static func create_tile_node(
 			stun_edge.material_override = CBPalette.make_mat(CBPalette.FLASH_WHITE, 1.65, 1.0, true)
 			root.add_child(stun_edge)
 		CBTypes.TileType.SPIKE_TRAP:
-			var plate := MeshInstance3D.new()
-			var pl_box := BoxMesh.new()
-			pl_box.size = Vector3(0.72, 0.04, 0.72)
-			plate.mesh = pl_box
-			plate.position = Vector3(0.0, 0.02, 0.0)
-			plate.material_override = CBPalette.make_mat(CBPalette.TRAP_PLATE)
-			root.add_child(plate)
-
-			var spike_mat := CBPalette.make_mat(CBPalette.TELEGRAPH_DANGER, 0.55)
-			for sx: float in [-0.18, 0.18]:
-				for sz: float in [-0.18, 0.18]:
-					var spike := MeshInstance3D.new()
-					var cone := CylinderMesh.new()
-					cone.top_radius = 0.01
-					cone.bottom_radius = 0.09
-					cone.height = 0.34
-					cone.radial_segments = 4
-					spike.mesh = cone
-					spike.position = Vector3(sx, 0.19, sz)
-					spike.rotation_degrees = Vector3(0.0, 45.0, 0.0)
-					spike.material_override = spike_mat
-					root.add_child(spike)
+			CBCastleVisuals.add_spike_trap_visuals(root)
 	return root
 
 
@@ -922,6 +921,10 @@ static func create_ricochet_orb_mesh() -> Node3D:
 	return root
 
 
+const LIGHTNING_ARC_SHADER_PATH: String = "res://shaders/cb_lightning_arc.gdshader"
+static var _lightning_arc_shader: Shader = null
+
+
 static func create_ricochet_arc_mesh(
 	from_world: Vector3,
 	to_world: Vector3,
@@ -929,45 +932,107 @@ static func create_ricochet_arc_mesh(
 ) -> Node3D:
 	var root := Node3D.new()
 	root.name = "RicochetDangerArc" if is_player_danger else "RicochetArc"
+	root.set_meta("is_lightning_arc", true)
 	root.position = from_world
-	var start := Vector3(0.0, 0.34, 0.0)
-	var end := to_world - from_world + Vector3(0.0, 0.34, 0.0)
-	var flat_dist: float = Vector2(end.x - start.x, end.z - start.z).length()
-	var arc_h: float = (0.52 if is_player_danger else 0.42) + flat_dist * 0.22
-	var mat_a := CBPalette.make_mat(
-		Color("#ff4d4d") if is_player_danger else CBPalette.TELEGRAPH_LICH_GOLD,
-		1.35 if is_player_danger else 1.0,
-		0.98 if is_player_danger else 0.94,
-		true
-	)
-	var mat_b := CBPalette.make_mat(
-		Color("#ff9933") if is_player_danger else CBPalette.TELEGRAPH_LICH_MAGIC,
-		1.25 if is_player_danger else 0.95,
-		0.98 if is_player_danger else 0.94,
-		true
-	)
-	var radius: float = 0.023 if is_player_danger else 0.017
-	var segments: int = 10
-	var prev: Vector3 = start
-	for i: int in range(1, segments + 1):
-		var t: float = float(i) / float(segments)
-		var pt: Vector3 = start.lerp(end, t)
-		pt.y += sin(t * PI) * arc_h
-		var seg_vec: Vector3 = pt - prev
-		var seg_len: float = seg_vec.length()
-		if seg_len > 0.0001:
-			var seg := MeshInstance3D.new()
-			var cyl := CylinderMesh.new()
-			cyl.top_radius = radius
-			cyl.bottom_radius = radius
-			cyl.height = seg_len
-			cyl.radial_segments = 6
-			seg.mesh = cyl
-			seg.material_override = mat_a if (i % 2 == 1) else mat_b
-			var q := Quaternion(Vector3.UP, seg_vec / seg_len)
-			seg.transform = Transform3D(Basis(q), (prev + pt) * 0.5)
-			root.add_child(seg)
-		prev = pt
+
+	var start := Vector3(0.0, 0.42, 0.0)
+	var end := to_world - from_world + Vector3(0.0, 0.42, 0.0)
+	var chord: Vector3 = end - start
+	var chord_len: float = chord.length()
+	var flat_dist: float = Vector2(chord.x, chord.z).length()
+	var arc_h: float = (0.58 if is_player_danger else 0.48) + flat_dist * 0.22
+
+	var dir: Vector3 = chord / maxf(0.001, chord_len)
+	var side_a: Vector3 = dir.cross(Vector3.UP)
+	if side_a.length_squared() < 0.001:
+		side_a = Vector3.RIGHT
+	else:
+		side_a = side_a.normalized()
+	var side_b: Vector3 = dir.cross(side_a).normalized()
+
+	var half_w: float = 0.24 if is_player_danger else 0.20
+	var segments: int = 16
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var indices := PackedInt32Array()
+
+	for plane_idx: int in range(2):
+		var offset_dir: Vector3 = (side_a if plane_idx == 0 else side_b) * half_w
+		var plane_norm: Vector3 = side_b if plane_idx == 0 else side_a
+		var base_v: int = verts.size()
+		for i: int in range(segments + 1):
+			var t: float = float(i) / float(segments)
+			var pt: Vector3 = start.lerp(end, t)
+			pt.y += sin(t * PI) * arc_h
+			verts.append(pt - offset_dir)
+			verts.append(pt + offset_dir)
+			norms.append(plane_norm)
+			norms.append(plane_norm)
+			uvs.append(Vector2(t, 0.0))
+			uvs.append(Vector2(t, 1.0))
+		for i: int in range(segments):
+			var i0: int = base_v + i * 2
+			var i1: int = i0 + 1
+			var i2: int = i0 + 2
+			var i3: int = i0 + 3
+			indices.append_array([i0, i2, i1, i1, i2, i3])
+
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = norms
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var ribbon_mesh := ArrayMesh.new()
+	ribbon_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+
+	if _lightning_arc_shader == null and ResourceLoader.exists(LIGHTNING_ARC_SHADER_PATH):
+		_lightning_arc_shader = load(LIGHTNING_ARC_SHADER_PATH) as Shader
+
+	var mat := ShaderMaterial.new()
+	mat.shader = _lightning_arc_shader
+	if is_player_danger:
+		mat.set_shader_parameter("u_core_color", Color("#fff2b2"))
+		mat.set_shader_parameter("u_glow_color", Color("#ff4d4d"))
+		mat.set_shader_parameter("u_is_danger", 1.0)
+	else:
+		mat.set_shader_parameter("u_core_color", Color("#ebfcff"))
+		mat.set_shader_parameter("u_glow_color", Color("#33ccff"))
+		mat.set_shader_parameter("u_is_danger", 0.0)
+	mat.set_shader_parameter("u_seed", fmod(absf(from_world.x * 7.3 + from_world.z * 13.1 + to_world.x * 3.7), 50.0))
+
+	var arc_inst := MeshInstance3D.new()
+	arc_inst.name = "LightningRibbon"
+	arc_inst.mesh = ribbon_mesh
+	arc_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	arc_inst.material_override = mat
+	root.add_child(arc_inst)
+	return root
+
+
+static func create_ricochet_target_outline_mesh(is_blinking: bool = true) -> Node3D:
+	var root := Node3D.new()
+	root.name = "RicochetTargetOutline"
+	root.set_meta("is_ricochet_blink", is_blinking)
+	var mat := CBPalette.make_mat(Color("#5ce6ff"), 1.75, 0.92, true)
+	var bar_len: float = 0.92
+	var bar_w: float = 0.065
+	var bar_h: float = 0.045
+	var offsets: Array[Array] = [
+		[Vector3(0.0, 0.06, -0.44), Vector3(bar_len, bar_h, bar_w)],
+		[Vector3(0.0, 0.06, 0.44), Vector3(bar_len, bar_h, bar_w)],
+		[Vector3(-0.44, 0.06, 0.0), Vector3(bar_w, bar_h, bar_len)],
+		[Vector3(0.44, 0.06, 0.0), Vector3(bar_w, bar_h, bar_len)],
+	]
+	for item: Array in offsets:
+		var m := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = item[1] as Vector3
+		m.mesh = box
+		m.position = item[0] as Vector3
+		m.material_override = mat
+		root.add_child(m)
 	return root
 
 

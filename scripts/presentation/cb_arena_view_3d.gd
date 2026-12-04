@@ -104,10 +104,16 @@ func _process(delta: float) -> void:
 		_shake_offset = Vector3.ZERO
 
 	var pulse: float = 1.0 + sin(_pulse_time * 7.5) * 0.06
+	var blink_on: bool = sin(_pulse_time * 12.0) > -0.25
 	if _telegraphs_root != null:
 		for child: Node in _telegraphs_root.get_children():
 			if child is Node3D:
-				(child as Node3D).scale = Vector3(pulse, 1.0, pulse)
+				var c3 := child as Node3D
+				if bool(c3.get_meta("is_ricochet_blink", false)):
+					c3.visible = blink_on
+					c3.scale = Vector3(1.0 + sin(_pulse_time * 12.0) * 0.05, 1.0, 1.0 + sin(_pulse_time * 12.0) * 0.05)
+				elif not bool(c3.get_meta("is_lightning_arc", false)):
+					c3.scale = Vector3(pulse, 1.0, pulse)
 
 	if _tiles_root != null:
 		for tile_var: Variant in _tile_nodes.values():
@@ -186,9 +192,12 @@ func set_camera_orbit(camera_side: int, yaw_deg: float) -> void:
 func _apply_orbit_to_tile_node(tile_n: Node3D, yaw_deg: float) -> void:
 	var tree_v: Node3D = tile_n.get_node_or_null("TreeVisual") as Node3D
 	if tree_v != null:
-		var prop_m: Node3D = tree_v.get_node_or_null("ForestProp") as Node3D
+		var prop_m: Node3D = CBForestVisuals.get_prop_mesh_node(tree_v)
 		if prop_m != null:
 			prop_m.rotation_degrees.y = yaw_deg
+		var halo: Node3D = tree_v.get_node_or_null("BrazierHalo") as Node3D
+		if halo != null:
+			halo.rotation_degrees.y = yaw_deg
 	var rays: Node3D = tile_n.get_node_or_null("BeaconGodrays") as Node3D
 	if rays != null:
 		rays.rotation_degrees.y = yaw_deg
@@ -234,8 +243,8 @@ func rebuild_from_state(state: CBWorldState, cascade_in: bool = false) -> void:
 		var tile_type: int = int(state.grid[cell])
 		var cell_biome: CBTypes.Biome = state.get_visual_biome(cell)
 		var prop_spec: Dictionary = {}
-		if tile_type == int(CBTypes.TileType.TREE) and cell_biome == CBTypes.Biome.FOREST and state.stage != CBTypes.Stage.INTERMISSION_FIELD:
-			prop_spec = CBForestVisuals.get_cell_tree_prop_spec(cell, state.window_shape_seed)
+		if tile_type == int(CBTypes.TileType.TREE) and state.stage != CBTypes.Stage.INTERMISSION_FIELD and (cell_biome == CBTypes.Biome.FOREST or cell_biome == CBTypes.Biome.CASTLE):
+			prop_spec = CBCastleVisuals.get_castle_prop_spec(cell, state.window_shape_seed) if cell_biome == CBTypes.Biome.CASTLE else CBForestVisuals.get_cell_tree_prop_spec(cell, state.window_shape_seed)
 			_tree_prop_specs[cell] = prop_spec
 		var tile_node: Node3D = CBMeshFactory.create_tile_node(tile_type, state.stage, cell_biome, cell, state.grid, state.window_shape_seed, prop_spec)
 		tile_node.set_meta("tile_type", tile_type)
@@ -346,12 +355,31 @@ func _render_jam_hazards(state: CBWorldState) -> void:
 	if state == null:
 		return
 
+	for tn_var: Variant in _tile_nodes.values():
+		var tn: Node3D = tn_var as Node3D
+		if tn != null and is_instance_valid(tn):
+			var tv: Node3D = tn.get_node_or_null("TreeVisual") as Node3D
+			if tv != null:
+				CBForestVisuals.set_prop_electrified(tv, false)
+
 	if typeof(state.active_ricochet) == TYPE_DICTIONARY:
 		var bolt: Dictionary = state.active_ricochet as Dictionary
 		var bolt_pos: Vector2i = bolt.get("pos", Vector2i.ZERO) as Vector2i
 		var orb: Node3D = CBMeshFactory.create_ricochet_orb_mesh()
 		orb.position = CBMeshFactory.tile_to_world(bolt_pos, 0.62)
 		_telegraphs_root.add_child(orb)
+		var bolt_has_25d: bool = false
+		if _tile_nodes.has(bolt_pos):
+			var bolt_tn: Node3D = _tile_nodes[bolt_pos] as Node3D
+			if bolt_tn != null and is_instance_valid(bolt_tn):
+				var bolt_tv: Node3D = bolt_tn.get_node_or_null("TreeVisual") as Node3D
+				if bolt_tv != null and CBForestVisuals.get_prop_mesh_node(bolt_tv) != null:
+					CBForestVisuals.set_prop_electrified(bolt_tv, true, false)
+					bolt_has_25d = true
+		if not bolt_has_25d:
+			var bolt_outline: Node3D = CBMeshFactory.create_ricochet_target_outline_mesh(false)
+			bolt_outline.position = CBMeshFactory.tile_to_world(bolt_pos, 0.0)
+			_telegraphs_root.add_child(bolt_outline)
 		if bool(bolt.get("has_next_target", false)):
 			var next_pos: Vector2i = bolt.get("next_target", Vector2i.ZERO) as Vector2i
 			var arc: Node3D = CBMeshFactory.create_ricochet_arc_mesh(
@@ -360,6 +388,15 @@ func _render_jam_hazards(state: CBWorldState) -> void:
 				false
 			)
 			_telegraphs_root.add_child(arc)
+			var next_outline: Node3D = CBMeshFactory.create_ricochet_target_outline_mesh(true)
+			next_outline.position = CBMeshFactory.tile_to_world(next_pos, 0.0)
+			_telegraphs_root.add_child(next_outline)
+			if _tile_nodes.has(next_pos):
+				var next_tn: Node3D = _tile_nodes[next_pos] as Node3D
+				if next_tn != null and is_instance_valid(next_tn):
+					var next_tv: Node3D = next_tn.get_node_or_null("TreeVisual") as Node3D
+					if next_tv != null and CBForestVisuals.get_prop_mesh_node(next_tv) != null:
+						CBForestVisuals.set_prop_electrified(next_tv, true, true)
 		if (
 			not state.rules.ricochet_grounded_player
 			and CBTypes.manhattan(state.player_pos, bolt_pos) <= CBJamHazards.PLAYER_THREAT_RADIUS
@@ -605,7 +642,7 @@ func _sync_lich_held_props(state: CBWorldState) -> void:
 				var old_tv: Node3D = old_tn.get_node_or_null("TreeVisual") as Node3D
 				if old_tv != null and not bool(old_tv.get_meta("lich_flight_fx", false)):
 					var has_hold_fx: bool = (old_tv.get_node_or_null("LichLiftParticles") != null)
-					var old_pm: MeshInstance3D = old_tv.get_node_or_null("ForestProp") as MeshInstance3D
+					var old_pm: MeshInstance3D = CBForestVisuals.get_prop_mesh_node(old_tv)
 					if not has_hold_fx and old_pm != null and old_pm.has_meta("base_prop_mat"):
 						has_hold_fx = true
 					if has_hold_fx:
@@ -631,15 +668,45 @@ func _sync_lich_held_props(state: CBWorldState) -> void:
 					CBForestVisuals.set_prop_lich_hold(new_tv, true, 1.0)
 
 
+func _is_beacon_tile_type(tile_type: int) -> bool:
+	return (
+		tile_type == int(CBTypes.TileType.TUTORIAL_BEACON)
+		or tile_type == int(CBTypes.TileType.FOREST_BEACON)
+		or tile_type == int(CBTypes.TileType.BOSS_BEACON)
+	)
+
+
+func get_beacon_world_positions() -> Array[Vector3]:
+	var result: Array[Vector3] = []
+	for k: Variant in _tile_nodes.keys():
+		var cell: Vector2i = k as Vector2i
+		var tn: Node3D = _tile_nodes[cell] as Node3D
+		if tn == null or not is_instance_valid(tn):
+			continue
+		if _is_beacon_tile_type(int(tn.get_meta("tile_type", -1))):
+			result.append(tn.global_position + Vector3(0.0, 0.65, 0.0))
+	return result
+
+
 func _sync_proximity_occlusion(player_pos: Vector2i) -> void:
 	_last_player_pos = player_pos
 	var new_occ: Dictionary = {}
 	var inv_side: int = posmod(-_camera_side, 4)
+	var beacon_cells: Array[Vector2i] = []
 	for k: Variant in _tile_nodes.keys():
 		var cell: Vector2i = k as Vector2i
+		var tn: Node3D = _tile_nodes[cell] as Node3D
+		if tn != null and is_instance_valid(tn) and _is_beacon_tile_type(int(tn.get_meta("tile_type", -1))):
+			beacon_cells.append(cell)
 		var s_d: Vector2i = CBTypes.rotate_input_dir(cell - player_pos, inv_side)
 		if absi(s_d.x) <= 1 and s_d.y == 1:
 			new_occ[cell] = true
+	for b_cell: Vector2i in beacon_cells:
+		for k: Variant in _tile_nodes.keys():
+			var cell: Vector2i = k as Vector2i
+			var b_d: Vector2i = CBTypes.rotate_input_dir(cell - b_cell, inv_side)
+			if absi(b_d.x) <= 1 and (b_d.y == 1 or b_d.y == 2):
+				new_occ[cell] = true
 
 	var prev_occ: Dictionary = _occluded_cells
 	_occluded_cells = new_occ
@@ -652,7 +719,7 @@ func _sync_proximity_occlusion(player_pos: Vector2i) -> void:
 		if old_tn == null or not is_instance_valid(old_tn):
 			continue
 		var old_tv: Node3D = old_tn.get_node_or_null("TreeVisual") as Node3D
-		if old_tv == null or old_tv.get_node_or_null("ForestProp") == null:
+		if old_tv == null or CBForestVisuals.get_prop_mesh_node(old_tv) == null:
 			continue
 		if is_inside_tree():
 			var old_tv_id: int = old_tv.get_instance_id()
@@ -676,7 +743,7 @@ func _sync_proximity_occlusion(player_pos: Vector2i) -> void:
 		var new_tv: Node3D = new_tn.get_node_or_null("TreeVisual") as Node3D
 		if new_tv == null:
 			continue
-		var prop_m: MeshInstance3D = new_tv.get_node_or_null("ForestProp") as MeshInstance3D
+		var prop_m: MeshInstance3D = CBForestVisuals.get_prop_mesh_node(new_tv)
 		if prop_m == null:
 			continue
 		var is_fresh: bool = not prop_m.has_meta("base_prop_mat")
@@ -1228,11 +1295,11 @@ func _sync_tiles_to_state(state: CBWorldState) -> void:
 		var cell_biome: CBTypes.Biome = state.get_visual_biome(cell)
 		var prop_spec: Dictionary = {}
 		var want_spec_key: String = ""
-		if tile_type == int(CBTypes.TileType.TREE) and cell_biome == CBTypes.Biome.FOREST and state.stage != CBTypes.Stage.INTERMISSION_FIELD:
+		if tile_type == int(CBTypes.TileType.TREE) and state.stage != CBTypes.Stage.INTERMISSION_FIELD and (cell_biome == CBTypes.Biome.FOREST or cell_biome == CBTypes.Biome.CASTLE):
 			if _tree_prop_specs.has(cell):
 				prop_spec = _tree_prop_specs[cell] as Dictionary
 			else:
-				prop_spec = CBForestVisuals.get_cell_tree_prop_spec(cell, state.window_shape_seed)
+				prop_spec = CBCastleVisuals.get_castle_prop_spec(cell, state.window_shape_seed) if cell_biome == CBTypes.Biome.CASTLE else CBForestVisuals.get_cell_tree_prop_spec(cell, state.window_shape_seed)
 				_tree_prop_specs[cell] = prop_spec
 			want_spec_key = CBForestVisuals.get_prop_spec_key(prop_spec)
 		else:
@@ -1578,7 +1645,7 @@ func _spawn_falling_tree_fx(
 	tree_visual.position = CBMeshFactory.tile_to_world(from_cell)
 	_fx_root.add_child(tree_visual)
 
-	var is_25d_sprite: bool = (tree_visual.get_node_or_null("ForestProp") != null)
+	var is_25d_sprite: bool = (CBForestVisuals.get_prop_mesh_node(tree_visual) != null)
 	if is_25d_sprite:
 		CBForestVisuals.set_prop_lich_hold(tree_visual, true, 1.0)
 
@@ -1662,7 +1729,7 @@ func _spawn_moved_tree_abyss_fx(
 		)
 	var half_dur: float = dur * 0.5
 	var arc_h: float = float(anim_config.get("swap_arc_height", 0.72)) if is_swap_arc else 0.22
-	var is_25d_sprite: bool = (tree_visual.get_node_or_null("ForestProp") != null)
+	var is_25d_sprite: bool = (CBForestVisuals.get_prop_mesh_node(tree_visual) != null)
 	var move_dir: Vector2i = dir if dir != Vector2i.ZERO else Vector2i(signi(dst.x - src.x), signi(dst.y - src.y))
 	var s_dir: Vector2i = CBTypes.rotate_input_dir(move_dir, posmod(-_camera_side, 4))
 	var yaw_rad: float = deg_to_rad(_camera_yaw_deg)
@@ -1723,7 +1790,7 @@ func _animate_tree_push_flight(
 		get_anim_dur("tree_push_max_dur", 0.22)
 	)
 	var half_dur: float = dur * 0.5
-	var is_25d_sprite: bool = (tree_v.get_node_or_null("ForestProp") != null)
+	var is_25d_sprite: bool = (CBForestVisuals.get_prop_mesh_node(tree_v) != null)
 	tree_v.position = start_local
 
 	if is_25d_sprite:
@@ -1810,7 +1877,7 @@ func _animate_swap_arc(cell_a: Vector2i, cell_b: Vector2i, biome: CBTypes.Biome 
 			_pop_tile(dst)
 			continue
 		var start_local: Vector3 = CBMeshFactory.tile_to_world(src) - CBMeshFactory.tile_to_world(dst)
-		var is_25d_sprite: bool = (tree_v.get_node_or_null("ForestProp") != null)
+		var is_25d_sprite: bool = (CBForestVisuals.get_prop_mesh_node(tree_v) != null)
 		tree_v.position = start_local
 
 		if is_25d_sprite:

@@ -31,6 +31,11 @@ uniform mediump float u_lift_bob_speed : hint_range(0.0, 10.0, 0.1) = 3.8;
 group_uniforms occlusion;
 uniform lowp float u_occlude_fade : hint_range(0.0, 1.0, 0.05) = 0.0;
 
+group_uniforms electrified;
+uniform lowp float u_electrified : hint_range(0.0, 1.0, 0.05) = 0.0;
+uniform lowp float u_electrified_blink : hint_range(0.0, 1.0, 1.0) = 0.0;
+uniform lowp vec4 u_electrified_color : source_color = vec4(0.32, 0.88, 1.0, 1.0);
+
 varying highp vec2 v_uv;
 varying mediump float v_sprite_col;
 
@@ -79,9 +84,13 @@ void fragment() {
 		}
 	}
 
-	if (u_lich_hold > 0.01) {
+	lowp float elec_pulse = (u_electrified_blink > 0.5) ? (0.35 + 0.65 * (0.5 + 0.5 * sin(TIME * 11.0))) : (0.85 + 0.15 * sin(TIME * 7.0));
+	lowp float eff_elec = u_electrified * elec_pulse;
+	if (u_lich_hold > 0.01 || eff_elec > 0.01) {
 		if (tex.a >= 0.5) {
-			ALBEDO = mix(base_col, u_outline_color.rgb, 0.14 * u_lich_hold);
+			lowp vec3 tinted = mix(base_col, u_outline_color.rgb, 0.14 * u_lich_hold);
+			tinted = mix(tinted, u_electrified_color.rgb, 0.18 * eff_elec);
+			ALBEDO = tinted;
 			ALPHA = tex.a;
 		} else {
 			highp vec2 tex_sz = vec2(textureSize(u_props_tex, 0));
@@ -105,8 +114,13 @@ void fragment() {
 			}
 			highp vec2 pix_coord = floor(cell_uv / cell_px);
 			lowp float dither = fract(dot(pix_coord, vec2(0.37, 0.73)));
-			if (nb_a >= 0.5 && u_lich_hold > dither * 0.55 + 0.02) {
-				ALBEDO = u_outline_color.rgb * (0.45 + 0.70 * u_lich_hold) * (1.0 + 0.12 * sin(TIME * 5.0));
+			lowp float outline_strength = max(u_lich_hold, eff_elec);
+			if (nb_a >= 0.5 && outline_strength > dither * 0.55 + 0.02) {
+				if (eff_elec >= u_lich_hold) {
+					ALBEDO = u_electrified_color.rgb * (0.75 + 0.65 * eff_elec);
+				} else {
+					ALBEDO = u_outline_color.rgb * (0.45 + 0.70 * u_lich_hold) * (1.0 + 0.12 * sin(TIME * 5.0));
+				}
 				ALPHA = 1.0;
 			} else {
 				ALBEDO = base_col;
