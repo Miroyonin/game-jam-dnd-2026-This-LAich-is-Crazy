@@ -7,6 +7,14 @@ extends Node3D
 const TABLE_TOP_Y: float = 0.05
 const FLIP_IN_DURATION: float = 0.28
 const FLIP_OUT_DURATION: float = 0.20
+const WOOD_DESK_TEX_PATH: String = "res://assets/ui/wooden_desk.png"
+const CARPET_TEX_PATH: String = "res://assets/ui/carpet.png"
+const TABLE_PIXEL_SCALE: int = 3
+const WOOD_DESK_LUT: Array[String] = ["171C1F", "241D29", "3B2631", "52303C"]
+const CARPET_LUT: Array[String] = ["100F24", "222034", "45283C"]
+
+static var _wood_desk_tiled_tex: ImageTexture = null
+static var _carpet_tiled_tex: ImageTexture = null
 
 var _theme: CBTableTheme = null
 var _board_pivot: Node3D = null
@@ -59,15 +67,17 @@ func ensure_visuals() -> void:
 	_frame_sprite.name = "FrameSprite3D"
 	_frame_sprite.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
 	_frame_sprite.position = Vector3(0.0, 0.0, 0.0)
-	_frame_sprite.pixel_size = 0.022
+	_frame_sprite.pixel_size = 0.011
+	_frame_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	_frame_sprite.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 	_board_pivot.add_child(_frame_sprite)
 
 	_cloth_sprite = Sprite3D.new()
 	_cloth_sprite.name = "ClothSprite3D"
-	_cloth_sprite.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+	_cloth_sprite.rotation_degrees = Vector3(-90.0, -2.0, 0.0)
 	_cloth_sprite.position = Vector3(0.0, 0.03, 0.0)
-	_cloth_sprite.pixel_size = 0.0205
+	_cloth_sprite.pixel_size = 0.009
+	_cloth_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	_cloth_sprite.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 	_board_pivot.add_child(_cloth_sprite)
 
@@ -107,13 +117,116 @@ func ensure_visuals() -> void:
 	_apply_theme_textures()
 
 
+static func _load_rgba8_image(path: String) -> Image:
+	if not ResourceLoader.exists(path):
+		return null
+	var tex: Texture2D = load(path) as Texture2D
+	if tex == null:
+		return null
+	var img: Image = tex.get_image()
+	if img == null or img.is_empty():
+		return null
+	if img.is_compressed():
+		img.decompress()
+	if img.get_format() != Image.FORMAT_RGBA8:
+		img.convert(Image.FORMAT_RGBA8)
+	return img
+
+
+static func _get_wood_desk_texture() -> ImageTexture:
+	if _wood_desk_tiled_tex != null:
+		return _wood_desk_tiled_tex
+	var src: Image = _load_rgba8_image(WOOD_DESK_TEX_PATH)
+	if src == null:
+		return null
+	var colors: Array[Color] = []
+	for hex_c: String in WOOD_DESK_LUT:
+		colors.append(Color(hex_c))
+	var tile := Image.create(src.get_width(), src.get_height(), false, Image.FORMAT_RGBA8)
+	for y: int in range(src.get_height()):
+		for x: int in range(src.get_width()):
+			var px: Color = src.get_pixel(x, y)
+			var idx: int = 0
+			if px.r >= 0.1941:
+				idx = 3
+			elif px.r >= 0.1451:
+				idx = 2
+			elif px.r >= 0.1137:
+				idx = 1
+			var mapped: Color = colors[idx]
+			mapped.a = px.a
+			tile.set_pixel(x, y, mapped)
+	var tw: int = tile.get_width() * TABLE_PIXEL_SCALE
+	var th: int = tile.get_height() * TABLE_PIXEL_SCALE
+	tile.resize(tw, th, Image.INTERPOLATE_NEAREST)
+	var cols: int = 10
+	var rows: int = 6
+	var out := Image.create(tw * cols, th * rows, false, Image.FORMAT_RGBA8)
+	var src_rect := Rect2i(0, 0, tw, th)
+	for ry: int in range(rows):
+		for cx: int in range(cols):
+			out.blit_rect(tile, src_rect, Vector2i(cx * tw, ry * th))
+	_wood_desk_tiled_tex = ImageTexture.create_from_image(out)
+	return _wood_desk_tiled_tex
+
+
+static func _get_carpet_texture() -> ImageTexture:
+	if _carpet_tiled_tex != null:
+		return _carpet_tiled_tex
+	var src: Image = _load_rgba8_image(CARPET_TEX_PATH)
+	if src == null or src.get_width() < 64:
+		return null
+	var colors: Array[Color] = []
+	for hex_c: String in CARPET_LUT:
+		colors.append(Color(hex_c))
+	var recolored := Image.create(src.get_width(), src.get_height(), false, Image.FORMAT_RGBA8)
+	for y: int in range(src.get_height()):
+		for x: int in range(src.get_width()):
+			var px: Color = src.get_pixel(x, y)
+			if px.a < 0.1:
+				recolored.set_pixel(x, y, Color(0.0, 0.0, 0.0, 0.0))
+				continue
+			var idx: int = 0
+			if px.r >= 0.1569:
+				idx = 2
+			elif px.r >= 0.0961:
+				idx = 1
+			var mapped: Color = colors[idx]
+			mapped.a = px.a
+			recolored.set_pixel(x, y, mapped)
+	var main_tile: Image = recolored.get_region(Rect2i(0, 0, 32, 32))
+	var right_edge: Image = recolored.get_region(Rect2i(32, 0, 32, 32))
+	var left_edge: Image = right_edge.duplicate() as Image
+	left_edge.flip_x()
+	var ts: int = 32 * TABLE_PIXEL_SCALE
+	main_tile.resize(ts, ts, Image.INTERPOLATE_NEAREST)
+	right_edge.resize(ts, ts, Image.INTERPOLATE_NEAREST)
+	left_edge.resize(ts, ts, Image.INTERPOLATE_NEAREST)
+	var cols: int = 8
+	var rows: int = 8
+	var out := Image.create(ts * cols, ts * rows, false, Image.FORMAT_RGBA8)
+	var src_rect := Rect2i(0, 0, ts, ts)
+	for ry: int in range(rows):
+		for cx: int in range(cols):
+			var stamp: Image = main_tile
+			if cx == 0:
+				stamp = left_edge
+			elif cx == cols - 1:
+				stamp = right_edge
+			out.blit_rect(stamp, src_rect, Vector2i(cx * ts, ry * ts))
+	_carpet_tiled_tex = ImageTexture.create_from_image(out)
+	return _carpet_tiled_tex
+
+
 func _apply_theme_textures() -> void:
 	if _theme == null:
 		return
 	if _frame_sprite != null:
-		_frame_sprite.texture = _theme.table_frame_tex if _theme.table_frame_tex != null else CBTableTheme.make_solid_texture(Vector2i(960, 560), _theme.frame_color)
+		var wood_tex: Texture2D = _theme.table_frame_tex if _theme.table_frame_tex != null else _get_wood_desk_texture()
+		_frame_sprite.texture = wood_tex if wood_tex != null else CBTableTheme.make_solid_texture(Vector2i(960, 560), _theme.frame_color)
 	if _cloth_sprite != null:
-		_cloth_sprite.texture = _theme.table_cloth_tex if _theme.table_cloth_tex != null else CBTableTheme.make_solid_texture(Vector2i(900, 500), _theme.cloth_color)
+		var carpet_tex: Texture2D = _theme.table_cloth_tex if _theme.table_cloth_tex != null else _get_carpet_texture()
+		_cloth_sprite.texture = carpet_tex if carpet_tex != null else CBTableTheme.make_solid_texture(Vector2i(900, 500), _theme.cloth_color)
 	if _torso_sprite != null:
 		_torso_sprite.texture = _theme.lich_torso_tex if _theme.lich_torso_tex != null else CBTableTheme.make_solid_texture(Vector2i(420, 320), _theme.lich_cloak_color)
 	if _head_sprite != null:

@@ -18,9 +18,24 @@ const CLASS_COLORS: Dictionary = {
 	CBTypes.ContractClass.TEMPERAMENT: Color("#41a6f6"),
 }
 
-const HAND_SIZE: Vector2 = Vector2(180.0, 320.0)
-const HAND_PIVOT_NORM: Vector2 = Vector2(0.5, 0.92)
+const HAND_SIZE: Vector2 = Vector2(128.0, 384.0)
+const HAND_PIVOT_NORM: Vector2 = Vector2(0.62, 0.90)
 const LOOK_ZONE_HEIGHT: float = 48.0
+const LICH_HAND_TEX_PATH: String = "res://assets/ui/lich_hand.png"
+const LICH_HAND_SHADER_PATH: String = "res://shaders/cb_lich_hand_2d.gdshader"
+const CONTRACT_CARD_TEX_PATH: String = "res://assets/ui/contract.png"
+const CONTRACT_TEAR_SHADER_PATH: String = "res://shaders/cb_contract_card.gdshader"
+const CONTRACT_CARD_PIXEL_SCALE: int = 3
+const CONTRACT_CARD_PALETTES: Array = [
+	["151515", "272727", "373737", "464545", "5A5958"],
+	["362630", "65494D", "915D67", "BB7D73", "F2C096"],
+	["2D2834", "5E4E60", "83648A", "B17DA6", "E5A3C0"],
+]
+
+static var _contract_card_variants: Array[ImageTexture] = []
+static var _contract_tear_shader: Shader = null
+static var _lich_hand_tex: Texture2D = null
+static var _lich_hand_shader: Shader = null
 
 var theme: CBTableTheme = null
 
@@ -273,7 +288,7 @@ func ensure_ui() -> void:
 	_tooltip_panel.name = "StsTooltip"
 	_tooltip_panel.visible = false
 	_tooltip_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_tooltip_panel.custom_minimum_size = Vector2(240.0, 0.0)
+	_tooltip_panel.custom_minimum_size = Vector2(480.0, 0.0)
 	_tooltip_panel.z_index = 25
 	var tt_style := StyleBoxFlat.new()
 	tt_style.bg_color = Color(0.08, 0.07, 0.12, 0.96)
@@ -327,6 +342,7 @@ func ensure_ui() -> void:
 	_hand_tex_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_hand_tex_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_hand_tex_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_hand_tex_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_hand_tex_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hand_rig.add_child(_hand_tex_rect)
 	_apply_hand_texture(false)
@@ -386,13 +402,37 @@ func ensure_ui() -> void:
 	_root.add_child(_poke_button)
 
 
+static func _get_lich_hand_tex() -> Texture2D:
+	if _lich_hand_tex == null and ResourceLoader.exists(LICH_HAND_TEX_PATH):
+		_lich_hand_tex = load(LICH_HAND_TEX_PATH) as Texture2D
+	return _lich_hand_tex
+
+
+static func _get_lich_hand_material() -> ShaderMaterial:
+	if _lich_hand_shader == null and ResourceLoader.exists(LICH_HAND_SHADER_PATH):
+		_lich_hand_shader = load(LICH_HAND_SHADER_PATH) as Shader
+	if _lich_hand_shader == null:
+		return null
+	var mat := ShaderMaterial.new()
+	mat.shader = _lich_hand_shader
+	mat.set_shader_parameter("u_white_glow_strength", 0.70)
+	mat.set_shader_parameter("u_pressed", 0.0)
+	return mat
+
+
 func _apply_hand_texture(pressed: bool) -> void:
 	if _hand_tex_rect == null or theme == null:
 		return
 	var tex: Texture2D = theme.hand_press_tex if pressed else theme.hand_point_tex
+	if tex == null:
+		tex = _get_lich_hand_tex()
 	if tex != null:
 		_hand_tex_rect.texture = tex
 		_hand_tex_rect.visible = true
+		if _hand_tex_rect.material == null:
+			_hand_tex_rect.material = _get_lich_hand_material()
+		if _hand_tex_rect.material is ShaderMaterial:
+			(_hand_tex_rect.material as ShaderMaterial).set_shader_parameter("u_pressed", 1.0 if pressed else 0.0)
 		if _hand_fallback_rect != null:
 			_hand_fallback_rect.visible = false
 		if _hand_sleeve_rect != null:
@@ -448,9 +488,19 @@ func show_cards(cards: Array[CBContractDef], table_mode: String, player_max_hp: 
 		card.custom_minimum_size = Vector2(card_w, card_h)
 		card.mouse_filter = Control.MOUSE_FILTER_STOP
 		var cls_col: Color = CLASS_COLORS.get(cdef.contract_class, Color("#a25ddc")) as Color
+		card.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		card.set_meta("card_idx", i)
 		card.set_meta("cls_color", cls_col)
 		card.set_meta("is_vow", cdef.tier == 0)
+		card.set_meta("palette_idx", i % CONTRACT_CARD_PALETTES.size())
+		var tear_seed: float = float(posmod(cdef.id.hash() + i * 37, 997)) * 0.37 + float(i) * 11.3
+		card.material = _create_contract_tear_material(Vector2(card_w, card_h), tear_seed)
+		var card_id: int = card.get_instance_id()
+		card.resized.connect(func() -> void:
+			var c: PanelContainer = instance_from_id(card_id) as PanelContainer
+			if c != null and is_instance_valid(c) and c.material is ShaderMaterial:
+				(c.material as ShaderMaterial).set_shader_parameter("u_card_size", c.size)
+		)
 		var hp_cost: int = cdef.hp_sacrifice_cost
 		var locked_sacrifice: bool = _current_max_hp - hp_cost < 1
 		card.set_meta("locked_sacrifice", locked_sacrifice)
@@ -676,7 +726,85 @@ func _clear_cards() -> void:
 	_card_defs.clear()
 
 
+static func _create_contract_tear_material(card_size: Vector2, seed_val: float) -> ShaderMaterial:
+	if _contract_tear_shader == null and ResourceLoader.exists(CONTRACT_TEAR_SHADER_PATH):
+		_contract_tear_shader = load(CONTRACT_TEAR_SHADER_PATH) as Shader
+	if _contract_tear_shader == null:
+		return null
+	var mat := ShaderMaterial.new()
+	mat.shader = _contract_tear_shader
+	mat.set_shader_parameter("u_card_size", card_size)
+	mat.set_shader_parameter("u_pixel_size", float(CONTRACT_CARD_PIXEL_SCALE))
+	mat.set_shader_parameter("u_seed", seed_val)
+	mat.set_shader_parameter("u_tear_strength", 1.0)
+	return mat
+
+
+static func _get_contract_card_variant(palette_idx: int) -> ImageTexture:
+	if _contract_card_variants.is_empty():
+		if not ResourceLoader.exists(CONTRACT_CARD_TEX_PATH):
+			return null
+		var src_tex: Texture2D = load(CONTRACT_CARD_TEX_PATH) as Texture2D
+		if src_tex == null:
+			return null
+		var src_img: Image = src_tex.get_image()
+		if src_img == null or src_img.is_empty():
+			return null
+		if src_img.is_compressed():
+			src_img.decompress()
+		if src_img.get_format() != Image.FORMAT_RGBA8:
+			src_img.convert(Image.FORMAT_RGBA8)
+		var w: int = src_img.get_width()
+		var h: int = src_img.get_height()
+		for pal_var: Variant in CONTRACT_CARD_PALETTES:
+			var pal: Array = pal_var as Array
+			var colors: Array[Color] = []
+			for c_hex: Variant in pal:
+				colors.append(Color(String(c_hex)))
+			var out_img: Image = Image.create(w, h, false, Image.FORMAT_RGBA8)
+			for y: int in range(h):
+				for x: int in range(w):
+					var px: Color = src_img.get_pixel(x, y)
+					var r: float = px.r
+					var idx: int = 0
+					if r >= 0.6804:
+						idx = 4
+					elif r >= 0.5157:
+						idx = 3
+					elif r >= 0.3882:
+						idx = 2
+					elif r >= 0.2510:
+						idx = 1
+					var mapped: Color = colors[idx]
+					mapped.a = px.a
+					out_img.set_pixel(x, y, mapped)
+			out_img.resize(w * CONTRACT_CARD_PIXEL_SCALE, h * CONTRACT_CARD_PIXEL_SCALE, Image.INTERPOLATE_NEAREST)
+			_contract_card_variants.append(ImageTexture.create_from_image(out_img))
+	if _contract_card_variants.is_empty():
+		return null
+	return _contract_card_variants[posmod(palette_idx, _contract_card_variants.size())]
+
+
 func _apply_card_style(card: PanelContainer, cls_col: Color, hovered: bool) -> void:
+	var variant_tex: ImageTexture = _get_contract_card_variant(int(card.get_meta("palette_idx", 0)))
+	if variant_tex != null:
+		var sb := StyleBoxTexture.new()
+		sb.texture = variant_tex
+		var m: float = 10.0 * float(CONTRACT_CARD_PIXEL_SCALE)
+		sb.texture_margin_left = m
+		sb.texture_margin_right = m
+		sb.texture_margin_top = m
+		sb.texture_margin_bottom = m
+		sb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+		sb.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+		sb.content_margin_left = 20.0
+		sb.content_margin_right = 20.0
+		sb.content_margin_top = 18.0
+		sb.content_margin_bottom = 18.0
+		sb.modulate_color = Color(1.12, 1.12, 1.12, 1.0) if hovered else Color(1.0, 1.0, 1.0, 1.0)
+		card.add_theme_stylebox_override("panel", sb)
+		card.position.y = -10.0 if hovered else 0.0
+		return
 	var is_vow: bool = bool(card.get_meta("is_vow", false))
 	var bg_tex: Texture2D = null
 	if theme != null:
