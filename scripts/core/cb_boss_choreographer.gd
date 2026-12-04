@@ -48,7 +48,6 @@ static func setup_phase(state: CBWorldState, phase: int) -> Array[CBTypes.TurnEv
 	state.boss_active_telegraphs.clear()
 	state.pending_lich_move = null
 	state.queued_lich_moves.clear()
-	state.primed_blasts.clear()
 	state.torn_cells.clear()
 	state.clear_chasm()
 	state.has_active_goal = false
@@ -180,8 +179,7 @@ static func on_avatar_struck(state: CBWorldState, events: Array[CBTypes.TurnEven
 static func execute_boss_move(
 	state: CBWorldState,
 	mv: CBTypes.PendingLichMove,
-	events: Array[CBTypes.TurnEvent],
-	newly_primed_blasts: Dictionary
+	events: Array[CBTypes.TurnEvent]
 ) -> bool:
 	if mv == null:
 		return false
@@ -248,7 +246,6 @@ static func execute_boss_move(
 			for cell: Vector2i in mv.preview_cells:
 				if state.grid.has(cell):
 					state.grid.erase(cell)
-					state.primed_blasts.erase(cell)
 					state.torn_cells[cell] = true
 					torn_list.append(cell)
 				var en_t: CBTypes.EnemyState = state.get_enemy_at(cell)
@@ -287,9 +284,9 @@ static func execute_boss_move(
 			return _execute_stone_barrage(state, mv, events)
 		CBTypes.LichMove.SYMMETRY_SHIFT:
 			var shifted_ids: Dictionary = {}
-			return CBTurnResolver._execute_shift_row(state, mv, CBPacingProfile.create_on_game(), events, shifted_ids, newly_primed_blasts, true)
-		CBTypes.LichMove.SWAP_BLOCKS, CBTypes.LichMove.PUSH_TREE, CBTypes.LichMove.SUMMON_RARE_ENEMY, CBTypes.LichMove.SHIFT_ROW, CBTypes.LichMove.TEAR_ARENA, CBTypes.LichMove.COMPRESS_ARENA, CBTypes.LichMove.SPLIT_TEAR, CBTypes.LichMove.PLACE_TRAP, CBTypes.LichMove.COMPLEX_TRAP:
-			return CBTurnResolver._execute_lich_move(state, mv, CBPacingProfile.create_on_game(), events, null, newly_primed_blasts)
+			return CBTurnResolver._execute_shift_row(state, mv, CBPacingProfile.create_on_game(), events, shifted_ids, true)
+		CBTypes.LichMove.SWAP_BLOCKS, CBTypes.LichMove.PUSH_TREE, CBTypes.LichMove.SUMMON_RARE_ENEMY, CBTypes.LichMove.SHIFT_ROW, CBTypes.LichMove.TEAR_ARENA, CBTypes.LichMove.COMPRESS_ARENA, CBTypes.LichMove.SPLIT_TEAR, CBTypes.LichMove.PLACE_TRAP:
+			return CBTurnResolver._execute_lich_move(state, mv, CBPacingProfile.create_on_game(), events, null)
 	return false
 
 
@@ -455,7 +452,7 @@ static func _queue_morph(state: CBWorldState, mask_name: String, cd: int, events
 
 
 static func _queue_trap(state: CBWorldState, cell: Vector2i, cd: int, events: Array[CBTypes.TurnEvent]) -> void:
-	var mv := CBTypes.PendingLichMove.new(CBTypes.LichMove.COMPLEX_TRAP, CBTypes.CauseId.CAUSE_BOSS_PHASE, cell, cell, Vector2i.ZERO, [cell])
+	var mv := CBTypes.PendingLichMove.new(CBTypes.LichMove.PLACE_TRAP, CBTypes.CauseId.CAUSE_BOSS_PHASE, cell, cell, Vector2i.ZERO, [cell])
 	mv.countdown = cd
 	state.boss_active_telegraphs.append(mv)
 	events.append(CBTypes.TurnEvent.new(CBTypes.EventType.LICH_TELEGRAPHED, cell, cell, Vector2i.ZERO, -1, CBTypes.CauseId.CAUSE_BOSS_PHASE))

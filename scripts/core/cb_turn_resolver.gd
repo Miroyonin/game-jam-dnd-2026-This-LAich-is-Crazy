@@ -23,7 +23,6 @@ static func resolve_move(
 		pacing,
 		tutorial,
 		p_res["events"] as Array[CBTypes.TurnEvent],
-		p_res["newly_primed_blasts"] as Dictionary,
 		bool(p_res["new_dangerous_telegraph"]),
 		scenario
 	)
@@ -39,7 +38,6 @@ static func step_player(
 	var new_dangerous_telegraph: bool = false
 	var target: Vector2i = state.player_pos + dir
 	var player_stayed_for_tick: bool = false
-	var newly_primed_blasts: Dictionary = {}
 
 	# Phase 1: Player step validation (Move-Only: WALL/void/arbitrary TREE do NOT tick; active SWAP target & 0-exit softlock DO tick)
 	if not state.grid.has(target) or state.get_tile(target) == int(CBTypes.TileType.WALL):
@@ -54,7 +52,6 @@ static func step_player(
 				"valid_turn": false,
 				"events": events,
 				"transition": "",
-				"newly_primed_blasts": newly_primed_blasts,
 				"new_dangerous_telegraph": false,
 			}
 		player_stayed_for_tick = true
@@ -82,7 +79,6 @@ static func step_player(
 				"valid_turn": false,
 				"events": events,
 				"transition": "",
-				"newly_primed_blasts": newly_primed_blasts,
 				"new_dangerous_telegraph": false,
 			}
 		player_stayed_for_tick = true
@@ -102,7 +98,6 @@ static func step_player(
 					"valid_turn": true,
 					"events": events,
 					"transition": "",
-					"newly_primed_blasts": newly_primed_blasts,
 					"new_dangerous_telegraph": false,
 				}
 			enemy_at_target.hp -= 1 + state.rules.player_damage_bonus
@@ -139,19 +134,15 @@ static func step_player(
 						"valid_turn": true,
 						"events": events,
 						"transition": boss_tr,
-						"newly_primed_blasts": newly_primed_blasts,
 						"new_dangerous_telegraph": false,
 						"skip_world_step": true,
 					}
-				if state.stage == CBTypes.Stage.TUTORIAL and tutorial != null:
-					tutorial.on_enemy_killed(state, events)
-				var post_kill_transition: String = _handle_tile_triggers(state, target, pacing, events, tutorial, newly_primed_blasts)
+				var post_kill_transition: String = _handle_tile_triggers(state, target, pacing, events, tutorial)
 				if post_kill_transition != "":
 					return {
 						"valid_turn": true,
 						"events": events,
 						"transition": post_kill_transition,
-						"newly_primed_blasts": newly_primed_blasts,
 						"new_dangerous_telegraph": false,
 					}
 		else:
@@ -196,10 +187,7 @@ static func step_player(
 						CBLichTaunts.get_special("SWAP_BLOCKED"),
 						{"was_cd1": was_cd1_sw}
 					))
-			elif state.pending_lich_move != null and (
-				state.pending_lich_move.move == CBTypes.LichMove.PLACE_TRAP
-				or state.pending_lich_move.move == CBTypes.LichMove.COMPLEX_TRAP
-			):
+			elif state.pending_lich_move != null and state.pending_lich_move.move == CBTypes.LichMove.PLACE_TRAP:
 				if state.pending_lich_move.target_a == target:
 					var was_cd1_tr: bool = state.pending_lich_move.countdown <= 1
 					state.pending_lich_move = null
@@ -214,23 +202,19 @@ static func step_player(
 						{"was_cd1": was_cd1_tr}
 					))
 
-			var step_transition: String = _handle_tile_triggers(state, target, pacing, events, tutorial, newly_primed_blasts)
+			var step_transition: String = _handle_tile_triggers(state, target, pacing, events, tutorial)
 			if step_transition != "":
 				return {
 					"valid_turn": true,
 					"events": events,
 					"transition": step_transition,
-					"newly_primed_blasts": newly_primed_blasts,
 					"new_dangerous_telegraph": false,
 				}
-			if state.stage == CBTypes.Stage.TUTORIAL and tutorial != null:
-				tutorial.on_player_moved(state, events)
 
 	return {
 		"valid_turn": true,
 		"events": events,
 		"transition": "",
-		"newly_primed_blasts": newly_primed_blasts,
 		"new_dangerous_telegraph": new_dangerous_telegraph,
 	}
 
@@ -240,7 +224,6 @@ static func step_world(
 	pacing: CBPacingProfile,
 	tutorial: CBTutorialScript,
 	player_events: Array[CBTypes.TurnEvent] = [],
-	newly_primed_blasts: Dictionary = {},
 	initial_new_danger: bool = false,
 	scenario: CBTransitionScenario = null
 ) -> Dictionary:
@@ -270,16 +253,16 @@ static func step_world(
 			str(tect_mv.target_b),
 		])
 		if tect_mv.move == CBTypes.LichMove.SHIFT_ROW:
-			if _execute_shift_row(state, tect_mv, pacing, events, shifted_enemy_ids, newly_primed_blasts):
+			if _execute_shift_row(state, tect_mv, pacing, events, shifted_enemy_ids):
 				new_dangerous_telegraph = true
 		elif tect_mv.move == CBTypes.LichMove.SPLIT_TEAR:
-			if _execute_split_tear(state, tect_mv, pacing, events, shifted_enemy_ids, newly_primed_blasts):
+			if _execute_split_tear(state, tect_mv, pacing, events, shifted_enemy_ids):
 				new_dangerous_telegraph = true
 		elif tect_mv.move == CBTypes.LichMove.COMPOSITE_ACT:
-			if _execute_composite_act(state, tect_mv, pacing, events, tutorial, shifted_enemy_ids, newly_primed_blasts):
+			if _execute_composite_act(state, tect_mv, pacing, events, tutorial, shifted_enemy_ids):
 				new_dangerous_telegraph = true
 		else:
-			_execute_compress_arena(state, tect_mv, pacing, events, shifted_enemy_ids, newly_primed_blasts)
+			_execute_compress_arena(state, tect_mv, pacing, events, shifted_enemy_ids)
 		if scenario != null and scenario.fall_completes_scenario and (state.player_hp < hp_before_tect or not state.grid.has(state.player_pos)):
 			scenario_collapse_transition = _intercept_collapse_fall(state, events, ev_count_before_tect, hp_before_tect, grid_before_tect)
 		if not state.queued_lich_moves.is_empty():
@@ -336,7 +319,7 @@ static func step_world(
 							break
 						var ff_c: CBTypes.EnemyState = state.get_enemy_at(step_cell)
 						if ff_c != null and ff_c.id != enemy.id:
-							var ff_c_res: Dictionary = _apply_enemy_friendly_fire(state, enemy, ff_c, charge_dir, newly_primed_blasts, events)
+							var ff_c_res: Dictionary = _apply_enemy_friendly_fire(state, enemy, ff_c, charge_dir, events)
 							if bool(ff_c_res["new_danger"]):
 								new_dangerous_telegraph = true
 							if not bool(ff_c_res["cell_freed"]):
@@ -363,7 +346,7 @@ static func step_world(
 								charge_dir,
 								enemy.id
 							))
-						var charge_trap: Dictionary = _trigger_enemy_tile_traps(state, enemy, newly_primed_blasts, events)
+						var charge_trap: Dictionary = _trigger_enemy_tile_traps(state, enemy, events)
 						if bool(charge_trap["new_danger"]):
 							new_dangerous_telegraph = true
 						if bool(charge_trap["hit"]):
@@ -400,7 +383,7 @@ static func step_world(
 						var ff_l: CBTypes.EnemyState = state.get_enemy_at(land_pos)
 						if ff_l != null and ff_l.id != enemy.id:
 							var kb_l: Vector2i = _calc_knockback_dir(enemy.pos, land_pos)
-							var ff_l_res: Dictionary = _apply_enemy_friendly_fire(state, enemy, ff_l, kb_l, newly_primed_blasts, events)
+							var ff_l_res: Dictionary = _apply_enemy_friendly_fire(state, enemy, ff_l, kb_l, events)
 							if bool(ff_l_res["new_danger"]):
 								new_dangerous_telegraph = true
 						if state.is_cell_free_for_actor(land_pos):
@@ -424,7 +407,7 @@ static func step_world(
 									ldir,
 									enemy.id
 								))
-							var leap_trap: Dictionary = _trigger_enemy_tile_traps(state, enemy, newly_primed_blasts, events)
+							var leap_trap: Dictionary = _trigger_enemy_tile_traps(state, enemy, events)
 							if bool(leap_trap["new_danger"]):
 								new_dangerous_telegraph = true
 				elif enemy.archetype == CBTypes.EnemyArchetype.SENTINEL:
@@ -448,13 +431,10 @@ static func step_world(
 							))
 						elif state.grid.has(cc) and state.get_tile(cc) == int(CBTypes.TileType.TREE):
 							_destroy_obstacle_at(state, cc, cc - enemy.pos, enemy.id, events)
-						elif state.grid.has(cc) and state.get_tile(cc) == int(CBTypes.TileType.BLAST_TRAP):
-							if _prime_blast_trap_at(state, cc, 1, newly_primed_blasts, events):
-								new_dangerous_telegraph = true
 						else:
 							var ff_s: CBTypes.EnemyState = state.get_enemy_at(cc)
 							if ff_s != null and ff_s.id != enemy.id:
-								var ff_s_res: Dictionary = _apply_enemy_friendly_fire(state, enemy, ff_s, cc - enemy.pos, newly_primed_blasts, events)
+								var ff_s_res: Dictionary = _apply_enemy_friendly_fire(state, enemy, ff_s, cc - enemy.pos, events)
 								if bool(ff_s_res["new_danger"]):
 									new_dangerous_telegraph = true
 					if not hit_player_cleave and state.is_cell_free_for_actor(strike_target):
@@ -478,7 +458,7 @@ static func step_world(
 								strike_target - old_s_pos,
 								enemy.id
 							))
-						var sent_trap: Dictionary = _trigger_enemy_tile_traps(state, enemy, newly_primed_blasts, events)
+						var sent_trap: Dictionary = _trigger_enemy_tile_traps(state, enemy, events)
 						if bool(sent_trap["new_danger"]):
 							new_dangerous_telegraph = true
 				else:
@@ -501,7 +481,7 @@ static func step_world(
 					else:
 						var ff_st: CBTypes.EnemyState = state.get_enemy_at(strike_pos)
 						if ff_st != null and ff_st.id != enemy.id:
-							var ff_st_res: Dictionary = _apply_enemy_friendly_fire(state, enemy, ff_st, strike_pos - enemy.pos, newly_primed_blasts, events)
+							var ff_st_res: Dictionary = _apply_enemy_friendly_fire(state, enemy, ff_st, strike_pos - enemy.pos, events)
 							if bool(ff_st_res["new_danger"]):
 								new_dangerous_telegraph = true
 						if state.is_cell_free_for_actor(strike_pos):
@@ -525,7 +505,7 @@ static func step_world(
 									strike_pos - old_e_pos,
 									enemy.id
 								))
-							var st_trap: Dictionary = _trigger_enemy_tile_traps(state, enemy, newly_primed_blasts, events)
+							var st_trap: Dictionary = _trigger_enemy_tile_traps(state, enemy, events)
 							if bool(st_trap["new_danger"]):
 								new_dangerous_telegraph = true
 			else:
@@ -564,7 +544,7 @@ static func step_world(
 								"",
 								{"lunge": false}
 							))
-							var ch_step_trap: Dictionary = _trigger_enemy_tile_traps(state, enemy, newly_primed_blasts, events)
+							var ch_step_trap: Dictionary = _trigger_enemy_tile_traps(state, enemy, events)
 							if bool(ch_step_trap["new_danger"]):
 								new_dangerous_telegraph = true
 				elif enemy.archetype == CBTypes.EnemyArchetype.LEAPER:
@@ -602,7 +582,7 @@ static func step_world(
 								"",
 								{"lunge": false}
 							))
-							var lp_step_trap: Dictionary = _trigger_enemy_tile_traps(state, enemy, newly_primed_blasts, events)
+							var lp_step_trap: Dictionary = _trigger_enemy_tile_traps(state, enemy, events)
 							if bool(lp_step_trap["new_danger"]):
 								new_dangerous_telegraph = true
 				elif enemy.archetype == CBTypes.EnemyArchetype.SENTINEL:
@@ -653,7 +633,7 @@ static func step_world(
 								"",
 								{"lunge": false}
 							))
-							var se_step_trap: Dictionary = _trigger_enemy_tile_traps(state, enemy, newly_primed_blasts, events)
+							var se_step_trap: Dictionary = _trigger_enemy_tile_traps(state, enemy, events)
 							if bool(se_step_trap["new_danger"]):
 								new_dangerous_telegraph = true
 				else:
@@ -694,7 +674,7 @@ static func step_world(
 								"",
 								{"lunge": false}
 							))
-							var st_step_trap: Dictionary = _trigger_enemy_tile_traps(state, enemy, newly_primed_blasts, events)
+							var st_step_trap: Dictionary = _trigger_enemy_tile_traps(state, enemy, events)
 							if bool(st_step_trap["new_danger"]):
 								new_dangerous_telegraph = true
 
@@ -702,11 +682,6 @@ static func step_world(
 		for ei_prune: int in range(state.enemies.size() - 1, -1, -1):
 			if state.enemies[ei_prune].hp <= 0:
 				state.enemies.remove_at(ei_prune)
-
-	# Phase 2.5: Primed BLAST_TRAP tick & chain detonation
-	if state.player_hp > 0 and not state.primed_blasts.is_empty():
-		if _resolve_primed_blasts(state, newly_primed_blasts, events):
-			new_dangerous_telegraph = true
 
 	# Phase 2.5: v1.12.0 jam hazards (Incubator countdown & Ricochet jump)
 	if state.player_hp > 0 and state.stage == CBTypes.Stage.ON_GAME:
@@ -721,7 +696,7 @@ static func step_world(
 		var remaining_boss_tels: Array[CBTypes.PendingLichMove] = []
 		for bmv: CBTypes.PendingLichMove in state.boss_active_telegraphs:
 			if bmv.countdown <= 1:
-				if CBBossChoreographer.execute_boss_move(state, bmv, events, newly_primed_blasts):
+				if CBBossChoreographer.execute_boss_move(state, bmv, events):
 					new_dangerous_telegraph = true
 			else:
 				bmv.countdown -= 1
@@ -751,7 +726,7 @@ static func step_world(
 					str(mv.target_a),
 					str(mv.target_b),
 				])
-				if _execute_lich_move(state, mv, pacing, events, tutorial, newly_primed_blasts):
+				if _execute_lich_move(state, mv, pacing, events, tutorial):
 					new_dangerous_telegraph = true
 				if scenario != null and scenario.fall_completes_scenario and (state.player_hp < hp_before_p3 or not state.grid.has(state.player_pos)):
 					scenario_collapse_transition = _intercept_collapse_fall(state, events, ev_count_before_p3, hp_before_p3, grid_before_p3)
@@ -791,6 +766,10 @@ static func step_world(
 			"new_dangerous_telegraph": false,
 		}
 
+	# Tutorial reaction hook: single semantic channel before planning the next Lich move
+	if state.player_hp > 0 and state.stage == CBTypes.Stage.TUTORIAL and tutorial != null:
+		tutorial.on_turn_events(state, events)
+
 	# Phase 4: Plan next Lich move (only if player is alive)
 	if state.player_hp > 0:
 		if state.stage == CBTypes.Stage.ON_GAME:
@@ -808,7 +787,8 @@ static func step_world(
 					next_tut_mv.dir,
 					-1,
 					next_tut_mv.cause_id,
-					tutorial.get_taunt_for_telegraph(state, next_tut_mv)
+					tutorial.get_taunt_for_telegraph(state, next_tut_mv),
+					tutorial.get_telegraph_outcome_extra(state, next_tut_mv)
 				))
 		elif state.stage == CBTypes.Stage.BOSS_FIGHT:
 			if CBBossChoreographer.advance_turn(state, events):
@@ -1061,8 +1041,7 @@ static func _handle_tile_triggers(
 	pos: Vector2i,
 	pacing: CBPacingProfile,
 	events: Array[CBTypes.TurnEvent],
-	tutorial: CBTutorialScript,
-	newly_primed_blasts: Dictionary = {}
+	_tutorial: CBTutorialScript
 ) -> String:
 	var tile: int = state.get_tile(pos)
 	match tile:
@@ -1076,8 +1055,6 @@ static func _handle_tile_triggers(
 			return "NEXT_ROUND"
 		CBTypes.TileType.TUTORIAL_BEACON:
 			events.append(CBTypes.TurnEvent.new(CBTypes.EventType.BEACON_CLAIMED, pos, pos))
-			if tutorial != null:
-				tutorial.on_beacon_claimed(state, events)
 		CBTypes.TileType.BOSS_BEACON:
 			state.set_tile(pos, int(CBTypes.TileType.FLOOR))
 			state.player_hp = mini(state.player_max_hp, state.player_hp + 1)
@@ -1159,8 +1136,6 @@ static func _handle_tile_triggers(
 				pos,
 				pos
 			))
-		CBTypes.TileType.BLAST_TRAP:
-			_prime_blast_trap_at(state, pos, 2, newly_primed_blasts, events)
 	return ""
 
 
@@ -1200,167 +1175,16 @@ static func _destroy_obstacle_at(
 	return true
 
 
-static func _prime_blast_trap_at(
-	state: CBWorldState,
-	pos: Vector2i,
-	fuse: int,
-	newly_primed: Dictionary,
-	events: Array[CBTypes.TurnEvent]
-) -> bool:
-	if not state.grid.has(pos) or state.get_tile(pos) != int(CBTypes.TileType.BLAST_TRAP):
-		return false
-	if state.primed_blasts.has(pos):
-		return false
-	state.primed_blasts[pos] = fuse
-	newly_primed[pos] = true
-	events.append(CBTypes.TurnEvent.new(
-		CBTypes.EventType.BLAST_TRAP_PRIMED,
-		pos,
-		pos,
-		Vector2i.ZERO,
-		-1,
-		CBTypes.CauseId.NONE,
-		"",
-		{"fuse": fuse}
-	))
-	return fuse <= 1
-
-
 static func _trigger_enemy_tile_traps(
 	state: CBWorldState,
 	enemy: CBTypes.EnemyState,
-	newly_primed: Dictionary,
 	events: Array[CBTypes.TurnEvent]
 ) -> Dictionary:
 	var tile_val: int = state.get_tile(enemy.pos)
 	if tile_val == int(CBTypes.TileType.SPIKE_TRAP):
 		var hit_spike: bool = _trigger_spike_trap_on_enemy(state, enemy, events)
 		return {"hit": hit_spike, "new_danger": false}
-	if tile_val == int(CBTypes.TileType.BLAST_TRAP):
-		var danger_armed: bool = _prime_blast_trap_at(state, enemy.pos, 1, newly_primed, events)
-		return {"hit": false, "new_danger": danger_armed}
 	return {"hit": false, "new_danger": false}
-
-
-static func _resolve_primed_blasts(
-	state: CBWorldState,
-	newly_primed: Dictionary,
-	events: Array[CBTypes.TurnEvent]
-) -> bool:
-	var became_danger: bool = false
-	var detonate_queue: Array[Vector2i] = []
-	var primed_keys: Array[Variant] = state.primed_blasts.keys()
-	for key: Variant in primed_keys:
-		var pos: Vector2i = key as Vector2i
-		if not state.grid.has(pos):
-			state.primed_blasts.erase(pos)
-			continue
-		if newly_primed.has(pos):
-			continue
-		var fuse: int = int(state.primed_blasts[pos]) - 1
-		if fuse <= 0:
-			detonate_queue.append(pos)
-		else:
-			state.primed_blasts[pos] = fuse
-			if fuse == 1:
-				became_danger = true
-
-	var detonated_set: Dictionary = {}
-	var player_hit_by_blast: bool = false
-	var close_call_done: bool = false
-	var q_head: int = 0
-	while q_head < detonate_queue.size():
-		var center: Vector2i = detonate_queue[q_head]
-		q_head += 1
-		if detonated_set.has(center):
-			continue
-		detonated_set[center] = true
-		state.primed_blasts.erase(center)
-		if state.grid.has(center) and state.get_tile(center) == int(CBTypes.TileType.BLAST_TRAP):
-			state.set_tile(center, int(CBTypes.TileType.FLOOR))
-
-		var blast_cells: Array[Vector2i] = []
-		if state.grid.has(center):
-			blast_cells.append(center)
-		for bd: Vector2i in CBTypes.DIRS:
-			var bn: Vector2i = center + bd
-			if state.grid.has(bn):
-				blast_cells.append(bn)
-
-		events.append(CBTypes.TurnEvent.new(
-			CBTypes.EventType.BLAST_DETONATED,
-			center,
-			center,
-			Vector2i.ZERO,
-			-1,
-			CBTypes.CauseId.CAUSE_COMPLEX_TRAP,
-			"",
-			{"cells": blast_cells}
-		))
-
-		for bc: Vector2i in blast_cells:
-			if bc == state.player_pos and not player_hit_by_blast:
-				player_hit_by_blast = true
-				state.player_hp -= 1
-				events.append(CBTypes.TurnEvent.new(
-					CBTypes.EventType.PLAYER_DAMAGED,
-					bc,
-					bc,
-					bc - center,
-					-1,
-					CBTypes.CauseId.CAUSE_COMPLEX_TRAP
-				))
-			var hit_en: CBTypes.EnemyState = state.get_enemy_at(bc)
-			if hit_en != null:
-				hit_en.hp -= 1
-				events.append(CBTypes.TurnEvent.new(
-					CBTypes.EventType.ENEMY_HIT,
-					bc,
-					bc,
-					bc - center,
-					hit_en.id,
-					CBTypes.CauseId.CAUSE_COMPLEX_TRAP,
-					CBLichTaunts.get_special("BLAST_HIT_ENEMY"),
-					{"hp": hit_en.hp, "max_hp": hit_en.max_hp}
-				))
-				if hit_en.hp <= 0:
-					state.remove_enemy(hit_en)
-					events.append(CBTypes.TurnEvent.new(
-						CBTypes.EventType.ENEMY_KILLED,
-						bc,
-						bc,
-						bc - center,
-						hit_en.id
-					))
-			if state.grid.has(bc) and state.get_tile(bc) == int(CBTypes.TileType.TREE):
-				_destroy_obstacle_at(state, bc, bc - center, -1, events)
-			if bc != center and state.grid.has(bc):
-				var bc_tile: int = state.get_tile(bc)
-				if bc_tile == int(CBTypes.TileType.BLAST_TRAP) and not detonated_set.has(bc) and not detonate_queue.has(bc):
-					detonate_queue.append(bc)
-				elif bc_tile == int(CBTypes.TileType.SPIKE_TRAP):
-					state.set_tile(bc, int(CBTypes.TileType.FLOOR))
-					events.append(CBTypes.TurnEvent.new(
-						CBTypes.EventType.TRAP_TRIGGERED,
-						bc,
-						bc,
-						bc - center
-					))
-			if (
-				not player_hit_by_blast
-				and not close_call_done
-				and bc == state.prev_player_pos
-				and state.prev_player_pos != state.player_pos
-			):
-				close_call_done = true
-				events.append(CBTypes.TurnEvent.new(
-					CBTypes.EventType.CLOSE_CALL,
-					bc,
-					bc,
-					bc - center
-				))
-
-	return became_danger
 
 
 static func _trigger_spike_trap_on_enemy(
@@ -1404,7 +1228,6 @@ static func _apply_enemy_friendly_fire(
 	attacker: CBTypes.EnemyState,
 	victim: CBTypes.EnemyState,
 	kb_dir: Vector2i,
-	newly_primed_blasts: Dictionary,
 	events: Array[CBTypes.TurnEvent]
 ) -> Dictionary:
 	var dmg: int = state.rules.friendly_fire_damage
@@ -1451,7 +1274,7 @@ static func _apply_enemy_friendly_fire(
 				"",
 				{"knockback": true}
 			))
-			var kb_trap: Dictionary = _trigger_enemy_tile_traps(state, victim, newly_primed_blasts, events)
+			var kb_trap: Dictionary = _trigger_enemy_tile_traps(state, victim, events)
 			if bool(kb_trap["new_danger"]):
 				new_danger = true
 			if victim.hp <= 0:
@@ -1614,8 +1437,7 @@ static func _execute_lich_move(
 	mv: CBTypes.PendingLichMove,
 	pacing: CBPacingProfile,
 	events: Array[CBTypes.TurnEvent],
-	tutorial: CBTutorialScript,
-	newly_primed_blasts: Dictionary = {}
+	tutorial: CBTutorialScript
 ) -> bool:
 	var new_danger: bool = false
 	match mv.move:
@@ -1670,24 +1492,6 @@ static func _execute_lich_move(
 				var tb: int = state.get_tile(mv.target_b)
 				state.set_tile(mv.target_a, tb)
 				state.set_tile(mv.target_b, ta)
-				var has_blast_a: bool = state.primed_blasts.has(mv.target_a)
-				var has_blast_b: bool = state.primed_blasts.has(mv.target_b)
-				var timer_a: int = int(state.primed_blasts.get(mv.target_a, 0))
-				var timer_b: int = int(state.primed_blasts.get(mv.target_b, 0))
-				var new_a: bool = newly_primed_blasts.has(mv.target_a)
-				var new_b: bool = newly_primed_blasts.has(mv.target_b)
-				state.primed_blasts.erase(mv.target_a)
-				state.primed_blasts.erase(mv.target_b)
-				newly_primed_blasts.erase(mv.target_a)
-				newly_primed_blasts.erase(mv.target_b)
-				if has_blast_a and ta == int(CBTypes.TileType.BLAST_TRAP):
-					state.primed_blasts[mv.target_b] = timer_a
-					if new_a:
-						newly_primed_blasts[mv.target_b] = true
-				if has_blast_b and tb == int(CBTypes.TileType.BLAST_TRAP):
-					state.primed_blasts[mv.target_a] = timer_b
-					if new_b:
-						newly_primed_blasts[mv.target_a] = true
 				state.has_last_swap = true
 				state.last_swap_a = mv.target_a
 				state.last_swap_b = mv.target_b
@@ -1766,9 +1570,6 @@ static func _execute_lich_move(
 							-1,
 							mv.cause_id
 						))
-					elif state.get_tile(nxt) == int(CBTypes.TileType.BLAST_TRAP):
-						if _prime_blast_trap_at(state, nxt, 1, newly_primed_blasts, events):
-							new_danger = true
 					if nxt == state.prev_player_pos:
 						passed_prev = true
 					cur = nxt
@@ -1834,8 +1635,7 @@ static func _execute_lich_move(
 					mv.cause_id
 				))
 				CBContractEffects.try_double_spawn_split(state, mv.target_a, arch, events)
-		CBTypes.LichMove.PLACE_TRAP, CBTypes.LichMove.COMPLEX_TRAP:
-			var is_blast_trap: bool = (String(mv.params.get("trap_kind", "BLAST" if mv.move == CBTypes.LichMove.COMPLEX_TRAP else "SPIKE")) == "BLAST")
+		CBTypes.LichMove.PLACE_TRAP:
 			if mv.target_a == state.player_pos:
 				events.append(CBTypes.TurnEvent.new(
 					CBTypes.EventType.TRAP_BLOCKED,
@@ -1847,30 +1647,15 @@ static func _execute_lich_move(
 					CBLichTaunts.get_special("TRAP_BLOCKED")
 				))
 			elif state.grid.has(mv.target_a) and state.get_tile(mv.target_a) == int(CBTypes.TileType.FLOOR) and state.get_enemy_at(mv.target_a) == null:
-				if is_blast_trap:
-					state.set_tile(mv.target_a, int(CBTypes.TileType.BLAST_TRAP))
-					events.append(CBTypes.TurnEvent.new(
-						CBTypes.EventType.BLAST_TRAP_PLACED,
-						mv.target_a,
-						mv.target_a,
-						Vector2i.ZERO,
-						-1,
-						mv.cause_id
-					))
-					if bool(mv.params.get("primed", false)):
-						var t_fuse: int = maxi(1, int(mv.params.get("fuse", 2)))
-						if _prime_blast_trap_at(state, mv.target_a, t_fuse, newly_primed_blasts, events):
-							new_danger = true
-				else:
-					state.set_tile(mv.target_a, int(CBTypes.TileType.SPIKE_TRAP))
-					events.append(CBTypes.TurnEvent.new(
-						CBTypes.EventType.TRAP_PLACED,
-						mv.target_a,
-						mv.target_a,
-						Vector2i.ZERO,
-						-1,
-						mv.cause_id
-					))
+				state.set_tile(mv.target_a, int(CBTypes.TileType.SPIKE_TRAP))
+				events.append(CBTypes.TurnEvent.new(
+					CBTypes.EventType.TRAP_PLACED,
+					mv.target_a,
+					mv.target_a,
+					Vector2i.ZERO,
+					-1,
+					mv.cause_id
+				))
 		CBTypes.LichMove.TEAR_ARENA:
 			if bool(mv.params.get("ignore_connectivity", false)) or CBLichCausality.is_move_connectivity_safe(state, mv):
 				var torn_now: Array[Vector2i] = mv.preview_cells.duplicate()
@@ -1886,8 +1671,6 @@ static func _execute_lich_move(
 							-1,
 							mv.cause_id
 						))
-					state.primed_blasts.erase(tc)
-					newly_primed_blasts.erase(tc)
 					var tear_e: CBTypes.EnemyState = state.get_enemy_at(tc)
 					if tear_e != null:
 						state.remove_enemy(tear_e)
@@ -1976,8 +1759,7 @@ static func _execute_lich_move(
 				var live_bridges: Array[Vector2i] = []
 				var is_expand: bool = bool(mv.params.get("expand_chasm", false))
 				var btrap_map: Dictionary = mv.params.get("bridge_trap_map", {})
-				for bi: int in range(mv.bridge_cells.size()):
-					var bc: Vector2i = mv.bridge_cells[bi]
+				for bc: Vector2i in mv.bridge_cells:
 					if not state.grid.has(bc) or CBLichCausality._is_goal_tile(state.get_tile(bc)):
 						continue
 					if state.get_tile(bc) == int(CBTypes.TileType.TREE):
@@ -1989,26 +1771,10 @@ static func _execute_lich_move(
 					elif is_expand:
 						trap_choice = "FLOOR"
 					else:
-						trap_choice = "BLAST" if ((bi == 0) or (bc == state.player_pos) or (enemy_on_bridge != null)) else "SPIKE"
-					if bc == state.player_pos or enemy_on_bridge != null:
-						if trap_choice == "FLOOR" and not is_expand:
-							trap_choice = "BLAST"
-					if trap_choice == "BLAST":
-						state.set_tile(bc, int(CBTypes.TileType.BLAST_TRAP))
-						events.append(CBTypes.TurnEvent.new(
-							CBTypes.EventType.BLAST_TRAP_PLACED,
-							bc,
-							bc,
-							Vector2i.ZERO,
-							-1,
-							mv.cause_id
-						))
-						if bc == state.player_pos:
-							_prime_blast_trap_at(state, bc, 2, newly_primed_blasts, events)
-						elif enemy_on_bridge != null:
-							if _prime_blast_trap_at(state, bc, 1, newly_primed_blasts, events):
-								new_danger = true
-					elif trap_choice == "SPIKE":
+						trap_choice = "SPIKE"
+					if is_expand or bc == state.player_pos or enemy_on_bridge != null:
+						trap_choice = "FLOOR"
+					if trap_choice == "SPIKE":
 						state.set_tile(bc, int(CBTypes.TileType.SPIKE_TRAP))
 						events.append(CBTypes.TurnEvent.new(
 							CBTypes.EventType.TRAP_PLACED,
@@ -2052,8 +1818,6 @@ static func _execute_lich_move(
 					continue
 				if tc_c == state.player_pos:
 					custom_player_hit = true
-				state.primed_blasts.erase(tc_c)
-				newly_primed_blasts.erase(tc_c)
 				var en_c: CBTypes.EnemyState = state.get_enemy_at(tc_c)
 				if en_c != null:
 					state.remove_enemy(en_c)
@@ -2093,18 +1857,18 @@ static func _execute_lich_move(
 				state.recompute_bounds()
 		CBTypes.LichMove.SHIFT_ROW:
 			var fallback_shifted: Dictionary = {}
-			if _execute_shift_row(state, mv, pacing, events, fallback_shifted, newly_primed_blasts):
+			if _execute_shift_row(state, mv, pacing, events, fallback_shifted):
 				new_danger = true
 		CBTypes.LichMove.COMPRESS_ARENA:
 			var fallback_comp_shifted: Dictionary = {}
-			_execute_compress_arena(state, mv, pacing, events, fallback_comp_shifted, newly_primed_blasts)
+			_execute_compress_arena(state, mv, pacing, events, fallback_comp_shifted)
 		CBTypes.LichMove.SPLIT_TEAR:
 			var fallback_sp_shifted: Dictionary = {}
-			if _execute_split_tear(state, mv, pacing, events, fallback_sp_shifted, newly_primed_blasts):
+			if _execute_split_tear(state, mv, pacing, events, fallback_sp_shifted):
 				new_danger = true
 		CBTypes.LichMove.COMPOSITE_ACT:
 			var fallback_comp_s: Dictionary = {}
-			if _execute_composite_act(state, mv, pacing, events, tutorial, fallback_comp_s, newly_primed_blasts):
+			if _execute_composite_act(state, mv, pacing, events, tutorial, fallback_comp_s):
 				new_danger = true
 	return new_danger
 
@@ -2128,8 +1892,7 @@ static func _execute_composite_act(
 	pacing: CBPacingProfile,
 	events: Array[CBTypes.TurnEvent],
 	tutorial: CBTutorialScript,
-	shifted_enemy_ids: Dictionary,
-	newly_primed_blasts: Dictionary
+	shifted_enemy_ids: Dictionary
 ) -> bool:
 	var full_safe: bool = CBLichCausality.is_move_connectivity_safe(state, mv)
 	var any_danger: bool = false
@@ -2149,15 +1912,15 @@ static func _execute_composite_act(
 				continue
 		executed_any = true
 		if sm.move == CBTypes.LichMove.SHIFT_ROW:
-			if _execute_shift_row(state, sm, pacing, events, shifted_enemy_ids, newly_primed_blasts, true):
+			if _execute_shift_row(state, sm, pacing, events, shifted_enemy_ids, true):
 				any_danger = true
 		elif sm.move == CBTypes.LichMove.SPLIT_TEAR:
-			if _execute_split_tear(state, sm, pacing, events, shifted_enemy_ids, newly_primed_blasts):
+			if _execute_split_tear(state, sm, pacing, events, shifted_enemy_ids):
 				any_danger = true
 		elif sm.move == CBTypes.LichMove.COMPRESS_ARENA:
-			_execute_compress_arena(state, sm, pacing, events, shifted_enemy_ids, newly_primed_blasts)
+			_execute_compress_arena(state, sm, pacing, events, shifted_enemy_ids)
 		else:
-			if _execute_lich_move(state, sm, pacing, events, tutorial, newly_primed_blasts):
+			if _execute_lich_move(state, sm, pacing, events, tutorial):
 				any_danger = true
 	if executed_any:
 		_refresh_goal_bfs_baseline(state)
@@ -2169,8 +1932,7 @@ static func _execute_split_tear(
 	mv: CBTypes.PendingLichMove,
 	pacing: CBPacingProfile,
 	events: Array[CBTypes.TurnEvent],
-	shifted_enemy_ids: Dictionary,
-	newly_primed_blasts: Dictionary
+	shifted_enemy_ids: Dictionary
 ) -> bool:
 	if not CBLichCausality.is_move_connectivity_safe(state, mv):
 		return false
@@ -2184,8 +1946,6 @@ static func _execute_split_tear(
 	var neg_set: Dictionary = {}
 	var pos_set: Dictionary = {}
 	var staged_tiles: Dictionary = {}
-	var staged_blasts: Dictionary = {}
-	var staged_new_blasts: Dictionary = {}
 	var moved_neg: Array[Vector2i] = []
 	var moved_pos: Array[Vector2i] = []
 
@@ -2196,10 +1956,6 @@ static func _execute_split_tear(
 		neg_set[np] = true
 		var dst_n: Vector2i = np - normal
 		staged_tiles[dst_n] = state.get_tile(np)
-		if state.primed_blasts.has(np):
-			staged_blasts[dst_n] = int(state.primed_blasts[np])
-		if newly_primed_blasts.has(np):
-			staged_new_blasts[dst_n] = true
 		moved_neg.append(dst_n)
 
 	for pv: Variant in pos_raw:
@@ -2209,31 +1965,19 @@ static func _execute_split_tear(
 		pos_set[pp] = true
 		var dst_p: Vector2i = pp + normal
 		staged_tiles[dst_p] = state.get_tile(pp)
-		if state.primed_blasts.has(pp):
-			staged_blasts[dst_p] = int(state.primed_blasts[pp])
-		if newly_primed_blasts.has(pp):
-			staged_new_blasts[dst_p] = true
 		moved_pos.append(dst_p)
 
 	for np_er: Variant in neg_raw:
 		var np_c: Vector2i = np_er as Vector2i
 		state.grid.erase(np_c)
-		state.primed_blasts.erase(np_c)
-		newly_primed_blasts.erase(np_c)
 	for pp_er: Variant in pos_raw:
 		var pp_c: Vector2i = pp_er as Vector2i
 		state.grid.erase(pp_c)
-		state.primed_blasts.erase(pp_c)
-		newly_primed_blasts.erase(pp_c)
 
 	for dst_k: Variant in staged_tiles.keys():
 		var dc: Vector2i = dst_k as Vector2i
 		state.grid[dc] = int(staged_tiles[dc])
 		state.torn_cells.erase(dc)
-		if staged_blasts.has(dc):
-			state.primed_blasts[dc] = int(staged_blasts[dc])
-		if staged_new_blasts.has(dc):
-			newly_primed_blasts[dc] = true
 
 	var torn_now: Array[Vector2i] = []
 	for p_coord_v: Variant in mv.seam_map.keys():
@@ -2252,12 +1996,15 @@ static func _execute_split_tear(
 
 	var new_danger: bool = false
 	var live_bridges: Array[Vector2i] = []
+	var final_actor_cells: Dictionary = {}
+	final_actor_cells[state.player_pos + (-normal if neg_set.has(state.player_pos) else normal)] = true
+	for en_occ: CBTypes.EnemyState in state.enemies:
+		final_actor_cells[en_occ.pos + (-normal if neg_set.has(en_occ.pos) else normal)] = true
 	for bc: Vector2i in mv.bridge_cells:
 		var b_kind: String = String(btrap_map.get(bc, "FLOOR"))
-		if b_kind == "BLAST":
-			state.set_tile(bc, int(CBTypes.TileType.BLAST_TRAP))
-			events.append(CBTypes.TurnEvent.new(CBTypes.EventType.BLAST_TRAP_PLACED, bc, bc, Vector2i.ZERO, -1, mv.cause_id))
-		elif b_kind == "SPIKE":
+		if bc == state.player_pos or state.get_enemy_at(bc) != null or final_actor_cells.has(bc):
+			b_kind = "FLOOR"
+		if b_kind == "SPIKE":
 			state.set_tile(bc, int(CBTypes.TileType.SPIKE_TRAP))
 			events.append(CBTypes.TurnEvent.new(CBTypes.EventType.TRAP_PLACED, bc, bc, Vector2i.ZERO, -1, mv.cause_id))
 		else:
@@ -2319,8 +2066,7 @@ static func _execute_compress_arena(
 	mv: CBTypes.PendingLichMove,
 	pacing: CBPacingProfile,
 	events: Array[CBTypes.TurnEvent],
-	shifted_enemy_ids: Dictionary,
-	newly_primed_blasts: Dictionary = {}
+	shifted_enemy_ids: Dictionary
 ) -> void:
 	if not CBLichCausality.is_move_connectivity_safe(state, mv):
 		state.clear_chasm()
@@ -2342,8 +2088,6 @@ static func _execute_compress_arena(
 	for cc: Vector2i in mv.preview_cells:
 		if state.grid.has(cc) and state.get_tile(cc) == int(CBTypes.TileType.TREE):
 			_destroy_obstacle_at(state, cc, mv.dir, -1, events)
-		state.primed_blasts.erase(cc)
-		newly_primed_blasts.erase(cc)
 
 	var en_snapshot: Array[CBTypes.EnemyState] = state.enemies.duplicate()
 	var crushed_surviving_enemies: Array[CBTypes.EnemyState] = []
@@ -2380,8 +2124,6 @@ static func _execute_compress_arena(
 
 	# 2. Atomically shift pull_cells -> p + shift_vec and close/narrow the seam
 	var staged_tiles: Dictionary = {}
-	var staged_blasts: Dictionary = {}
-	var staged_new_blasts: Dictionary = {}
 	var moved_dst_cells: Array[Vector2i] = []
 
 	for p: Vector2i in mv.pull_cells:
@@ -2389,28 +2131,16 @@ static func _execute_compress_arena(
 			continue
 		var dst: Vector2i = p + shift_vec
 		staged_tiles[dst] = state.get_tile(p)
-		if state.primed_blasts.has(p):
-			staged_blasts[dst] = int(state.primed_blasts[p])
-		if newly_primed_blasts.has(p):
-			staged_new_blasts[dst] = true
 		moved_dst_cells.append(dst)
 
 	for cc_er: Vector2i in mv.preview_cells:
 		state.grid.erase(cc_er)
-		state.primed_blasts.erase(cc_er)
-		newly_primed_blasts.erase(cc_er)
 	for p_er: Vector2i in mv.pull_cells:
 		state.grid.erase(p_er)
-		state.primed_blasts.erase(p_er)
-		newly_primed_blasts.erase(p_er)
 
 	for dst_k: Variant in staged_tiles.keys():
 		var dst_c: Vector2i = dst_k as Vector2i
 		state.grid[dst_c] = int(staged_tiles[dst_c])
-		if staged_blasts.has(dst_c):
-			state.primed_blasts[dst_c] = int(staged_blasts[dst_c])
-		if staged_new_blasts.has(dst_c):
-			newly_primed_blasts[dst_c] = true
 
 	var remaining_w: int = gap_w - steps
 	var axis_c: int = state.chasm_axis
@@ -2668,7 +2398,6 @@ static func _execute_shift_row(
 	pacing: CBPacingProfile,
 	events: Array[CBTypes.TurnEvent],
 	shifted_enemy_ids: Dictionary,
-	newly_primed_blasts: Dictionary = {},
 	defer_window_shift: bool = false
 ) -> bool:
 	if not bool(mv.params.get("ignore_connectivity", false)) and not CBLichCausality.is_move_connectivity_safe(state, mv):
@@ -2705,20 +2434,14 @@ static func _execute_shift_row(
 		edge_anchor = seg[seg_len - 1]
 
 		var orig_tiles: Array[int] = []
-		var orig_fuses: Array[int] = []
-		var orig_was_new: Array[bool] = []
 		var orig_enemies: Array[CBTypes.EnemyState] = []
 		var player_idx: int = -1
 		for idx: int in range(seg_len):
 			var c: Vector2i = seg[idx]
 			orig_tiles.append(state.get_tile(c))
-			orig_fuses.append(int(state.primed_blasts.get(c, 0)))
-			orig_was_new.append(newly_primed_blasts.has(c))
 			orig_enemies.append(state.get_enemy_at(c))
 			if state.player_pos == c:
 				player_idx = idx
-			state.primed_blasts.erase(c)
-			newly_primed_blasts.erase(c)
 
 		# Exit tail (tiles shifted off the end of this strip)
 		for tail_i: int in range(maxi(0, seg_len - dist), seg_len):
@@ -2783,10 +2506,6 @@ static func _execute_shift_row(
 					state.set_tile(dst, int(CBTypes.TileType.FLOOR))
 				else:
 					state.set_tile(dst, tval)
-					if tval == int(CBTypes.TileType.BLAST_TRAP) and orig_fuses[src_i] > 0:
-						state.primed_blasts[dst] = orig_fuses[src_i]
-						if orig_was_new[src_i]:
-							newly_primed_blasts[dst] = true
 				if (
 					not ricochet_shifted
 					and state.active_ricochet != null
@@ -2926,18 +2645,6 @@ static func _execute_shift_row(
 					else:
 						var t_final: int = orig_tiles[src_k]
 						state.set_tile(w_cell, t_final)
-						if t_final == int(CBTypes.TileType.BLAST_TRAP) and orig_fuses[src_k] > 0:
-							state.primed_blasts[w_cell] = orig_fuses[src_k]
-							if orig_was_new[src_k]:
-								newly_primed_blasts[w_cell] = true
-
-			# Prime landed BLAST_TRAP under stationary actors
-			if player_idx >= 0 and state.get_tile(seg[player_idx]) == int(CBTypes.TileType.BLAST_TRAP):
-				_prime_blast_trap_at(state, seg[player_idx], 2, newly_primed_blasts, events)
-			for e_b: CBTypes.EnemyState in orig_enemies:
-				if e_b != null and state.enemies.has(e_b) and state.get_tile(e_b.pos) == int(CBTypes.TileType.BLAST_TRAP):
-					if _prime_blast_trap_at(state, e_b.pos, 1, newly_primed_blasts, events):
-						new_danger = true
 
 	var mid_key: int = lane_keys[int(lane_keys.size() / 2)]
 	var mid_lane: Array[Vector2i] = lanes_dict[mid_key] as Array[Vector2i]

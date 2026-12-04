@@ -154,9 +154,8 @@ class _DebugCorridorScenario extends CBTransitionScenario:
 			var mv: CBTypes.PendingLichMove = state.pending_lich_move
 			state.pending_lich_move = null
 			var shifted: Dictionary = {}
-			var primed: Dictionary = {}
 			if mv.move == CBTypes.LichMove.SHIFT_ROW:
-				CBTurnResolver._execute_shift_row(state, mv, pacing, evs, shifted, primed)
+				CBTurnResolver._execute_shift_row(state, mv, pacing, evs, shifted)
 		var done: bool = (state.player_pos == target_exit_pos)
 		return {
 			"events": evs,

@@ -354,7 +354,7 @@ func _test_custom_tear_line_draw_and_terrain_arena_morph() -> void:
 	})
 	_assert(ct_mv != null and ct_mv.move == CBTypes.LichMove.CUSTOM_TEAR and ct_mv.preview_cells.size() == 2, "CUSTOM_TEAR must build 2 preview cells")
 	var ct_evs: Array[CBTypes.TurnEvent] = []
-	CBBossChoreographer.execute_boss_move(st, ct_mv, ct_evs, {})
+	CBBossChoreographer.execute_boss_move(st, ct_mv, ct_evs)
 	_assert(not st.grid.has(Vector2i(1, 1)) and not st.grid.has(Vector2i(2, 1)), "CUSTOM_TEAR must erase both custom cells")
 	_assert(st.enemies.is_empty(), "CUSTOM_TEAR must remove enemy standing on torn cell")
 
@@ -381,7 +381,7 @@ func _test_custom_tear_line_draw_and_terrain_arena_morph() -> void:
 	_assert(am_mv != null and am_mv.preview_cells.size() > 1, "ARENA_MORPH must populate full future footprint")
 	_assert((am_mv.params.get("crumbled_preview", []) as Array).size() > 1, "ARENA_MORPH must populate crumbled_preview")
 	var am_evs: Array[CBTypes.TurnEvent] = []
-	CBBossChoreographer.execute_boss_move(st2, am_mv, am_evs, {})
+	CBBossChoreographer.execute_boss_move(st2, am_mv, am_evs)
 	_assert(st2.get_tile(Vector2i(2, -1)) == int(CBTypes.TileType.BOSS_BEACON), "ARENA_MORPH must apply post_edits on centered grid")
 
 	# 3. Boss Studio: ARENA_MORPH removed from ALL_MOVES, CUSTOM_TEAR added, A->B drag & Terrain morph preview

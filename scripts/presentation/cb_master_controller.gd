@@ -159,7 +159,7 @@ func _ready() -> void:
 	_stage_director.set_camera(_camera)
 	_stage_director.set_voice_and_sfx(_lich_voice, _sfx_player)
 	var start_pacing := CBPacingProfile.create_on_game()
-	sequencer.start_new_game(start_pacing, 104729, false, start_pacing.show_main_menu_on_start)
+	sequencer.start_new_game(start_pacing, _make_run_seed(), false, start_pacing.show_main_menu_on_start)
 	_rebuild_all(false)
 
 
@@ -473,7 +473,55 @@ func _begin_transition_deferred(transition_id: String) -> void:
 	_input_gateway.clear_buffer()
 
 
+func _run_tutorial_reveal_stage_1() -> void:
+	if sequencer.state.stage != CBTypes.Stage.TUTORIAL or sequencer.state.tutorial_etude != 0:
+		return
+	var evs: Array[CBTypes.TurnEvent] = []
+	sequencer.tutorial.reveal_stage_1(sequencer.state, evs)
+	_arena_view.sync_after_turn(sequencer.state, evs)
+	_sfx_player.play_turn_events(evs)
+	_frame_camera(sequencer.state, false)
+	_lich_presence.frame_for_board(sequencer.state, false, _camera_side)
+	_lich_presence.sync_pose_from_state(sequencer.state, false, false)
+
+
+func _start_tutorial_intro() -> void:
+	if sequencer.state.stage != CBTypes.Stage.TUTORIAL or sequencer.state.tutorial_etude != 0:
+		return
+	if DisplayServer.get_name() == "headless" or not is_inside_tree():
+		_run_tutorial_reveal_stage_1()
+		_input_gateway.input_mode = CBInputGateway.InputMode.ARENA
+		return
+	_input_gateway.input_mode = CBInputGateway.InputMode.CUTSCENE
+	_input_gateway.clear_buffer()
+	if _cutscene_director != null:
+		_cutscene_director.play_cutscene(CBCutsceneLibrary.build_tutorial_intro())
+
+
+func _apply_post_table_input_mode() -> void:
+	if sequencer.state.stage == CBTypes.Stage.TUTORIAL and sequencer.state.tutorial_etude == 0:
+		_start_tutorial_intro()
+	else:
+		_input_gateway.input_mode = CBInputGateway.InputMode.ARENA
+
+
 func _process_lich_feedback(events: Array[CBTypes.TurnEvent]) -> void:
+	var tutorial_ev: CBTypes.TurnEvent = null
+	for ev_t: CBTypes.TurnEvent in events:
+		if ev_t.extra.has("tutorial_outcome"):
+			tutorial_ev = ev_t
+			break
+	if tutorial_ev != null:
+		_lich_presence.apply_tutorial_reaction(
+			String(tutorial_ev.extra.get("emotion", "idle")),
+			String(tutorial_ev.extra.get("pose", "NONE"))
+		)
+		if not tutorial_ev.taunt.is_empty():
+			_lich_presence.show_speech(
+				tutorial_ev.taunt,
+				int(tutorial_ev.extra.get("voice_tone", CBTypes.VoiceTone.MOCKING)) as CBTypes.VoiceTone
+			)
+		return
 	var executed_lich_action: bool = false
 	var saw_bluff_or_respect: bool = false
 	var executed_hand_anim: String = ""
@@ -509,7 +557,6 @@ func _process_lich_feedback(events: Array[CBTypes.TurnEvent]) -> void:
 		elif (
 			ev.type == CBTypes.EventType.ENEMY_SUMMONED
 			or ev.type == CBTypes.EventType.TRAP_PLACED
-			or ev.type == CBTypes.EventType.BLAST_TRAP_PLACED
 		):
 			executed_lich_action = true
 			executed_hand_anim = "summon"
@@ -697,6 +744,8 @@ func _on_debug_reset() -> void:
 	_camera_director_active = false
 	sequencer.debug_reset_current_stage()
 	_rebuild_all(true)
+	if sequencer.state.stage == CBTypes.Stage.TUTORIAL and sequencer.state.tutorial_etude == 0:
+		_run_tutorial_reveal_stage_1()
 
 
 func _on_debug_complete_beacons() -> void:
@@ -837,11 +886,23 @@ func _on_menu_confirm() -> void:
 		_main_menu_ui.confirm_selected()
 
 
+func _make_run_seed() -> int:
+	if DisplayServer.get_name() == "headless":
+		return 104729
+	var r := RandomNumberGenerator.new()
+	r.randomize()
+	return maxi(1, absi(int(r.randi())))
+
+
 func _on_menu_start_story() -> void:
 	if _is_transitioning:
 		return
 	if _main_menu_ui != null:
 		_main_menu_ui.hide_menu(true)
+	if DisplayServer.get_name() != "headless":
+		var next_seed: int = _make_run_seed()
+		sequencer.base_seed = next_seed
+		sequencer.state.rng.seed = next_seed
 	sequencer.start_story_from_menu()
 	_rebuild_all(false)
 
@@ -853,6 +914,7 @@ func _on_menu_start_tutorial() -> void:
 		_main_menu_ui.hide_menu(true)
 	sequencer.start_tutorial_from_menu()
 	_rebuild_all(true)
+	_start_tutorial_intro()
 
 
 func _on_menu_quit() -> void:
@@ -966,6 +1028,9 @@ func _on_director_hud_visibility(is_visible: bool) -> void:
 
 
 func _on_director_arena_signal(action: String, payload: Dictionary) -> void:
+	if action == "TUTORIAL_REVEAL_STAGE_1":
+		_run_tutorial_reveal_stage_1()
+		return
 	if action == "CRUMBLE_ALL":
 		var dur: float = float(payload.get("duration", 0.45))
 		_sfx_player.play_file("sfx_sweep.wav")
@@ -1350,7 +1415,7 @@ func _on_table_outro_snap_requested(card_index: int, exit_profile: Dictionary) -
 					else:
 						_stage_director.play_sequence(scenario_id, sequencer.active_scenario.build_intro_sequence(sequencer.state))
 				else:
-					_input_gateway.input_mode = CBInputGateway.InputMode.ARENA,
+					_apply_post_table_input_mode(),
 			do_instant
 		)
 	else:
@@ -1371,7 +1436,7 @@ func _on_table_outro_snap_requested(card_index: int, exit_profile: Dictionary) -
 			_minimal_hud.sync_state(sequencer.state, sequencer.get_current_biome_display_name())
 			_minimal_hud.sync_mind_state(sequencer.state)
 			_rebuild_all(false)
-			_input_gateway.input_mode = CBInputGateway.InputMode.ARENA
+			_apply_post_table_input_mode()
 		_is_transitioning = false
 		_input_gateway.external_blocked = false
 		_input_gateway.clear_buffer()

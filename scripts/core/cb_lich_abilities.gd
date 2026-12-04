@@ -21,7 +21,6 @@ static func is_slide_passable(grid: Dictionary, pos: Vector2i) -> bool:
 	return (
 		t == int(CBTypes.TileType.FLOOR)
 		or t == int(CBTypes.TileType.SPIKE_TRAP)
-		or t == int(CBTypes.TileType.BLAST_TRAP)
 	)
 
 
@@ -117,7 +116,6 @@ static func compute_shift_danger_cells(state: CBWorldState, mv: CBTypes.PendingL
 						t == int(CBTypes.TileType.TREE)
 						or t == int(CBTypes.TileType.WALL)
 						or t == int(CBTypes.TileType.SPIKE_TRAP)
-						or t == int(CBTypes.TileType.BLAST_TRAP)
 					):
 						hit = true
 						break
@@ -461,18 +459,13 @@ static func build_spawn_incubator(state: CBWorldState) -> CBTypes.PendingLichMov
 
 
 static func build_trap(state: CBWorldState, opts: Dictionary = {}) -> CBTypes.PendingLichMove:
-	var kind_str: String = String(opts.get("kind", ""))
-	if kind_str.is_empty():
-		kind_str = "BLAST" if bool(opts.get("complex", false)) else "SPIKE"
-	var is_blast: bool = (kind_str == "BLAST")
-	var fuse: int = maxi(1, int(opts.get("fuse", 2)))
 	var damage: int = maxi(1, int(opts.get("damage", 1)))
-	var cause_id: int = int(opts.get("cause_id", int(CBTypes.CauseId.CAUSE_COMPLEX_TRAP if is_blast else CBTypes.CauseId.CAUSE_TRAP_PATH)))
-	var lich_mv: CBTypes.LichMove = CBTypes.LichMove.COMPLEX_TRAP if is_blast else CBTypes.LichMove.PLACE_TRAP
+	var cause_id: int = int(opts.get("cause_id", int(CBTypes.CauseId.CAUSE_TRAP_PATH)))
+	var lich_mv: CBTypes.LichMove = CBTypes.LichMove.PLACE_TRAP
 
 	if not opts.get("ignore_cap", false):
 		var trap_cap: int = 2 + state.rules.extra_traps_cap
-		var target_tile: int = int(CBTypes.TileType.BLAST_TRAP) if is_blast else int(CBTypes.TileType.SPIKE_TRAP)
+		var target_tile: int = int(CBTypes.TileType.SPIKE_TRAP)
 		var existing_traps: int = 0
 		for key: Variant in state.grid.keys():
 			if int(state.grid[key]) == target_tile:
@@ -512,8 +505,7 @@ static func build_trap(state: CBWorldState, opts: Dictionary = {}) -> CBTypes.Pe
 			[c]
 		)
 		mv.params = {
-			"trap_kind": kind_str,
-			"fuse": fuse,
+			"trap_kind": "SPIKE",
 			"damage": damage,
 		}
 		return mv
@@ -635,7 +627,6 @@ static func build_shift(state: CBWorldState, opts: Dictionary = {}) -> CBTypes.P
 						sc == state.player_pos
 						or t == int(CBTypes.TileType.TREE)
 						or t == int(CBTypes.TileType.SPIKE_TRAP)
-						or t == int(CBTypes.TileType.BLAST_TRAP)
 						or state.get_enemy_at(sc) != null
 					):
 						has_interesting = true
@@ -936,18 +927,12 @@ static func build_tear(state: CBWorldState, opts: Dictionary = {}) -> CBTypes.Pe
 						chosen_bridges.append(bcell)
 						bridge_set[bcell] = true
 						var enemy_on_b: CBTypes.EnemyState = state.get_enemy_at(bcell)
-						if not bridge_traps:
+						if not bridge_traps or bcell == state.player_pos or enemy_on_b != null:
 							bridge_trap_map[bcell] = "FLOOR"
 						elif strip_cells.size() == 1:
-							if bi == 0 or bcell == state.player_pos or enemy_on_b != null:
-								bridge_trap_map[bcell] = "BLAST"
-							else:
-								bridge_trap_map[bcell] = "SPIKE"
+							bridge_trap_map[bcell] = "SPIKE"
 						else:
-							if si == mid_idx or bcell == state.player_pos or enemy_on_b != null:
-								bridge_trap_map[bcell] = "BLAST" if (bi == 0 or bcell == state.player_pos or enemy_on_b != null) else "SPIKE"
-							else:
-								bridge_trap_map[bcell] = "FLOOR"
+							bridge_trap_map[bcell] = "SPIKE" if si == mid_idx else "FLOOR"
 
 				var tear_cells: Array[Vector2i] = []
 				for vp2: int in valid_perps:
@@ -1097,7 +1082,6 @@ static func resync_pending_move_for_grid(
 		mv.move == CBTypes.LichMove.PUSH_TREE
 		or mv.move == CBTypes.LichMove.SUMMON_RARE_ENEMY
 		or mv.move == CBTypes.LichMove.PLACE_TRAP
-		or mv.move == CBTypes.LichMove.COMPLEX_TRAP
 	):
 		if crumbled_set.has(mv.target_a) or not state.grid.has(mv.target_a):
 			return false
@@ -1469,10 +1453,8 @@ static func build_split_tear(state: CBWorldState, opts: Dictionary = {}) -> CBTy
 				bridge_cells.append(b0)
 				bridge_cells.append(b1)
 				btrap_map[b0] = "FLOOR"
-				if not bridge_traps:
+				if not bridge_traps or b1 == state.player_pos or state.get_enemy_at(b1) != null:
 					btrap_map[b1] = "FLOOR"
-				elif bi == 0:
-					btrap_map[b1] = "BLAST"
 				else:
 					btrap_map[b1] = "SPIKE"
 

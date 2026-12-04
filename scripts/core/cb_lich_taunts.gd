@@ -20,8 +20,6 @@ static func get_for_cause(cause_id: CBTypes.CauseId, turn_index: int = 0) -> Str
 			return "Осторожнее под ноги." if (turn_index % 2 == 0) else "Подарок на дороге."
 		CBTypes.CauseId.CAUSE_DUNGEON_TEAR:
 			return "Пол уходит из-под ног." if (turn_index % 2 == 0) else "Посмотрим, как перепрыгнешь."
-		CBTypes.CauseId.CAUSE_COMPLEX_TRAP:
-			return "Наступи — и беги." if (turn_index % 2 == 0) else "Руна ждёт искры."
 		CBTypes.CauseId.CAUSE_DUNGEON_COMPRESS:
 			return "Хлоп! Береги рёбра." if (turn_index % 2 == 0) else "Пора захлопнуть трещину."
 		CBTypes.CauseId.CAUSE_FOREST_WALL:
@@ -82,8 +80,6 @@ static func get_special(key: String) -> String:
 			return "Замок пал. Спускайся в Темницу."
 		"OBSTACLE_SMASHED":
 			return "Камень не спасёт."
-		"BLAST_HIT_ENEMY":
-			return "Прямо в мой заряд!"
 		"COMPRESS_CRUSH":
 			return "Раздавлен в лепёшку!"
 		"GAMBIT_BROKEN":

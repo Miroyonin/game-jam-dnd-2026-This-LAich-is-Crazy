@@ -13,7 +13,7 @@ enum StudioLayer {
 const ALL_MOVES: Array[String] = [
 	"HAND_SLAM", "STONE_BARRAGE",
 	"SWAP_BLOCKS", "PUSH_TREE", "SHIFT_ROW", "SYMMETRY_SHIFT",
-	"SUMMON_RARE_ENEMY", "PLACE_TRAP", "COMPLEX_TRAP",
+	"SUMMON_RARE_ENEMY", "PLACE_TRAP",
 	"TEAR_ARENA", "CUSTOM_TEAR", "COMPRESS_ARENA", "SPLIT_TEAR",
 ]
 const MASKS: Array[String] = ["WALLED_9X9", "SHRUNK_5X5", "CROSS_4", "CORRIDOR", "OPEN_9X9", "CUSTOM_RECT"]
@@ -673,7 +673,6 @@ func _build_objects_layer(host: Control) -> Control:
 	var brushes: Array[Array] = [
 		["Маяк босса (+1 HP)", "TILE:%d" % int(CBTypes.TileType.BOSS_BEACON)],
 		["Шипы (SPIKE_TRAP)", "TILE:%d" % int(CBTypes.TileType.SPIKE_TRAP)],
-		["Взрыв-руна (BLAST_TRAP)", "TILE:%d" % int(CBTypes.TileType.BLAST_TRAP)],
 		["Старт Игрока", "PLAYER"],
 		["Враг: STALKER", "ENEMY:%d" % int(CBTypes.EnemyArchetype.STALKER)],
 		["Враг: CHARGER", "ENEMY:%d" % int(CBTypes.EnemyArchetype.CHARGER)],
@@ -904,7 +903,7 @@ func _update_ability_inspector_visibility() -> void:
 	if _move_opt == null:
 		return
 	var mv: String = ALL_MOVES[_move_opt.selected]
-	var is_center: bool = mv in ["HAND_SLAM", "PLACE_TRAP", "COMPLEX_TRAP", "SUMMON_RARE_ENEMY"]
+	var is_center: bool = mv in ["HAND_SLAM", "PLACE_TRAP", "SUMMON_RARE_ENEMY"]
 	var is_custom_paint: bool = (mv == "CUSTOM_TEAR") or (mv == "HAND_SLAM" and SHAPES[_shape_opt.selected] == "CUSTOM")
 	var is_line: bool = mv in ["SWAP_BLOCKS", "PUSH_TREE", "STONE_BARRAGE", "SHIFT_ROW", "SYMMETRY_SHIFT", "TEAR_ARENA", "SPLIT_TEAR", "COMPRESS_ARENA"]
 
@@ -930,7 +929,6 @@ func _update_ability_inspector_visibility() -> void:
 	_carry_chk.visible = mv in ["SHIFT_ROW", "SYMMETRY_SHIFT"]
 	_pattern_opt.visible = mv in ["SHIFT_ROW", "SYMMETRY_SHIFT"]
 	_summon_arch_opt.visible = (mv == "SUMMON_RARE_ENEMY")
-	_primed_chk.visible = (mv == "COMPLEX_TRAP")
 	_update_pick_label()
 	_refresh_draft_overlay()
 

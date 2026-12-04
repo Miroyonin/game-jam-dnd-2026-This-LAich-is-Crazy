@@ -346,7 +346,7 @@
 								0,
 								0
 							],
-							"move": "COMPLEX_TRAP",
+							"move": "PLACE_TRAP",
 							"params": {},
 							"target_a": [
 								0,

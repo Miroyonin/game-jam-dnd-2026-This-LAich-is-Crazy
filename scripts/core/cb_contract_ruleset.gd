@@ -31,7 +31,6 @@ var prefer_rugpull_shifts: bool = false
 var mind_bias_6d: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 var boldness_bonus: float = 0.0
 var forbid_mercy_moods: bool = false
-var early_blast_in_castle: bool = false
 
 # Player Rules
 var max_hp_bonus: int = 0
@@ -103,7 +102,6 @@ func reset_to_defaults() -> void:
 	mind_bias_6d = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 	boldness_bonus = 0.0
 	forbid_mercy_moods = false
-	early_blast_in_castle = false
 
 	max_hp_bonus = 0
 	full_heal_on_biome_change = false
@@ -293,8 +291,6 @@ func _apply_ops(ops: Dictionary) -> void:
 		boldness_bonus += float(ops["boldness_bonus"])
 	if bool(ops.get("forbid_mercy_moods", false)):
 		forbid_mercy_moods = true
-	if bool(ops.get("early_blast_in_castle", false)):
-		early_blast_in_castle = true
 
 	if ops.has("max_hp_bonus"):
 		max_hp_bonus += int(ops["max_hp_bonus"])

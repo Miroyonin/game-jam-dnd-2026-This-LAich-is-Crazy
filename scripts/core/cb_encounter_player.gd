@@ -35,7 +35,6 @@ func start_phase(state: CBWorldState, p_idx: int, start_turn: int = 0) -> Dictio
 	state.boss_active_telegraphs.clear()
 	state.pending_lich_move = null
 	state.queued_lich_moves.clear()
-	state.primed_blasts.clear()
 	state.torn_cells.clear()
 	state.clear_chasm()
 	state.has_active_goal = false
@@ -101,7 +100,7 @@ func start_phase(state: CBWorldState, p_idx: int, start_turn: int = 0) -> Dictio
 				if lm_p is Dictionary and String((lm_p as Dictionary).get("move", "")) == "ARENA_MORPH":
 					var p_mv: CBTypes.PendingLichMove = dict_to_pending_move(state, lm_p as Dictionary)
 					if p_mv != null:
-						CBBossChoreographer.execute_boss_move(state, p_mv, events, {})
+						CBBossChoreographer.execute_boss_move(state, p_mv, events)
 		state.recompute_bounds()
 	var entry_res: Dictionary = apply_turn_entry(state, phase_turn, events)
 	return {
@@ -182,7 +181,6 @@ func step_turn(state: CBWorldState, dir: Vector2i, pacing: CBPacingProfile) -> D
 		}
 
 	events = (p_res["events"] as Array[CBTypes.TurnEvent]).duplicate()
-	var newly_primed: Dictionary = p_res["newly_primed_blasts"] as Dictionary
 	var has_avatar_now: bool = false
 	for en_chk2: CBTypes.EnemyState in state.enemies:
 		if en_chk2.archetype == CBTypes.EnemyArchetype.LICH_AVATAR and en_chk2.hp > 0:
@@ -191,7 +189,7 @@ func step_turn(state: CBWorldState, dir: Vector2i, pacing: CBPacingProfile) -> D
 	var avatar_struck: bool = had_avatar and not has_avatar_now
 
 	if not avatar_struck:
-		var world_res: Dictionary = _step_world_for_preset(state, pacing, events, newly_primed)
+		var world_res: Dictionary = _step_world_for_preset(state, pacing, events)
 		new_danger = bool(world_res["new_danger"])
 
 	if state.player_hp <= 0:
@@ -287,7 +285,7 @@ func build_preview_state(p_idx: int, t_idx: int) -> CBWorldState:
 				var m_mv: CBTypes.PendingLichMove = dict_to_pending_move(st, lm_v as Dictionary)
 				if m_mv != null:
 					var tmp_evs: Array[CBTypes.TurnEvent] = []
-					CBBossChoreographer.execute_boss_move(st, m_mv, tmp_evs, {})
+					CBBossChoreographer.execute_boss_move(st, m_mv, tmp_evs)
 					has_morph = true
 				st.boss_active_telegraphs = saved_tels
 		if has_morph:
@@ -469,8 +467,6 @@ static func dict_to_pending_move(state: CBWorldState, md: Dictionary) -> CBTypes
 			mv = CBTypes.PendingLichMove.new(CBTypes.LichMove.SUMMON_RARE_ENEMY, CBTypes.CauseId.CAUSE_BOSS_PHASE, ta, ta, Vector2i.ZERO, [ta])
 		"PLACE_TRAP":
 			mv = CBTypes.PendingLichMove.new(CBTypes.LichMove.PLACE_TRAP, CBTypes.CauseId.CAUSE_BOSS_PHASE, ta, ta, Vector2i.ZERO, [ta])
-		"COMPLEX_TRAP":
-			mv = CBTypes.PendingLichMove.new(CBTypes.LichMove.COMPLEX_TRAP, CBTypes.CauseId.CAUSE_BOSS_PHASE, ta, ta, Vector2i.ZERO, [ta])
 		_:
 			return null
 
@@ -484,8 +480,7 @@ static func dict_to_pending_move(state: CBWorldState, md: Dictionary) -> CBTypes
 func _step_world_for_preset(
 	state: CBWorldState,
 	pacing: CBPacingProfile,
-	events: Array[CBTypes.TurnEvent],
-	newly_primed: Dictionary
+	events: Array[CBTypes.TurnEvent]
 ) -> Dictionary:
 	var new_danger: bool = false
 	var saved_stage: CBTypes.Stage = state.stage
@@ -493,7 +488,7 @@ func _step_world_for_preset(
 	state.boss_active_telegraphs.clear()
 	state.pending_lich_move = null
 	state.stage = CBTypes.Stage.INTERMISSION_FIELD
-	var wr: Dictionary = CBTurnResolver.step_world(state, pacing, null, [], newly_primed, false)
+	var wr: Dictionary = CBTurnResolver.step_world(state, pacing, null, [], false)
 	state.stage = saved_stage
 	for wev: CBTypes.TurnEvent in (wr["events"] as Array[CBTypes.TurnEvent]):
 		events.append(wev)
@@ -503,7 +498,7 @@ func _step_world_for_preset(
 	var remaining: Array[CBTypes.PendingLichMove] = []
 	for bmv: CBTypes.PendingLichMove in saved_boss_tels:
 		if bmv.countdown <= 1:
-			if CBBossChoreographer.execute_boss_move(state, bmv, events, newly_primed):
+			if CBBossChoreographer.execute_boss_move(state, bmv, events):
 				new_danger = true
 		else:
 			bmv.countdown -= 1

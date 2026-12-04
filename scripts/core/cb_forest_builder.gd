@@ -469,11 +469,6 @@ static func sync_window_around_center(
 			crumbled.append(pc)
 			crumbled_set[pc] = true
 
-	for c_del: Vector2i in crumbled:
-		state.primed_blasts.erase(c_del)
-	for pc_del: Vector2i in pruned:
-		state.primed_blasts.erase(pc_del)
-
 	var fell_enemies: Array[CBTypes.EnemyState] = []
 	var snapshot: Array[CBTypes.EnemyState] = state.enemies.duplicate()
 	for enemy: CBTypes.EnemyState in snapshot:
@@ -587,7 +582,6 @@ static func _crumble_isolated_edge_pockets(
 		for c_v2: Variant in pocket:
 			var c2: Vector2i = c_v2 as Vector2i
 			state.grid.erase(c2)
-			state.primed_blasts.erase(c2)
 			if grown_set.has(c2):
 				grown_set.erase(c2)
 				var g_idx: int = grown.find(c2)
@@ -601,7 +595,6 @@ static func _crumble_isolated_edge_pockets(
 	if removed_any:
 		var pruned_p: Array[Vector2i] = _prune_disconnected_grid_cells(state)
 		for pc: Vector2i in pruned_p:
-			state.primed_blasts.erase(pc)
 			if grown_set.has(pc):
 				grown_set.erase(pc)
 				var gi: int = grown.find(pc)
@@ -824,7 +817,6 @@ static func _prune_unreachable_cells_for_connectivity(state: CBWorldState) -> vo
 
 	for cell: Vector2i in unreachable:
 		state.grid.erase(cell)
-		state.primed_blasts.erase(cell)
 		state.torn_cells.erase(cell)
 		state.permanent_holes.erase(cell)
 
@@ -972,7 +964,7 @@ static func _refresh_pending_push_preview(state: CBWorldState) -> void:
 			will_fall = true
 			break
 		var t_nxt: int = int(state.grid[nxt])
-		if t_nxt != int(CBTypes.TileType.FLOOR) and t_nxt != int(CBTypes.TileType.SPIKE_TRAP) and t_nxt != int(CBTypes.TileType.BLAST_TRAP):
+		if t_nxt != int(CBTypes.TileType.FLOOR) and t_nxt != int(CBTypes.TileType.SPIKE_TRAP):
 			break
 		cur = nxt
 		preview.append(cur)

@@ -94,7 +94,6 @@ static func apply_mask(
 		var p: Vector2i = k as Vector2i
 		if not target.has(p):
 			crumbled.append(p)
-			state.primed_blasts.erase(p)
 
 	for k2: Variant in target.keys():
 		var p2: Vector2i = k2 as Vector2i

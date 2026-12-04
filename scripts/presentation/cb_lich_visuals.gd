@@ -247,7 +247,7 @@ static func get_mood_emotion(mood: CBLichMind.Mood) -> String:
 
 static func get_hand_anim_for_move(move: CBTypes.LichMove) -> String:
 	match move:
-		CBTypes.LichMove.SUMMON_RARE_ENEMY, CBTypes.LichMove.PLACE_TRAP, CBTypes.LichMove.COMPLEX_TRAP:
+		CBTypes.LichMove.SUMMON_RARE_ENEMY, CBTypes.LichMove.PLACE_TRAP:
 			return "summon"
 		CBTypes.LichMove.SHIFT_ROW, CBTypes.LichMove.SYMMETRY_SHIFT, CBTypes.LichMove.TEAR_ARENA, CBTypes.LichMove.SPLIT_TEAR, CBTypes.LichMove.CUSTOM_TEAR, CBTypes.LichMove.COMPRESS_ARENA, CBTypes.LichMove.ARENA_MORPH:
 			return "deformation"

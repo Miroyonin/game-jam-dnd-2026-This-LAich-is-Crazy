@@ -11,7 +11,6 @@ static func is_slide_passable(grid: Dictionary, cell: Vector2i) -> bool:
 	return (
 		t == int(CBTypes.TileType.FLOOR)
 		or t == int(CBTypes.TileType.SPIKE_TRAP)
-		or t == int(CBTypes.TileType.BLAST_TRAP)
 	)
 
 
@@ -58,7 +57,6 @@ static func is_move_connectivity_safe(state: CBWorldState, move: CBTypes.Pending
 	if (
 		move.move == CBTypes.LichMove.SUMMON_RARE_ENEMY
 		or move.move == CBTypes.LichMove.PLACE_TRAP
-		or move.move == CBTypes.LichMove.COMPLEX_TRAP
 	):
 		return true
 
@@ -84,7 +82,7 @@ static func is_move_connectivity_safe(state: CBWorldState, move: CBTypes.Pending
 				return false
 			temp_tear.erase(pc)
 		var tear_bmap: Dictionary = move.params.get("bridge_trap_map", {})
-		var default_bkind: String = "FLOOR" if is_expand_tear else "BLAST"
+		var default_bkind: String = "FLOOR" if is_expand_tear else "SPIKE"
 		for bc: Vector2i in move.bridge_cells:
 			if not temp_tear.has(bc):
 				return false
@@ -98,7 +96,7 @@ static func is_move_connectivity_safe(state: CBWorldState, move: CBTypes.Pending
 			elif bkind == "SPIKE":
 				temp_tear[bc] = int(CBTypes.TileType.SPIKE_TRAP)
 			else:
-				temp_tear[bc] = int(CBTypes.TileType.BLAST_TRAP)
+				temp_tear[bc] = int(CBTypes.TileType.FLOOR)
 		if temp_tear.size() < 18:
 			return false
 		var bfs_root := Vector2i.ZERO
@@ -357,10 +355,8 @@ static func is_move_connectivity_safe(state: CBWorldState, move: CBTypes.Pending
 			temp_sp[pp + normal] = int(state.grid[pp])
 		var sp_bmap: Dictionary = move.params.get("bridge_trap_map", {})
 		for bc_s: Vector2i in move.bridge_cells:
-			var bk_s: String = String(sp_bmap.get(bc_s, "FLOOR"))
-			if bk_s == "BLAST":
-				temp_sp[bc_s] = int(CBTypes.TileType.BLAST_TRAP)
-			elif bk_s == "SPIKE":
+			var bk_s: String = String(sp_bmap.get(bc_s, "SPIKE"))
+			if bk_s == "SPIKE":
 				temp_sp[bc_s] = int(CBTypes.TileType.SPIKE_TRAP)
 			else:
 				temp_sp[bc_s] = int(CBTypes.TileType.FLOOR)
@@ -445,7 +441,7 @@ static func _simulate_submove_on_grid(
 	cur_player: Vector2i,
 	ignore_player_on_push: bool = false
 ) -> Dictionary:
-	if sub.move == CBTypes.LichMove.SUMMON_RARE_ENEMY or sub.move == CBTypes.LichMove.PLACE_TRAP or sub.move == CBTypes.LichMove.COMPLEX_TRAP:
+	if sub.move == CBTypes.LichMove.SUMMON_RARE_ENEMY or sub.move == CBTypes.LichMove.PLACE_TRAP:
 		return {"ok": true, "player": cur_player}
 	if sub.move == CBTypes.LichMove.SWAP_BLOCKS:
 		if not temp_grid.has(sub.target_a) or not temp_grid.has(sub.target_b):
@@ -858,8 +854,6 @@ static func _try_dungeon_move_by_kind(state: CBWorldState, kind: CBTypes.LichMov
 	match kind:
 		CBTypes.LichMove.TEAR_ARENA:
 			return _try_dungeon_tear_arena(state)
-		CBTypes.LichMove.COMPLEX_TRAP:
-			return _try_dungeon_complex_trap(state)
 		CBTypes.LichMove.SHIFT_ROW:
 			return _try_castle_shift_row(state)
 		CBTypes.LichMove.PUSH_TREE:
@@ -900,7 +894,3 @@ static func _try_dungeon_compress_arena(state: CBWorldState) -> CBTypes.PendingL
 		if partial != null:
 			return partial
 	return CBLichAbilities.build_compress(state, {"steps": 0})
-
-
-static func _try_dungeon_complex_trap(state: CBWorldState) -> CBTypes.PendingLichMove:
-	return CBLichAbilities.build_trap(state, {"kind": "BLAST", "complex": true})

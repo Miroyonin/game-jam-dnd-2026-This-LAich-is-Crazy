@@ -323,41 +323,6 @@ static func create_tile_node(
 					spike.rotation_degrees = Vector3(0.0, 45.0, 0.0)
 					spike.material_override = spike_mat
 					root.add_child(spike)
-		CBTypes.TileType.BLAST_TRAP:
-			var b_plate := MeshInstance3D.new()
-			var bp_box := BoxMesh.new()
-			bp_box.size = Vector3(0.74, 0.04, 0.74)
-			b_plate.mesh = bp_box
-			b_plate.position = Vector3(0.0, 0.02, 0.0)
-			b_plate.material_override = CBPalette.make_mat(CBPalette.BLAST_RUNE_PLATE)
-			root.add_child(b_plate)
-
-			var rune_mat := CBPalette.make_mat(CBPalette.TELEGRAPH_LICH_GOLD, 0.75)
-			var bar_x := MeshInstance3D.new()
-			var bx_box := BoxMesh.new()
-			bx_box.size = Vector3(0.56, 0.045, 0.11)
-			bar_x.mesh = bx_box
-			bar_x.position = Vector3(0.0, 0.032, 0.0)
-			bar_x.material_override = rune_mat
-			root.add_child(bar_x)
-
-			var bar_z := MeshInstance3D.new()
-			var bz_box := BoxMesh.new()
-			bz_box.size = Vector3(0.11, 0.045, 0.56)
-			bar_z.mesh = bz_box
-			bar_z.position = Vector3(0.0, 0.032, 0.0)
-			bar_z.material_override = rune_mat
-			root.add_child(bar_z)
-
-			var gem := MeshInstance3D.new()
-			var g_box := BoxMesh.new()
-			g_box.size = Vector3(0.20, 0.06, 0.20)
-			gem.mesh = g_box
-			gem.position = Vector3(0.0, 0.04, 0.0)
-			gem.rotation_degrees = Vector3(0.0, 45.0, 0.0)
-			gem.material_override = CBPalette.make_mat(CBPalette.TELEGRAPH_LICH_MAGIC, 0.85)
-			root.add_child(gem)
-
 	return root
 
 
@@ -765,71 +730,6 @@ static func create_telegraph_marker(kind: String, dir: Vector2i = Vector2i.ZERO)
 			core_shard.rotation_degrees = Vector3(0.0, 45.0, 0.0)
 			core_shard.material_override = accent_mat
 			root.add_child(core_shard)
-		"BLAST_PLACE":
-			root.set_meta("telegraph_channel", "LICH_MAGIC")
-			var magic_mat := CBPalette.make_mat(CBPalette.TELEGRAPH_LICH_MAGIC, 0.92, 0.94, true)
-			var gold_mat := CBPalette.make_mat(CBPalette.TELEGRAPH_LICH_GOLD, 0.98, 0.96, true)
-			_add_frame_bars(root, 0.80, 0.08, magic_mat)
-			var p_bx := MeshInstance3D.new()
-			var pbx_b := BoxMesh.new()
-			pbx_b.size = Vector3(0.50, 0.035, 0.11)
-			p_bx.mesh = pbx_b
-			p_bx.position = Vector3(0.0, 0.006, 0.0)
-			p_bx.material_override = gold_mat
-			root.add_child(p_bx)
-			var p_bz := MeshInstance3D.new()
-			var pbz_b := BoxMesh.new()
-			pbz_b.size = Vector3(0.11, 0.035, 0.50)
-			p_bz.mesh = pbz_b
-			p_bz.position = Vector3(0.0, 0.006, 0.0)
-			p_bz.material_override = gold_mat
-			root.add_child(p_bz)
-		"BLAST_WARN":
-			root.set_meta("telegraph_channel", "LICH_MAGIC")
-			var magic_mat := CBPalette.make_mat(CBPalette.TELEGRAPH_LICH_MAGIC, 0.86, 0.90, true)
-			var gold_mat := CBPalette.make_mat(CBPalette.TELEGRAPH_LICH_GOLD, 1.0, 0.95, true)
-			_add_frame_bars(root, 0.78, 0.07, magic_mat)
-			var bw_x := MeshInstance3D.new()
-			var bwx_b := BoxMesh.new()
-			bwx_b.size = Vector3(0.54, 0.034, 0.13)
-			bw_x.mesh = bwx_b
-			bw_x.position = Vector3(0.0, 0.006, 0.0)
-			bw_x.material_override = gold_mat
-			root.add_child(bw_x)
-			var bw_z := MeshInstance3D.new()
-			var bwz_b := BoxMesh.new()
-			bwz_b.size = Vector3(0.13, 0.034, 0.54)
-			bw_z.mesh = bwz_b
-			bw_z.position = Vector3(0.0, 0.006, 0.0)
-			bw_z.material_override = gold_mat
-			root.add_child(bw_z)
-		"BLAST_DANGER":
-			root.set_meta("telegraph_channel", "DANGER")
-			var danger_mat := CBPalette.make_mat(CBPalette.TELEGRAPH_DANGER, 1.15, 0.98, true)
-			var accent_mat := CBPalette.make_mat(CBPalette.TELEGRAPH_DANGER_ACCENT, 1.05, 0.98, true)
-			_add_frame_bars(root, 0.84, 0.09, danger_mat)
-			var bd_x := MeshInstance3D.new()
-			var bdx_b := BoxMesh.new()
-			bdx_b.size = Vector3(0.64, 0.038, 0.16)
-			bd_x.mesh = bdx_b
-			bd_x.position = Vector3(0.0, 0.006, 0.0)
-			bd_x.material_override = danger_mat
-			root.add_child(bd_x)
-			var bd_z := MeshInstance3D.new()
-			var bdz_b := BoxMesh.new()
-			bdz_b.size = Vector3(0.16, 0.038, 0.64)
-			bd_z.mesh = bdz_b
-			bd_z.position = Vector3(0.0, 0.006, 0.0)
-			bd_z.material_override = danger_mat
-			root.add_child(bd_z)
-			var bd_pip := MeshInstance3D.new()
-			var bdp_b := BoxMesh.new()
-			bdp_b.size = Vector3(0.20, 0.044, 0.20)
-			bd_pip.mesh = bdp_b
-			bd_pip.position = Vector3(0.0, 0.009, 0.0)
-			bd_pip.rotation_degrees = Vector3(0.0, 45.0, 0.0)
-			bd_pip.material_override = accent_mat
-			root.add_child(bd_pip)
 		"LEAP":
 			root.set_meta("telegraph_channel", "DANGER")
 			var danger_mat := CBPalette.make_mat(CBPalette.TELEGRAPH_DANGER, 1.10, 0.96, true)

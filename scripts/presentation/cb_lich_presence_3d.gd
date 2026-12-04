@@ -231,6 +231,29 @@ func set_director_emotion(emotion_name: String) -> void:
 			_current_emotion = "idle"
 
 
+func apply_tutorial_reaction(emotion: String, pose: String) -> void:
+	ensure_visuals()
+	var key: String = emotion.strip_edges().to_lower()
+	match key:
+		"happy", "smug", "amused":
+			_current_emotion = "happy"
+		"curious", "observe":
+			_current_emotion = "curious"
+		"angry", "annoyed", "rage":
+			_current_emotion = "angry"
+		_:
+			_current_emotion = "idle"
+	match pose.strip_edges().to_upper():
+		"APPLAUSE_SHRUG":
+			play_applause_shrug()
+		"ACTION_GESTURE":
+			play_action_gesture()
+		"SWEEP_CLEAN":
+			play_sweep_pose()
+		_:
+			pass
+
+
 func pulse_jaw(strength: float = 1.0) -> void:
 	_jaw_open = clampf(maxf(_jaw_open, strength), 0.0, 1.0)
 

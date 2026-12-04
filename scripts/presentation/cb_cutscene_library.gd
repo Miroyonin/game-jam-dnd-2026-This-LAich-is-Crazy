@@ -60,6 +60,59 @@ static func build_bridge_intro(bridge_focus_cell: Vector2i = Vector2i(0, -3)) ->
 	return beats
 
 
+static func build_tutorial_intro() -> Array[Dictionary]:
+	var beats: Array[Dictionary] = []
+	beats.append({
+		"lich": {
+			"slot": "CENTER_NORTH",
+			"emotion": "happy",
+		},
+		"camera": {
+			"target": "MIDPOINT",
+			"zoom_mul": 0.88,
+		},
+		"fx": {
+			"letterbox": true,
+		},
+		"say": {
+			"speaker": "LICH",
+			"text": "Контракт скреплён — теперь ты на моей доске.",
+			"cps": 36.0,
+			"wait_input": true,
+		},
+	})
+	beats.append({
+		"lich": {
+			"keep_slot": true,
+			"emotion": "curious",
+			"left_hand": "deformation",
+			"right_hand": "deformation",
+			"hand_mode": "LOOM_CLAWS",
+		},
+		"board": {
+			"cmd": "TUTORIAL_REVEAL_STAGE_1",
+			"params": {},
+		},
+		"say": {
+			"speaker": "LICH",
+			"text": "Посмотрим, как ты ходишь, пока я перекраиваю землю.",
+			"cps": 36.0,
+			"wait_input": true,
+		},
+	})
+	beats.append({
+		"fx": {
+			"letterbox": false,
+		},
+		"camera": {
+			"target": "HERO",
+			"zoom_mul": 1.0,
+		},
+		"min_duration": 0.22,
+	})
+	return beats
+
+
 static func build_dungeon_drop_intro(arena_center_cell: Vector2i = Vector2i.ZERO) -> Array[Dictionary]:
 	var beats: Array[Dictionary] = []
 	beats.append({

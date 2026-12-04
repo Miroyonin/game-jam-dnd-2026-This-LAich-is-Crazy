@@ -41,7 +41,6 @@ static func for_biome(p_biome: CBTypes.Biome) -> CBBiomeProfile:
 				CBTypes.LichMove.SHIFT_ROW,
 				CBTypes.LichMove.PLACE_TRAP,
 				CBTypes.LichMove.TEAR_ARENA,
-				CBTypes.LichMove.COMPLEX_TRAP,
 				CBTypes.LichMove.COMPRESS_ARENA,
 			]
 		CBTypes.Biome.BOSS_SANCTUM:

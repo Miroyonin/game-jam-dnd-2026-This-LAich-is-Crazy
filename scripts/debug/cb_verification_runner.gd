@@ -12,8 +12,12 @@ var _finished: bool = false
 
 func _initialize() -> void:
 	_test_static_isolation_and_anti_bloat()
-	_test_tutorial_move_only_flow()
-	_test_skip_tutorial_portal()
+	_test_v1142_tutorial_single_block_and_stage1_bump()
+	_test_v1142_tutorial_stage1_seal_break_no_softlock()
+	_test_v1142_tutorial_stage2_dodge_and_hit_branches()
+	_test_v1142_tutorial_stage3_combat_and_portal()
+	_test_v1142_tutorial_death_retry_clean()
+	_test_v1142_skip_tutorial_transition()
 	_test_anti_cheese_trapped_rules()
 	_test_sliding_arena_scaling_beacons_and_intermission()
 	_test_falling_tree_and_enemy_abyss_signal()
@@ -27,9 +31,9 @@ func _initialize() -> void:
 	_test_500_turn_castle_stress()
 	_test_dungeon_tear_arena_and_pits()
 	_test_dungeon_jagged_tear_bridges_and_compress()
-	_test_dungeon_complex_blast_trap_and_chain()
 	_test_enemy_obstacle_destruction_and_dungeon_archetypes()
 	_test_500_turn_dungeon_stress()
+	_test_v1141_tear_bridge_never_spawns_spike_under_actor()
 	_test_shift_resilience_on_window_shift()
 	_test_cunning_shift_variations_and_5_row_wave()
 	_test_variable_width_tear_partial_compress_and_ability_api()
@@ -177,6 +181,13 @@ func _has_event(events: Array[CBTypes.TurnEvent], ev_type: CBTypes.EventType) ->
 	return false
 
 
+func _tutorial_outcome(events: Array[CBTypes.TurnEvent]) -> String:
+	for ev: CBTypes.TurnEvent in events:
+		if ev.extra.has("tutorial_outcome"):
+			return String(ev.extra["tutorial_outcome"])
+	return ""
+
+
 func _contract_by_id(contract_id: String) -> CBContractDef:
 	for c: CBContractDef in CBContractCatalog.get_all_playable():
 		if c.id == contract_id:
@@ -241,129 +252,220 @@ func _test_static_isolation_and_anti_bloat() -> void:
 			_assert(m == null, "Core script %s references UI/Scene class '%s'" % [path, m.get_string() if m != null else ""])
 
 
-func _test_tutorial_move_only_flow() -> void:
+func _test_v1142_tutorial_single_block_and_stage1_bump() -> void:
 	var seq := CBGameSequencer.new()
 	seq.start_new_game(CBPacingProfile.create_on_game(), 42, true)
-	_assert(seq.state.stage == CBTypes.Stage.TUTORIAL, "Tutorial must start first in ON_GAME")
-	_assert(seq.state.tutorial_etude == 1, "Tutorial must start at etude 1")
+	_assert(seq.state.stage == CBTypes.Stage.TUTORIAL, "v1.14.2 tutorial must start first in ON_GAME")
+	_assert(seq.state.tutorial_etude == 0, "v1.14.2 tutorial must start at etude 0")
+	_assert(seq.state.grid.size() == 1 and seq.state.grid.has(Vector2i(0, 0)), "Tutorial must start on a single block (0,0)")
+	_assert(seq.state.get_tile(Vector2i(0, 0)) == int(CBTypes.TileType.FLOOR), "Start block (0,0) must be FLOOR")
 
-	# Wall bump must NOT tick turn_index
-	var wall_res: Dictionary = seq.step_direction(Vector2i(0, -1))
-	_assert(_has_event(wall_res["events"] as Array[CBTypes.TurnEvent], CBTypes.EventType.PLAYER_BUMPED_WALL), "Expected PLAYER_BUMPED_WALL")
-	_assert(seq.state.turn_index == 0, "Wall bump must not increment turn_index")
+	var reveal_events: Array[CBTypes.TurnEvent] = []
+	seq.tutorial.reveal_stage_1(seq.state, reveal_events)
+	_assert(seq.state.tutorial_etude == 1, "reveal_stage_1 must raise etude 1")
+	_assert(_has_event(reveal_events, CBTypes.EventType.TILES_GROWN), "reveal_stage_1 must emit TILES_GROWN")
+	_assert(
+		seq.state.pending_lich_move != null
+		and seq.state.pending_lich_move.move == CBTypes.LichMove.SWAP_BLOCKS,
+		"Stage 1 must telegraph SWAP_BLOCKS"
+	)
+	_assert(
+		seq.state.pending_lich_move != null and seq.state.pending_lich_move.countdown == 1,
+		"Stage 1 SWAP_BLOCKS must start at countdown 1"
+	)
 
-	# Etude 1: 3 steps right to (3,0)
-	seq.step_direction(Vector2i(1, 0))
-	seq.step_direction(Vector2i(1, 0))
-	var e1_res: Dictionary = seq.step_direction(Vector2i(1, 0))
-	_assert(_has_event(e1_res["events"] as Array[CBTypes.TurnEvent], CBTypes.EventType.BEACON_CLAIMED), "Etude 1 must claim beacon")
-	_assert(seq.state.tutorial_etude == 2, "Should advance to etude 2")
-
-	# Etude 2 (v1.2.1): bumping the highlighted SWAP_BLOCKS target tree executes SWAP_BLOCKS directly
-	seq.step_direction(Vector2i(0, -1))
-	_assert(seq.state.pending_lich_move != null and seq.state.pending_lich_move.move == CBTypes.LichMove.SWAP_BLOCKS, "Etude 2 must telegraph SWAP_BLOCKS")
-	var turn_before_swap_bump: int = seq.state.turn_index
-	var bump_res: Dictionary = seq.step_direction(Vector2i(0, -1))
+	var bump_res: Dictionary = seq.step_direction(Vector2i(1, 0))
 	var bump_events: Array[CBTypes.TurnEvent] = bump_res["events"] as Array[CBTypes.TurnEvent]
-	_assert(_has_event(bump_events, CBTypes.EventType.PLAYER_BUMPED_TREE), "Expected PLAYER_BUMPED_TREE on swap target bump")
-	_assert(_has_event(bump_events, CBTypes.EventType.SWAP_EXECUTED), "Bumping active SWAP_BLOCKS tree must tick & execute SWAP_BLOCKS")
-	_assert(seq.state.turn_index == turn_before_swap_bump + 1, "Bumping active SWAP_BLOCKS target tree must increment turn_index")
-	_assert(seq.state.get_tile(Vector2i(3, -2)) == int(CBTypes.TileType.FLOOR), "Tree at (3,-2) should be swapped away")
+	_assert(_has_event(bump_events, CBTypes.EventType.PLAYER_BUMPED_TREE), "First D must bump the tree on Layer 1 (1,0)")
+	_assert(_has_event(bump_events, CBTypes.EventType.SWAP_EXECUTED), "Bumping the Layer 1 tree must execute SWAP_BLOCKS")
+	_assert(_tutorial_outcome(bump_events) == "STAGE1_BUMP_SWAPPED", "Stage 1 bump must emit STAGE1_BUMP_SWAPPED")
+	_assert(seq.state.tutorial_etude == 2, "Stage 1 bump must raise etude 2")
+	_assert(seq.state.get_tile(Vector2i(1, 0)) == int(CBTypes.TileType.FLOOR), "Layer 1 (1,0) must open as FLOOR")
+	_assert(seq.state.get_tile(Vector2i(2, -1)) == int(CBTypes.TileType.TREE), "Tree must move to Layer 2 side cell (2,-1)")
+	_assert(seq.state.pending_lich_move == null, "Layer 3 plug telegraph must wait 1 turn after opening Layer 1")
 
-	seq.step_direction(Vector2i(0, -1))
-	_assert(seq.state.player_pos == Vector2i(3, -2), "Player must advance onto cleared (3,-2)")
+	# Next turn: stepping onto Layer 1 (1,0) triggers the Layer 3 (3,0) plug telegraph
+	seq.step_direction(Vector2i(1, 0))
+	_assert(seq.state.player_pos == Vector2i(1, 0), "Stepping right must enter Layer 1 (1,0)")
 	_assert(
 		seq.state.pending_lich_move != null
 		and seq.state.pending_lich_move.move == CBTypes.LichMove.SWAP_BLOCKS
-		and seq.state.pending_lich_move.target_b == Vector2i(3, -3),
-		"Etude 2 must telegraph closing swap onto (3,-3) to teach spell cancel"
+		and seq.state.pending_lich_move.target_b == Vector2i(3, 0),
+		"One turn later, Lich must telegraph SWAP_BLOCKS to plug Layer 3 (3,0)"
 	)
 
-	# Retreat instead of stepping onto (3,-3) triggers closing swap -> reopen loop
-	var retreat_res: Dictionary = seq.step_direction(Vector2i(0, 1))
-	_assert(_has_event(retreat_res["events"] as Array[CBTypes.TurnEvent], CBTypes.EventType.SWAP_EXECUTED), "Retreating must let closing SWAP_BLOCKS execute")
-	_assert(seq.state.get_tile(Vector2i(3, -3)) == int(CBTypes.TileType.TREE), "Closing swap must place TREE at (3,-3)")
-	seq.step_direction(Vector2i(0, -1))
+	# Stepping back lets Lich plug Layer 3 (3,0), and bumping re-opens it cleanly
+	seq.step_direction(Vector2i(-1, 0))
+	seq.step_direction(Vector2i(1, 0))
+	_assert(seq.state.get_tile(Vector2i(3, 0)) == int(CBTypes.TileType.TREE), "Hesitating/stepping back must plug Layer 3 (3,0) with TREE")
 	_assert(
 		seq.state.pending_lich_move != null
-		and seq.state.pending_lich_move.move == CBTypes.LichMove.SWAP_BLOCKS
-		and seq.state.pending_lich_move.target_a == Vector2i(3, -3)
-		and seq.state.pending_lich_move.target_b == Vector2i(4, -2),
-		"Returning to (3,-2) must re-telegraph SWAP_BLOCKS (3,-3)<->(4,-2)"
+		and seq.state.pending_lich_move.move == CBTypes.LichMove.SWAP_BLOCKS,
+		"After plugging Layer 3 (3,0), Lich must telegraph SWAP_BLOCKS to open it again"
 	)
-	var reopen_res: Dictionary = seq.step_direction(Vector2i(0, -1))
-	_assert(_has_event(reopen_res["events"] as Array[CBTypes.TurnEvent], CBTypes.EventType.SWAP_EXECUTED), "Bumping (3,-3) must reopen path")
-	_assert(seq.state.get_tile(Vector2i(3, -3)) == int(CBTypes.TileType.FLOOR), "Reopened (3,-3) must be FLOOR")
+	seq.step_direction(Vector2i(1, 0))
+	_assert(seq.state.get_tile(Vector2i(3, 0)) == int(CBTypes.TileType.FLOOR), "Re-opened Layer 3 (3,0) must be FLOOR again")
+
+
+func _test_v1142_tutorial_stage1_seal_break_no_softlock() -> void:
+	var seq := CBGameSequencer.new()
+	seq.start_new_game(CBPacingProfile.create_on_game(), 43, true)
+	var reveal_events: Array[CBTypes.TurnEvent] = []
+	seq.tutorial.reveal_stage_1(seq.state, reveal_events)
+
+	# Open Layer 1, step to (1,0) -> plug telegraph on (3,0), step to (2,0), then step onto (3,0) to break seal
+	seq.step_direction(Vector2i(1, 0))
+	seq.step_direction(Vector2i(1, 0))
+	seq.step_direction(Vector2i(1, 0))
+	var seal_res: Dictionary = seq.step_direction(Vector2i(1, 0))
+	var seal_events: Array[CBTypes.TurnEvent] = seal_res["events"] as Array[CBTypes.TurnEvent]
+	_assert(_has_event(seal_events, CBTypes.EventType.SWAP_BLOCKED), "Stepping onto Layer 3 (3,0) must emit SWAP_BLOCKED")
+	_assert(seq.state.player_pos == Vector2i(3, 0), "Player must stand on Layer 3 (3,0)")
+	seq.step_direction(Vector2i(1, 0))
+	_assert(seq.state.player_pos == Vector2i(4, 0), "Layer 3 (3,0) must allow reaching Stage 2 (4,0) without softlock")
+
+
+func _test_v1142_tutorial_stage2_dodge_and_hit_branches() -> void:
+	var seq_dodge := CBGameSequencer.new()
+	seq_dodge.start_new_game(CBPacingProfile.create_on_game(), 44, true)
+	_drive_tutorial_to_stage_2_entry(seq_dodge)
+	var push_tel_res: Dictionary = seq_dodge.step_direction(Vector2i(1, 0))
+	var push_tel_events: Array[CBTypes.TurnEvent] = push_tel_res["events"] as Array[CBTypes.TurnEvent]
 	_assert(
-		seq.state.pending_lich_move != null
-		and seq.state.pending_lich_move.move == CBTypes.LichMove.SWAP_BLOCKS
-		and seq.state.pending_lich_move.target_b == Vector2i(3, -3),
-		"Lich must re-telegraph closing swap onto (3,-3) until player steps onto it"
+		seq_dodge.state.pending_lich_move != null
+		and seq_dodge.state.pending_lich_move.move == CBTypes.LichMove.PUSH_TREE
+		and seq_dodge.state.pending_lich_move.target_a == Vector2i(5, -2),
+		"Reaching x == 5 must telegraph PUSH_TREE from (5,-2)"
 	)
+	_assert(_tutorial_outcome(push_tel_events) == "STAGE2_PUSH_TELEGRAPH", "Stage 2 push must emit STAGE2_PUSH_TELEGRAPH")
 
-	# Step onto (3,-3) cancels the swap spell and advances to Etude 3
-	var cancel_res: Dictionary = seq.step_direction(Vector2i(0, -1))
-	var cancel_events: Array[CBTypes.TurnEvent] = cancel_res["events"] as Array[CBTypes.TurnEvent]
-	_assert(_has_event(cancel_events, CBTypes.EventType.SWAP_BLOCKED), "Stepping onto swap circle (3,-3) must emit SWAP_BLOCKED")
-	_assert(seq.state.get_tile(Vector2i(3, -3)) == int(CBTypes.TileType.FLOOR), "Blocked swap must leave (3,-3) open")
-	_assert(seq.state.tutorial_etude == 3, "Should advance to etude 3 at (3,-3)")
-
-	# Etude 3: step onto (3,-4), trigger PUSH_TREE, dodge left for CLOSE_CALL
-	seq.step_direction(Vector2i(0, -1))
-	_assert(seq.state.pending_lich_move != null and seq.state.pending_lich_move.move == CBTypes.LichMove.PUSH_TREE, "Etude 3 must telegraph PUSH_TREE")
-	var dodge_res: Dictionary = seq.step_direction(Vector2i(-1, 0))
+	var dodge_res: Dictionary = seq_dodge.step_direction(Vector2i(1, 0))
 	var dodge_events: Array[CBTypes.TurnEvent] = dodge_res["events"] as Array[CBTypes.TurnEvent]
-	_assert(_has_event(dodge_events, CBTypes.EventType.TREE_PUSHED), "Etude 3 must push tree")
-	_assert(_has_event(dodge_events, CBTypes.EventType.CLOSE_CALL), "Etude 3 dodge must emit CLOSE_CALL")
-	_assert(seq.state.tutorial_etude == 4, "Should advance to etude 4")
+	_assert(_has_event(dodge_events, CBTypes.EventType.TREE_FELL_ABYSS), "Clean sidestep must push the tree into the abyss")
+	_assert(_tutorial_outcome(dodge_events) == "STAGE2_DODGED_CLEAN", "Clean dodge must emit STAGE2_DODGED_CLEAN")
+	_assert(seq_dodge.state.tutorial_etude == 3, "Clean dodge must raise etude 3")
 
-	# Etude 4: enter doorway (5,-5), summon at (8,-5), approach (7,-5) -> see ENEMY_TELEGRAPHED -> dodge Lunge-on-Miss -> kill with 0 dmg
-	seq.step_direction(Vector2i(0, -1))
+	var seq_hit := CBGameSequencer.new()
+	seq_hit.start_new_game(CBPacingProfile.create_on_game(), 45, true)
+	_drive_tutorial_to_stage_2_entry(seq_hit)
+	seq_hit.step_direction(Vector2i(0, -1))
+	seq_hit.step_direction(Vector2i(1, 0))
+	_assert(
+		seq_hit.state.pending_lich_move != null
+		and seq_hit.state.pending_lich_move.move == CBTypes.LichMove.PUSH_TREE,
+		"Reaching (5,-1) must telegraph PUSH_TREE"
+	)
+	var hit_res: Dictionary = seq_hit.step_direction(Vector2i(0, 1))
+	var hit_events: Array[CBTypes.TurnEvent] = hit_res["events"] as Array[CBTypes.TurnEvent]
+	_assert(_has_event(hit_events, CBTypes.EventType.PLAYER_DAMAGED), "Staying on the log lane must damage the player")
+	_assert(_tutorial_outcome(hit_events) == "STAGE2_HIT_BY_LOG", "Log hit must emit STAGE2_HIT_BY_LOG")
+	_assert(seq_hit.state.tutorial_etude == 3, "Stage 3 must still rise after a log hit")
+
+
+func _test_v1142_tutorial_stage3_combat_and_portal() -> void:
+	var seq := CBGameSequencer.new()
+	seq.start_new_game(CBPacingProfile.create_on_game(), 46, true)
+	_drive_tutorial_to_stage_3(seq)
+	_assert(seq.state.tutorial_etude == 3, "Drive helper must reach etude 3")
+	_assert(seq.state.player_pos == Vector2i(6, 0), "Clean dodge must leave the player at (6,0)")
+	_assert(
+		seq.state.pending_lich_move != null
+		and seq.state.pending_lich_move.move == CBTypes.LichMove.SUMMON_RARE_ENEMY
+		and seq.state.pending_lich_move.target_a == Vector2i(9, 0),
+		"Reaching Stage 3 at (6,0) must immediately telegraph SUMMON_RARE_ENEMY at (9,0)"
+	)
+
+	var summon_res: Dictionary = seq.step_direction(Vector2i(1, 0))
+	_assert(seq.state.player_pos == Vector2i(7, 0), "Player must enter (7,0)")
+	_assert(not seq.state.grid.has(Vector2i(6, 0)), "Entering (7,0) must crumble Stage 2 cells with x <= 6")
+	_assert(_has_event(summon_res["events"] as Array[CBTypes.TurnEvent], CBTypes.EventType.ENEMY_SUMMONED), "Entering (7,0) must spawn the tutorial enemy")
+	_assert(seq.state.enemies.size() == 1 and seq.state.enemies[0].pos == Vector2i(9, 0), "Tutorial enemy must stand at (9,0)")
+
 	seq.step_direction(Vector2i(1, 0))
+	_assert(seq.state.player_pos == Vector2i(8, 0), "Player must step to (8,0)")
+	_assert(seq.state.enemies.size() == 1 and seq.state.enemies[0].has_telegraph, "Enemy spawned a beat earlier must telegraph its attack when player steps to (8,0)")
+
 	seq.step_direction(Vector2i(1, 0))
-	seq.step_direction(Vector2i(1, 0))
-	_assert(seq.state.player_pos == Vector2i(5, -5), "Player should be at (5,-5)")
-	_assert(seq.state.pending_lich_move != null and seq.state.pending_lich_move.move == CBTypes.LichMove.SUMMON_RARE_ENEMY, "Etude 4 must place summon rune")
-	_assert(seq.state.pending_lich_move.target_a == Vector2i(8, -5), "Etude 4 summon must target (8,-5)")
+	_assert(seq.state.enemies.size() == 1 and seq.state.enemies[0].hp == 1, "First strike must leave the enemy at 1 HP")
 
-	var spawn_res: Dictionary = seq.step_direction(Vector2i(1, 0))
-	_assert(_has_event(spawn_res["events"] as Array[CBTypes.TurnEvent], CBTypes.EventType.ENEMY_SUMMONED), "Enemy must summon at (8,-5)")
-	_assert(seq.state.enemies.size() == 1 and seq.state.enemies[0].pos == Vector2i(8, -5) and not seq.state.enemies[0].just_spawned, "Summoned enemy at (8,-5) must be active next turn")
-
-	var approach_res: Dictionary = seq.step_direction(Vector2i(1, 0))
-	_assert(_has_event(approach_res["events"] as Array[CBTypes.TurnEvent], CBTypes.EventType.ENEMY_TELEGRAPHED), "Even-parity approach (7,-5) must trigger RED enemy attack telegraph")
-	_assert(seq.state.enemies[0].has_telegraph and seq.state.enemies[0].telegraph_target == Vector2i(7, -5), "Enemy must telegraph (7,-5)")
-
-	var etude4_dodge: Dictionary = seq.step_direction(Vector2i(0, -1))
-	var e4_dodge_evs: Array[CBTypes.TurnEvent] = etude4_dodge["events"] as Array[CBTypes.TurnEvent]
-	_assert(_has_event(e4_dodge_evs, CBTypes.EventType.CLOSE_CALL), "Dodging Etude 4 telegraph must trigger Lunge-on-Miss CLOSE_CALL")
-	_assert(seq.state.enemies[0].pos == Vector2i(7, -5), "Enemy must lunge into (7,-5)")
-
-	var hit_res: Dictionary = seq.step_direction(Vector2i(0, 1))
-	_assert(_has_event(hit_res["events"] as Array[CBTypes.TurnEvent], CBTypes.EventType.ENEMY_HIT), "Counter-strike 1 must hit enemy")
-	var kill_res: Dictionary = seq.step_direction(Vector2i(0, 1))
+	var kill_res: Dictionary = seq.step_direction(Vector2i(1, 0))
 	var kill_events: Array[CBTypes.TurnEvent] = kill_res["events"] as Array[CBTypes.TurnEvent]
-	_assert(_has_event(kill_events, CBTypes.EventType.ENEMY_KILLED), "Second hit must kill tutorial enemy")
-	_assert(_has_event(kill_events, CBTypes.EventType.PORTAL_OPENED), "Killing enemy must open portal at (9,-5)")
-	_assert(seq.state.player_hp == seq.state.player_max_hp, "Tutorial Etude 4 dodge + counter must take 0 damage")
+	_assert(_has_event(kill_events, CBTypes.EventType.ENEMY_KILLED), "Second strike must kill the tutorial enemy")
+	_assert(_has_event(kill_events, CBTypes.EventType.PORTAL_OPENED), "Killing the enemy must open the portal")
+	_assert(_tutorial_outcome(kill_events) == "STAGE3_ENEMY_KILLED", "Portal opening must emit STAGE3_ENEMY_KILLED")
+	_assert(seq.state.get_tile(Vector2i(11, 0)) == int(CBTypes.TileType.NEXT_ROUND_PORTAL), "Portal must grow on (11,0)")
 
 	seq.step_direction(Vector2i(1, 0))
 	var portal_res: Dictionary = seq.step_direction(Vector2i(1, 0))
-	_assert(String(portal_res["transition"]) == "NEXT_ROUND", "Stepping onto tutorial exit (9,-5) must trigger NEXT_ROUND")
+	_assert(String(portal_res["transition"]) == "NEXT_ROUND", "Stepping on (11,0) must return NEXT_ROUND")
 	seq.apply_transition("NEXT_ROUND")
-	_assert(seq.state.stage == CBTypes.Stage.ON_GAME and seq.state.round_index == 1, "Must enter Forest Round 1")
+	_assert(
+		seq.state.stage == CBTypes.Stage.ON_GAME
+		and seq.state.biome == CBTypes.Biome.FOREST
+		and seq.state.round_index == 1,
+		"NEXT_ROUND from tutorial must enter Forest Round 1"
+	)
 
 
-func _test_skip_tutorial_portal() -> void:
+func _test_v1142_tutorial_death_retry_clean() -> void:
+	var seq_stage2 := CBGameSequencer.new()
+	seq_stage2.start_new_game(CBPacingProfile.create_on_game(), 47, true)
+	_drive_tutorial_to_stage_2_entry(seq_stage2)
+	seq_stage2.step_direction(Vector2i(0, -1))
+	seq_stage2.step_direction(Vector2i(1, 0))
+	seq_stage2.state.player_hp = 1
+	var death2_res: Dictionary = seq_stage2.step_direction(Vector2i(0, 1))
+	var death2_events: Array[CBTypes.TurnEvent] = death2_res["events"] as Array[CBTypes.TurnEvent]
+	_assert(seq_stage2.state.player_pos == Vector2i(4, 0), "Death in Stage 2 must roll back to (4,0)")
+	_assert(seq_stage2.state.player_hp == seq_stage2.state.player_max_hp, "Death in Stage 2 must refill HP")
+	_assert(seq_stage2.state.tutorial_etude == 2, "Death in Stage 2 must keep etude 2")
+	_assert(_tutorial_outcome(death2_events) == "TUTORIAL_RETRY", "Death in Stage 2 must emit TUTORIAL_RETRY")
+
+	var seq_stage3 := CBGameSequencer.new()
+	seq_stage3.start_new_game(CBPacingProfile.create_on_game(), 48, true)
+	_drive_tutorial_to_stage_3(seq_stage3)
+	seq_stage3.step_direction(Vector2i(1, 0))
+	seq_stage3.step_direction(Vector2i(1, 0))
+	_assert(seq_stage3.state.enemies.size() == 1, "Stage 3 death setup must have one enemy")
+	if seq_stage3.state.enemies.size() == 1:
+		var killer: CBTypes.EnemyState = seq_stage3.state.enemies[0]
+		killer.has_telegraph = true
+		killer.telegraph_target = Vector2i(8, 1)
+		killer.telegraph_cells = [Vector2i(8, 1)]
+		killer.telegraph_dir = Vector2i(0, -1)
+	seq_stage3.state.player_hp = 1
+	var death3_res: Dictionary = seq_stage3.step_direction(Vector2i(0, 1))
+	var death3_events: Array[CBTypes.TurnEvent] = death3_res["events"] as Array[CBTypes.TurnEvent]
+	_assert(seq_stage3.state.player_pos == Vector2i(7, 0), "Death in Stage 3 must roll back to (7,0)")
+	_assert(seq_stage3.state.player_hp == seq_stage3.state.player_max_hp, "Death in Stage 3 must refill HP")
+	_assert(seq_stage3.state.enemies.is_empty(), "Death in Stage 3 must clear enemies")
+	_assert(seq_stage3.state.tutorial_etude == 3, "Death in Stage 3 must keep etude 3")
+	_assert(_tutorial_outcome(death3_events) == "TUTORIAL_RETRY", "Death in Stage 3 must emit TUTORIAL_RETRY")
+
+
+func _test_v1142_skip_tutorial_transition() -> void:
 	var seq := CBGameSequencer.new()
 	seq.start_new_game(CBPacingProfile.create_on_game(), 77, true)
-	var warn_res: Dictionary = seq.step_direction(Vector2i(-1, 0))
-	_assert(_has_event(warn_res["events"] as Array[CBTypes.TurnEvent], CBTypes.EventType.LICH_TAUNT), "SKIP_WARNING must emit taunt")
-	var skip_res: Dictionary = seq.step_direction(Vector2i(-1, 0))
-	_assert(String(skip_res["transition"]) == "SKIP_TUTORIAL", "SKIP_PORTAL must trigger SKIP_TUTORIAL")
 	seq.apply_transition("SKIP_TUTORIAL")
-	_assert(seq.state.stage == CBTypes.Stage.ON_GAME and seq.state.round_index == 1, "Skip must start Round 1 Forest")
-	_assert(seq.state.beacons_claimed == 0 and seq.state.has_active_goal, "Forest must start with distant Beacon 1")
+	_assert(seq.state.stage == CBTypes.Stage.ON_GAME, "SKIP_TUTORIAL must enter ON_GAME")
+	_assert(seq.state.biome == CBTypes.Biome.FOREST, "SKIP_TUTORIAL must enter FOREST")
+	_assert(seq.state.round_index == 1, "SKIP_TUTORIAL must enter Round 1")
+
+
+func _drive_tutorial_to_stage_2_entry(seq: CBGameSequencer) -> void:
+	var reveal_events: Array[CBTypes.TurnEvent] = []
+	seq.tutorial.reveal_stage_1(seq.state, reveal_events)
+	seq.step_direction(Vector2i(1, 0))
+	seq.step_direction(Vector2i(1, 0))
+	seq.step_direction(Vector2i(1, 0))
+	seq.step_direction(Vector2i(1, 0))
+	seq.step_direction(Vector2i(1, 0))
+
+
+func _drive_tutorial_to_stage_3(seq: CBGameSequencer) -> void:
+	_drive_tutorial_to_stage_2_entry(seq)
+	seq.step_direction(Vector2i(1, 0))
+	seq.step_direction(Vector2i(1, 0))
 
 
 func _test_anti_cheese_trapped_rules() -> void:
@@ -666,9 +768,6 @@ func _test_telegraph_two_channel_semiotics() -> void:
 	var m_shift_edge: Node3D = CBMeshFactory.create_telegraph_marker("SHIFT_EDGE", Vector2i(1, 0))
 	var m_charge: Node3D = CBMeshFactory.create_telegraph_marker("CHARGE", Vector2i(0, 1))
 	var m_tear: Node3D = CBMeshFactory.create_telegraph_marker("TEAR")
-	var m_blast_place: Node3D = CBMeshFactory.create_telegraph_marker("BLAST_PLACE")
-	var m_blast_warn: Node3D = CBMeshFactory.create_telegraph_marker("BLAST_WARN")
-	var m_blast_danger: Node3D = CBMeshFactory.create_telegraph_marker("BLAST_DANGER")
 	var m_leap: Node3D = CBMeshFactory.create_telegraph_marker("LEAP")
 	var m_cleave: Node3D = CBMeshFactory.create_telegraph_marker("CLEAVE", Vector2i(1, 0))
 	var m_crush: Node3D = CBMeshFactory.create_telegraph_marker("COMPRESS_CRUSH", Vector2i(1, 0))
@@ -677,7 +776,6 @@ func _test_telegraph_two_channel_semiotics() -> void:
 	_assert(String(m_shift_edge.get_meta("telegraph_channel", "")) == "DANGER", "SHIFT_EDGE marker must belong to DANGER channel")
 	_assert(String(m_charge.get_meta("telegraph_channel", "")) == "DANGER", "CHARGE marker must belong to DANGER channel")
 	_assert(String(m_tear.get_meta("telegraph_channel", "")) == "DANGER", "TEAR marker must belong to DANGER channel")
-	_assert(String(m_blast_danger.get_meta("telegraph_channel", "")) == "DANGER", "BLAST_DANGER marker must belong to DANGER channel")
 	_assert(String(m_leap.get_meta("telegraph_channel", "")) == "DANGER", "LEAP marker must belong to DANGER channel")
 	_assert(String(m_cleave.get_meta("telegraph_channel", "")) == "DANGER", "CLEAVE marker must belong to DANGER channel")
 	_assert(String(m_crush.get_meta("telegraph_channel", "")) == "DANGER", "COMPRESS_CRUSH marker must belong to DANGER channel")
@@ -685,9 +783,7 @@ func _test_telegraph_two_channel_semiotics() -> void:
 	_assert(String(m_summon.get_meta("telegraph_channel", "")) == "LICH_MAGIC", "SUMMON marker must belong to LICH_MAGIC channel")
 	_assert(String(m_trap.get_meta("telegraph_channel", "")) == "LICH_MAGIC", "TRAP marker must belong to LICH_MAGIC channel")
 	_assert(String(m_shift_safe.get_meta("telegraph_channel", "")) == "LICH_MAGIC", "SHIFT_SAFE marker must belong to LICH_MAGIC channel")
-	_assert(String(m_blast_place.get_meta("telegraph_channel", "")) == "LICH_MAGIC", "BLAST_PLACE marker must belong to LICH_MAGIC channel")
-	_assert(String(m_blast_warn.get_meta("telegraph_channel", "")) == "LICH_MAGIC", "BLAST_WARN marker must belong to LICH_MAGIC channel")
-	for node_m: Node3D in [m_enemy, m_push, m_swap, m_summon, m_trap, m_shift_safe, m_shift_edge, m_charge, m_tear, m_blast_place, m_blast_warn, m_blast_danger, m_leap, m_cleave, m_crush]:
+	for node_m: Node3D in [m_enemy, m_push, m_swap, m_summon, m_trap, m_shift_safe, m_shift_edge, m_charge, m_tear, m_leap, m_cleave, m_crush]:
 		node_m.free()
 
 
@@ -1237,73 +1333,6 @@ func _test_dungeon_tear_arena_and_pits() -> void:
 	_assert(_has_event(pit_push["events"] as Array[CBTypes.TurnEvent], CBTypes.EventType.TREE_FELL_ABYSS), "PUSH_TREE over internal TEAR_ARENA pit must emit TREE_FELL_ABYSS")
 
 
-func _test_dungeon_complex_blast_trap_and_chain() -> void:
-	var seq := CBGameSequencer.new()
-	seq.start_new_game(CBPacingProfile.create_on_game(), 802)
-	seq.debug_jump_to_dungeon()
-	seq.state.grid.clear()
-	seq.state.enemies.clear()
-	seq.state.torn_cells.clear()
-	seq.state.primed_blasts.clear()
-	seq.state.has_active_goal = false
-	for x: int in range(-3, 4):
-		for y: int in range(-2, 3):
-			seq.state.set_tile(Vector2i(x, y), int(CBTypes.TileType.FLOOR))
-	seq.state.window_center = Vector2i.ZERO
-	seq.state.player_pos = Vector2i(0, 0)
-	seq.state.lich_cooldown = 10
-
-	# 1. Counterplay: stepping onto purple-gold COMPLEX_TRAP marker cancels placement
-	seq.state.pending_lich_move = CBTypes.PendingLichMove.new(
-		CBTypes.LichMove.COMPLEX_TRAP,
-		CBTypes.CauseId.CAUSE_COMPLEX_TRAP,
-		Vector2i(1, 0),
-		Vector2i(1, 0),
-		Vector2i.ZERO,
-		[Vector2i(1, 0)]
-	)
-	var blk: Dictionary = seq.step_direction(Vector2i(1, 0))
-	_assert(_has_event(blk["events"] as Array[CBTypes.TurnEvent], CBTypes.EventType.TRAP_BLOCKED), "Stepping onto COMPLEX_TRAP marker must emit TRAP_BLOCKED")
-	_assert(seq.state.get_tile(Vector2i(1, 0)) == int(CBTypes.TileType.FLOOR), "Blocked COMPLEX_TRAP must remain FLOOR")
-
-	# 2. Player steps on BLAST_TRAP -> fuse=2 -> 2-step Move-Only escape (0 dmg) while enemy takes hit, pillar shatters, and neighbor BLAST_TRAP chains!
-	seq.state.grid.clear()
-	seq.state.enemies.clear()
-	seq.state.primed_blasts.clear()
-	for x2: int in range(-3, 4):
-		for y2: int in range(-2, 3):
-			seq.state.set_tile(Vector2i(x2, y2), int(CBTypes.TileType.FLOOR))
-	seq.state.player_pos = Vector2i(-1, 0)
-	seq.state.set_tile(Vector2i(0, 0), int(CBTypes.TileType.BLAST_TRAP))
-	seq.state.set_tile(Vector2i(0, -1), int(CBTypes.TileType.BLAST_TRAP)) # neighbor for chain detonation!
-	seq.state.set_tile(Vector2i(1, 0), int(CBTypes.TileType.TREE)) # pillar in + cross!
-	var chaser: CBTypes.EnemyState = seq.state.add_enemy(Vector2i(0, 1), 2, false, CBTypes.EnemyArchetype.STALKER)
-	chaser.just_spawned = true
-
-	var step1: Dictionary = seq.step_direction(Vector2i(1, 0)) # lands on (0,0) BLAST_TRAP -> fuse=2
-	_assert(_has_event(step1["events"] as Array[CBTypes.TurnEvent], CBTypes.EventType.BLAST_TRAP_PRIMED), "Stepping onto BLAST_TRAP must prime it")
-	_assert(int(seq.state.primed_blasts.get(Vector2i(0, 0), 0)) == 2, "Player triggering BLAST_TRAP must arm 2-turn fuse")
-
-	chaser.just_spawned = true
-	var step2: Dictionary = seq.step_direction(Vector2i(-1, 0)) # player moves to (-1,0) (d=1), fuse 2->1 RED DANGER!
-	_assert(bool(step2["new_dangerous_telegraph"]), "Fuse countdown to 1 must trigger Telegraph Input Guard")
-	_assert(int(seq.state.primed_blasts.get(Vector2i(0, 0), 0)) == 1, "Blast fuse must tick to 1")
-
-	chaser.just_spawned = true
-	var step3: Dictionary = seq.step_direction(Vector2i(-1, 0)) # player escapes to (-2,0) (d=2), fuse 1->0 DETONATES!
-	var s3_evs: Array[CBTypes.TurnEvent] = step3["events"] as Array[CBTypes.TurnEvent]
-	var detonated_count: int = 0
-	for ev: CBTypes.TurnEvent in s3_evs:
-		if ev.type == CBTypes.EventType.BLAST_DETONATED:
-			detonated_count += 1
-	_assert(detonated_count == 2, "Adjacent BLAST_TRAP at (0,-1) must chain-detonate (expected 2 detonations, got %d)" % detonated_count)
-	_assert(_has_event(s3_evs, CBTypes.EventType.OBSTACLE_DESTROYED), "Blast detonation must shatter pillar in + cross")
-	_assert(_has_event(s3_evs, CBTypes.EventType.CLOSE_CALL), "Escaping blast cross on final turn must emit CLOSE_CALL")
-	_assert(seq.state.get_tile(Vector2i(1, 0)) == int(CBTypes.TileType.FLOOR), "Shattered pillar at (1,0) must become FLOOR")
-	_assert(chaser.hp == 1, "Enemy standing inside + blast cross must take 1 damage")
-	_assert(seq.state.player_hp == seq.state.player_max_hp, "Player escaping 2-turn + blast must take 0 damage")
-
-
 func _test_enemy_obstacle_destruction_and_dungeon_archetypes() -> void:
 	# 1. CHARGER smashes pillar at c2 on charge
 	var seq_ch := CBGameSequencer.new()
@@ -1407,7 +1436,7 @@ func _test_500_turn_dungeon_stress() -> void:
 	var total_turns: int = 0
 	var tear_count: int = 0
 	var compress_count: int = 0
-	var blast_count: int = 0
+	var trap_count: int = 0
 	var saw_leaper: bool = false
 	var saw_sentinel: bool = false
 	var rng := RandomNumberGenerator.new()
@@ -1474,8 +1503,8 @@ func _test_500_turn_dungeon_stress() -> void:
 					tear_count += 1
 				elif ev.type == CBTypes.EventType.ARENA_COMPRESSED:
 					compress_count += 1
-				elif ev.type == CBTypes.EventType.BLAST_TRAP_PLACED or ev.type == CBTypes.EventType.TRAP_BLOCKED:
-					blast_count += 1
+				elif ev.type == CBTypes.EventType.TRAP_PLACED or ev.type == CBTypes.EventType.TRAP_BLOCKED:
+					trap_count += 1
 				elif ev.type == CBTypes.EventType.ENEMY_SUMMONED:
 					for en2: CBTypes.EnemyState in seq.state.enemies:
 						if en2.id == ev.enemy_id:
@@ -1489,13 +1518,85 @@ func _test_500_turn_dungeon_stress() -> void:
 				if tr == "NEXT_ROUND":
 					visits.clear()
 
-	print("[DUNGEON_STRESS] turns=%d tears=%d compresses=%d blasts=%d leaper=%s sentinel=%s" % [total_turns, tear_count, compress_count, blast_count, str(saw_leaper), str(saw_sentinel)])
+	print("[DUNGEON_STRESS] turns=%d tears=%d compresses=%d traps=%d leaper=%s sentinel=%s" % [total_turns, tear_count, compress_count, trap_count, str(saw_leaper), str(saw_sentinel)])
 	_assert(total_turns >= 500, "Dungeon stress test must run >= 500 turns")
 	_assert(tear_count >= 5, "Dungeon stress test must trigger TEAR_ARENA (>= 5), got %d" % tear_count)
 	_assert(compress_count >= 3, "Dungeon stress test must trigger COMPRESS_ARENA (>= 3), got %d" % compress_count)
-	_assert(blast_count >= 3, "Dungeon stress test must trigger COMPLEX_TRAP / blast bridges (>= 3), got %d" % blast_count)
+	_assert(trap_count >= 3, "Dungeon stress test must trigger SPIKE trap bridges (>= 3), got %d" % trap_count)
 	_assert(saw_leaper, "Dungeon stress test must summon LEAPER archetype naturally")
 	_assert(saw_sentinel, "Dungeon stress test must summon SENTINEL archetype naturally")
+
+
+func _test_v1141_tear_bridge_never_spawns_spike_under_actor() -> void:
+	var pacing := CBPacingProfile.create_on_game()
+
+	# A. Player standing on a bridge tile must keep FLOOR (no SPIKE_TRAP under feet).
+	var st_player := CBWorldState.new()
+	st_player.stage = CBTypes.Stage.ON_GAME
+	st_player.biome = CBTypes.Biome.DUNGEON
+	st_player.has_active_goal = false
+	st_player.player_pos = Vector2i(2, 2)
+	st_player.prev_player_pos = Vector2i(2, 2)
+	for y_p: int in range(-2, 3):
+		for x_p: int in range(-2, 3):
+			st_player.set_tile(Vector2i(x_p, y_p), int(CBTypes.TileType.FLOOR))
+	var mv_player: CBTypes.PendingLichMove = CBLichAbilities.build_tear(
+		st_player,
+		{"gap_width": 1, "bridge_count": 1, "bridge_traps": true, "jagged": false, "axis": 0}
+	)
+	_assert(mv_player != null and not mv_player.bridge_cells.is_empty(), "5x5 TEAR_ARENA must produce at least one bridge cell")
+	if mv_player != null and not mv_player.bridge_cells.is_empty():
+		var bridge_p: Vector2i = mv_player.bridge_cells[0]
+		st_player.player_pos = bridge_p
+		st_player.prev_player_pos = bridge_p
+		var evs_p: Array[CBTypes.TurnEvent] = []
+		CBTurnResolver._execute_lich_move(st_player, mv_player, pacing, evs_p, null)
+		_assert(st_player.get_tile(bridge_p) == int(CBTypes.TileType.FLOOR), "TEAR_ARENA must never spawn SPIKE_TRAP under the player on a bridge")
+		_assert(_has_event(evs_p, CBTypes.EventType.ARENA_TORN), "TEAR_ARENA with player on a bridge must still emit ARENA_TORN")
+
+	# B. Enemy standing on a bridge tile must keep FLOOR as well.
+	var st_enemy := CBWorldState.new()
+	st_enemy.stage = CBTypes.Stage.ON_GAME
+	st_enemy.biome = CBTypes.Biome.DUNGEON
+	st_enemy.has_active_goal = false
+	st_enemy.player_pos = Vector2i(2, 2)
+	st_enemy.prev_player_pos = Vector2i(2, 2)
+	for y_e: int in range(-2, 3):
+		for x_e: int in range(-2, 3):
+			st_enemy.set_tile(Vector2i(x_e, y_e), int(CBTypes.TileType.FLOOR))
+	var mv_enemy: CBTypes.PendingLichMove = CBLichAbilities.build_tear(
+		st_enemy,
+		{"gap_width": 1, "bridge_count": 1, "bridge_traps": true, "jagged": false, "axis": 0}
+	)
+	_assert(mv_enemy != null and not mv_enemy.bridge_cells.is_empty(), "5x5 TEAR_ARENA must produce a bridge for the enemy case")
+	if mv_enemy != null and not mv_enemy.bridge_cells.is_empty():
+		var bridge_e: Vector2i = mv_enemy.bridge_cells[0]
+		var bridge_enemy: CBTypes.EnemyState = st_enemy.add_enemy(bridge_e, 2, false, CBTypes.EnemyArchetype.STALKER)
+		var evs_e: Array[CBTypes.TurnEvent] = []
+		CBTurnResolver._execute_lich_move(st_enemy, mv_enemy, pacing, evs_e, null)
+		_assert(st_enemy.get_tile(bridge_e) == int(CBTypes.TileType.FLOOR), "TEAR_ARENA must never spawn SPIKE_TRAP under an enemy on a bridge")
+		_assert(st_enemy.get_enemy_at(bridge_e) == bridge_enemy, "Enemy on a bridge must survive the tear")
+
+	# C. A free bridge tile still receives SPIKE_TRAP when bridge_traps is true.
+	var st_free := CBWorldState.new()
+	st_free.stage = CBTypes.Stage.ON_GAME
+	st_free.biome = CBTypes.Biome.DUNGEON
+	st_free.has_active_goal = false
+	st_free.player_pos = Vector2i(2, 2)
+	st_free.prev_player_pos = Vector2i(2, 2)
+	for y_f: int in range(-2, 3):
+		for x_f: int in range(-2, 3):
+			st_free.set_tile(Vector2i(x_f, y_f), int(CBTypes.TileType.FLOOR))
+	var mv_free: CBTypes.PendingLichMove = CBLichAbilities.build_tear(
+		st_free,
+		{"gap_width": 1, "bridge_count": 1, "bridge_traps": true, "jagged": false, "axis": 0}
+	)
+	_assert(mv_free != null and not mv_free.bridge_cells.is_empty(), "5x5 TEAR_ARENA must produce a free bridge for the spike case")
+	if mv_free != null and not mv_free.bridge_cells.is_empty():
+		var bridge_f: Vector2i = mv_free.bridge_cells[0]
+		var evs_f: Array[CBTypes.TurnEvent] = []
+		CBTurnResolver._execute_lich_move(st_free, mv_free, pacing, evs_f, null)
+		_assert(st_free.get_tile(bridge_f) == int(CBTypes.TileType.SPIKE_TRAP), "Free bridge tile must materialize SPIKE_TRAP when bridge_traps=true")
 
 
 func _test_dungeon_jagged_tear_bridges_and_compress() -> void:
@@ -1518,12 +1619,6 @@ func _test_dungeon_jagged_tear_bridges_and_compress() -> void:
 	_assert(unique_seam_vals.size() >= 2, "Jagged seam_map must bend across >= 2 main coords, got %d" % unique_seam_vals.size())
 
 	var bridge0: Vector2i = mv_tear.bridge_cells[0]
-	var blast_bridge: Vector2i = bridge0
-	var btrap_test_map: Dictionary = mv_tear.params.get("bridge_trap_map", {})
-	for b_cand: Vector2i in mv_tear.bridge_cells:
-		if String(btrap_test_map.get(b_cand, "")) == "BLAST":
-			blast_bridge = b_cand
-			break
 	seq.state.pending_lich_move = mv_tear
 	var step_dir := Vector2i.ZERO
 	for d: Vector2i in CBTypes.DIRS:
@@ -1535,16 +1630,23 @@ func _test_dungeon_jagged_tear_bridges_and_compress() -> void:
 	var tear_res: Dictionary = seq.step_direction(step_dir)
 	var tear_evs: Array[CBTypes.TurnEvent] = tear_res["events"] as Array[CBTypes.TurnEvent]
 	_assert(_has_event(tear_evs, CBTypes.EventType.ARENA_TORN), "Jagged TEAR_ARENA must emit ARENA_TORN")
-	_assert(_has_event(tear_evs, CBTypes.EventType.BLAST_TRAP_PLACED), "Main bridge must materialize BLAST_TRAP")
-	_assert(seq.state.get_tile(blast_bridge) == int(CBTypes.TileType.BLAST_TRAP), "Main bridge tile must become BLAST_TRAP")
+	var bridge_tile: int = seq.state.get_tile(bridge0)
+	_assert(bridge_tile == int(CBTypes.TileType.SPIKE_TRAP) or bridge_tile == int(CBTypes.TileType.FLOOR), "Bridge must resolve to SPIKE_TRAP or FLOOR, got %d" % bridge_tile)
 	_assert(seq.state.chasm_active, "Jagged tear must activate state.chasm_active")
 	var d_after_tear: Dictionary = CBForestBuilder.bfs_distances(seq.state.grid, seq.state.player_pos)
 	_assert(d_after_tear.size() == CBForestBuilder.count_passable_cells(seq.state.grid), "Chasm with trap bridges must keep 1-component BFS")
 
-	# 2. Full COMPRESS_ARENA snaps chasm shut and crushes 2-HP enemy standing on blast_bridge (2 dmg kill)
+	# 2. Full COMPRESS_ARENA snaps chasm shut and crushes 2-HP enemy standing on a free bridge (2 dmg kill)
+	var crush_bridge: Vector2i = Vector2i(-999999, -999999)
+	for b_free: Vector2i in mv_tear.bridge_cells:
+		if b_free != seq.state.player_pos:
+			crush_bridge = b_free
+			break
+	if crush_bridge.x == -999999:
+		return
 	seq.state.enemies.clear()
 	seq.state.lich_cooldown = 20
-	var crush_en: CBTypes.EnemyState = seq.state.add_enemy(blast_bridge, 2, true, CBTypes.EnemyArchetype.SENTINEL)
+	var crush_en: CBTypes.EnemyState = seq.state.add_enemy(crush_bridge, 2, true, CBTypes.EnemyArchetype.SENTINEL)
 	var mv_comp: CBTypes.PendingLichMove = CBLichAbilities.build_compress(seq.state, {"steps": 0})
 	_assert(mv_comp != null and not mv_comp.pull_cells.is_empty(), "Active chasm must allow COMPRESS_ARENA")
 	if mv_comp == null:
@@ -1679,12 +1781,6 @@ func _pick_smart_step(state: CBWorldState, visit_counts: Dictionary) -> Vector2i
 	for key: Variant in state.grid.keys():
 		if int(state.grid[key]) == int(CBTypes.TileType.SPIKE_TRAP):
 			danger_cells.append(key as Vector2i)
-	for b_key: Variant in state.primed_blasts.keys():
-		var bc: Vector2i = b_key as Vector2i
-		if int(state.primed_blasts[b_key]) <= 1:
-			danger_cells.append(bc)
-			for bd: Vector2i in CBTypes.DIRS:
-				danger_cells.append(bc + bd)
 	for en_d: CBTypes.EnemyState in state.enemies:
 		if en_d.has_telegraph:
 			if en_d.archetype == CBTypes.EnemyArchetype.CHARGER or en_d.archetype == CBTypes.EnemyArchetype.SENTINEL:
@@ -1977,9 +2073,9 @@ func _test_variable_width_tear_partial_compress_and_ability_api() -> void:
 
 	var t_mv: CBTypes.PendingLichMove = CBLichAbilities.build_trap(
 		seq_api.state,
-		{"kind": "BLAST", "cell": seq_api.state.player_pos + Vector2i(0, 2), "fuse": 3}
+		{"cell": seq_api.state.player_pos + Vector2i(0, 2), "damage": 1}
 	)
-	_assert(t_mv != null and t_mv.move == CBTypes.LichMove.COMPLEX_TRAP and int(t_mv.params.get("fuse", 0)) == 3, "build_trap('BLAST') must build COMPLEX_TRAP with fuse param")
+	_assert(t_mv != null and t_mv.move == CBTypes.LichMove.PLACE_TRAP, "build_trap must build PLACE_TRAP")
 
 	var s_mv: CBTypes.PendingLichMove = CBLichAbilities.build_summon(
 		seq_api.state,
@@ -2326,8 +2422,7 @@ func _test_composite_partial_and_abort_cooldown() -> void:
 	partial_comp.params = {"sub_moves": [safe_sub, unsafe_sub], "label": "FOREST_WALL"}
 	var part_events: Array[CBTypes.TurnEvent] = []
 	var shifted_dummy: Dictionary = {}
-	var blasts_dummy: Dictionary = {}
-	CBTurnResolver._execute_composite_act(seq_part.state, partial_comp, seq_part.pacing, part_events, null, shifted_dummy, blasts_dummy)
+	CBTurnResolver._execute_composite_act(seq_part.state, partial_comp, seq_part.pacing, part_events, null, shifted_dummy)
 	var part_swaps: int = 0
 	for ev_p: CBTypes.TurnEvent in part_events:
 		if ev_p.type == CBTypes.EventType.SWAP_EXECUTED:
@@ -2389,7 +2484,6 @@ func _test_resolver_split_step_player_and_world() -> void:
 		seq_split.pacing,
 		seq_split.tutorial,
 		step_p["events"] as Array[CBTypes.TurnEvent],
-		step_p["newly_primed_blasts"] as Dictionary,
 		bool(step_p["new_dangerous_telegraph"])
 	)
 	var full_r: Dictionary = CBTurnResolver.resolve_move(seq_full.state, Vector2i(0, 1), seq_full.pacing, seq_full.tutorial)
@@ -2908,18 +3002,16 @@ func _test_scene_hud_lich_and_orphans() -> void:
 		ctrl._on_move_requested(Vector2i(1, 0))
 		_assert(ctrl.get_camera_anchor() != anchor0, "Camera Variant B must pan after player exceeds +-3.0 deadzone")
 
-		# Enemy & primed blast telegraphs must render even when pending_lich_move is null
+		# Enemy telegraphs must render even when pending_lich_move is null
 		ctrl.sequencer.state.pending_lich_move = null
 		var tel_en := CBTypes.EnemyState.new(991, ctrl.sequencer.state.player_pos + Vector2i(1, 0), 1, 1, CBTypes.EnemyArchetype.STALKER)
 		tel_en.has_telegraph = true
 		tel_en.telegraph_target = ctrl.sequencer.state.player_pos
 		ctrl.sequencer.state.enemies.append(tel_en)
-		ctrl.sequencer.state.primed_blasts[ctrl.sequencer.state.player_pos] = 1
 		ctrl._arena_view.sync_telegraphs(ctrl.sequencer.state)
 		var t_root: Node3D = ctrl._arena_view.get_node_or_null("TelegraphsRoot") as Node3D
-		_assert(t_root != null and t_root.get_child_count() >= 2, "Enemy & primed blast telegraphs must render even when pending_lich_move == null")
+		_assert(t_root != null and t_root.get_child_count() >= 1, "Enemy telegraphs must render even when pending_lich_move == null")
 		ctrl.sequencer.state.enemies.clear()
-		ctrl.sequencer.state.primed_blasts.clear()
 		ctrl._arena_view.sync_telegraphs(ctrl.sequencer.state)
 
 	if lich != null:
@@ -3007,8 +3099,7 @@ func _test_shift_row_leading_edge_and_rugpull_telegraph() -> void:
 
 		var events: Array[CBTypes.TurnEvent] = []
 		var shifted_ids: Dictionary = {}
-		var newly_primed: Dictionary = {}
-		CBTurnResolver._execute_shift_row(st, mv, pacing, events, shifted_ids, newly_primed)
+		CBTurnResolver._execute_shift_row(st, mv, pacing, events, shifted_ids)
 		_assert(st.player_pos == seg[seg.size() - 1], "Player on leading edge (seg_len - 2) must be carried to edge_anchor")
 		var found_carried: bool = false
 		for ev: CBTypes.TurnEvent in events:
@@ -3554,7 +3645,7 @@ func _test_v198_bridge_retry_no_cutscene_and_no_orphans() -> void:
 	seq.debug_start_castle_bridge()
 	seq.step_direction(Vector2i(0, -1))
 	seq.state.player_hp = 0
-	var p_res: Dictionary = CBTurnResolver.step_world(seq.state, seq.pacing, null, [], {}, false, seq.active_scenario)
+	var p_res: Dictionary = CBTurnResolver.step_world(seq.state, seq.pacing, null, [], false, seq.active_scenario)
 	_assert(String(p_res.get("transition", "")) == "RESTART_SCENARIO", "Death on bridge must return RESTART_SCENARIO")
 	seq.apply_transition("RESTART_SCENARIO")
 	_assert(seq.state.stage == CBTypes.Stage.SCRIPTED_SCENARIO, "RESTART_SCENARIO must stay in SCRIPTED_SCENARIO without CUTSCENE")

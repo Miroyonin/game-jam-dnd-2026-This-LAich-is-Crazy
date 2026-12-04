@@ -300,26 +300,6 @@ func sync_telegraphs(state: CBWorldState) -> void:
 	for bmv: CBTypes.PendingLichMove in state.boss_active_telegraphs:
 		_render_single_telegraph(state, bmv)
 
-	if not state.primed_blasts.is_empty():
-		var blast_cells_map: Dictionary = {}
-		for b_key: Variant in state.primed_blasts.keys():
-			var center: Vector2i = b_key as Vector2i
-			var is_danger: bool = int(state.primed_blasts[b_key]) <= 1
-			var cross_pts: Array[Vector2i] = [center]
-			for bd: Vector2i in CBTypes.DIRS:
-				cross_pts.append(center + bd)
-			for pt: Vector2i in cross_pts:
-				if not state.grid.has(pt):
-					continue
-				var prev_d: bool = bool(blast_cells_map.get(pt, false))
-				blast_cells_map[pt] = prev_d or is_danger
-		for pt_key: Variant in blast_cells_map.keys():
-			var pt: Vector2i = pt_key as Vector2i
-			var danger_on: bool = bool(blast_cells_map[pt_key])
-			var bm: Node3D = CBMeshFactory.create_telegraph_marker("BLAST_DANGER" if danger_on else "BLAST_WARN")
-			bm.position = CBMeshFactory.tile_to_world(pt, 0.045)
-			_telegraphs_root.add_child(bm)
-
 	for enemy: CBTypes.EnemyState in state.enemies:
 		if enemy.has_telegraph:
 			if enemy.archetype == CBTypes.EnemyArchetype.CHARGER:
@@ -476,10 +456,9 @@ func _render_single_telegraph(state: CBWorldState, mv: CBTypes.PendingLichMove) 
 				_telegraphs_root.add_child(m)
 			var is_exp_t: bool = bool(mv.params.get("expand_chasm", false))
 			var btrap_map_v: Dictionary = mv.params.get("bridge_trap_map", {})
-			for bi: int in range(mv.bridge_cells.size()):
-				var bc: Vector2i = mv.bridge_cells[bi]
-				var b_kind: String = String(btrap_map_v.get(bc, "FLOOR" if is_exp_t else ("BLAST" if bi == 0 else "SPIKE")))
-				var bm_kind: String = "BLAST_PLACE" if b_kind == "BLAST" else ("TRAP" if b_kind == "SPIKE" else "SWAP")
+			for bc: Vector2i in mv.bridge_cells:
+				var b_kind: String = String(btrap_map_v.get(bc, "FLOOR" if is_exp_t else "SPIKE"))
+				var bm_kind: String = "TRAP" if b_kind == "SPIKE" else "SWAP"
 				var bm: Node3D = CBMeshFactory.create_telegraph_marker(bm_kind)
 				bm.position = CBMeshFactory.tile_to_world(bc, 0.05)
 				_telegraphs_root.add_child(bm)
@@ -500,7 +479,7 @@ func _render_single_telegraph(state: CBWorldState, mv: CBTypes.PendingLichMove) 
 			var sp_bmap: Dictionary = mv.params.get("bridge_trap_map", {})
 			for bc_sp: Vector2i in mv.bridge_cells:
 				var bk_sp: String = String(sp_bmap.get(bc_sp, "FLOOR"))
-				var bmk_sp: String = "BLAST_PLACE" if bk_sp == "BLAST" else ("TRAP" if bk_sp == "SPIKE" else "SWAP")
+				var bmk_sp: String = "TRAP" if bk_sp == "SPIKE" else "SWAP"
 				var mb_sp: Node3D = CBMeshFactory.create_telegraph_marker(bmk_sp)
 				mb_sp.position = CBMeshFactory.tile_to_world(bc_sp, 0.054)
 				_telegraphs_root.add_child(mb_sp)
@@ -523,12 +502,6 @@ func _render_single_telegraph(state: CBWorldState, mv: CBTypes.PendingLichMove) 
 				var sub_mv: CBTypes.PendingLichMove = sub_v as CBTypes.PendingLichMove
 				if sub_mv != null:
 					_render_single_telegraph(state, sub_mv)
-		CBTypes.LichMove.COMPLEX_TRAP:
-			var m: Node3D = CBMeshFactory.create_telegraph_marker("BLAST_PLACE")
-			if mv.countdown >= 2:
-				CBMeshFactory.add_countdown_pips(m, mv.countdown)
-			m.position = CBMeshFactory.tile_to_world(mv.target_a, 0.05)
-			_telegraphs_root.add_child(m)
 		CBTypes.LichMove.HAND_SLAM:
 			var slam_kind: String = "BOSS_SLAM_DANGER" if mv.countdown <= 1 else ("BOSS_WARN_3" if mv.countdown >= 3 else "BOSS_WARN_2")
 			for p_sl: Vector2i in mv.preview_cells:
@@ -1369,6 +1342,7 @@ func _animate_events(state: CBWorldState, events: Array[CBTypes.TurnEvent]) -> v
 				if ev.type == CBTypes.EventType.PLAYER_BUMPED_TREE:
 					_shake_tree(ev.target, ev.dir)
 			CBTypes.EventType.TILES_GROWN:
+				var theatrical: bool = bool(ev.extra.get("theatrical", false))
 				var raw_grown: Array = ev.extra.get("cells", [])
 				for g_var: Variant in raw_grown:
 					var g: Vector2i = g_var as Vector2i
@@ -1377,13 +1351,20 @@ func _animate_events(state: CBWorldState, events: Array[CBTypes.TurnEvent]) -> v
 					var g_node: Node3D = _tile_nodes[g] as Node3D
 					if g_node == null:
 						continue
-					g_node.position.y = -0.22
-					g_node.scale = Vector3(0.90, 0.90, 0.90)
 					var tw_g: Tween = create_tween()
 					var d_from_center: float = Vector2(g - ev.pos).length()
-					var gd: float = clampf((d_from_center - 1.5) * 0.025, 0.0, 0.11)
-					tw_g.tween_property(g_node, "position:y", 0.0, 0.22).set_delay(gd).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-					tw_g.parallel().tween_property(g_node, "scale", Vector3.ONE, 0.22).set_delay(gd).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+					if theatrical:
+						g_node.position.y = -1.65
+						g_node.scale = Vector3(0.05, 0.05, 0.05)
+						var gd_th: float = clampf(d_from_center * 0.055, 0.0, 0.28)
+						tw_g.tween_property(g_node, "position:y", 0.0, 0.34).set_delay(gd_th).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+						tw_g.parallel().tween_property(g_node, "scale", Vector3.ONE, 0.34).set_delay(gd_th).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+					else:
+						g_node.position.y = -0.22
+						g_node.scale = Vector3(0.90, 0.90, 0.90)
+						var gd: float = clampf((d_from_center - 1.5) * 0.025, 0.0, 0.11)
+						tw_g.tween_property(g_node, "position:y", 0.0, 0.22).set_delay(gd).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+						tw_g.parallel().tween_property(g_node, "scale", Vector3.ONE, 0.22).set_delay(gd).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 					_register_tween(tw_g)
 			CBTypes.EventType.ENEMY_HIT, CBTypes.EventType.TREE_HIT_ENEMY, CBTypes.EventType.ENEMY_FRIENDLY_FIRE:
 				if ev.type == CBTypes.EventType.ENEMY_HIT and ev.pos == state.player_pos and not bool(ev.extra.get("backfire", false)):
@@ -1486,18 +1467,8 @@ func _animate_events(state: CBWorldState, events: Array[CBTypes.TurnEvent]) -> v
 					var tw_cc: Tween = create_tween()
 					tw_cc.tween_property(_player_node, "position", target_world, c_dur).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 					_register_tween(tw_cc)
-			CBTypes.EventType.TRAP_PLACED, CBTypes.EventType.BLAST_TRAP_PLACED:
+			CBTypes.EventType.TRAP_PLACED:
 				_pop_tile(ev.pos)
-			CBTypes.EventType.BLAST_TRAP_PRIMED:
-				_pop_tile(ev.pos)
-				_spawn_spark_burst(CBMeshFactory.tile_to_world(ev.pos, 0.35), CBPalette.TELEGRAPH_LICH_GOLD)
-			CBTypes.EventType.BLAST_DETONATED:
-				var b_cells: Array = ev.extra.get("cells", [ev.pos])
-				for b_var: Variant in b_cells:
-					var bc: Vector2i = b_var as Vector2i
-					_spawn_spark_burst(CBMeshFactory.tile_to_world(bc, 0.42), CBPalette.TELEGRAPH_DANGER)
-				_hitstop_timer = maxf(_hitstop_timer, 0.075)
-				_shake_strength = maxf(_shake_strength, 0.17)
 			CBTypes.EventType.ARENA_TORN:
 				_hitstop_timer = maxf(_hitstop_timer, 0.05)
 				_shake_strength = maxf(_shake_strength, 0.14)

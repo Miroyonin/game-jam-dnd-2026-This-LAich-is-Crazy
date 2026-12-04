@@ -334,14 +334,12 @@ func observe_turn(state: CBWorldState, events: Array[CBTypes.TurnEvent]) -> void
 				saw_lich_exec = true
 				if int(ev.extra.get("lane_count", 1)) >= 3 or int(ev.extra.get("distance", 1)) >= 2:
 					saw_spectacle = true
-			CBTypes.EventType.BLAST_DETONATED:
-				saw_spectacle = true
 			CBTypes.EventType.SUMMON_BLOCKED:
 				saw_lich_exec = true
 				saw_cast_broken = true
 				if bool(ev.extra.get("was_cd1", false)):
 					_saw_respect_worthy_event = true
-			CBTypes.EventType.SWAP_EXECUTED, CBTypes.EventType.TREE_PUSHED, CBTypes.EventType.TRAP_PLACED, CBTypes.EventType.BLAST_TRAP_PLACED, CBTypes.EventType.ENEMY_SUMMONED, CBTypes.EventType.TREE_FELL_ABYSS:
+			CBTypes.EventType.SWAP_EXECUTED, CBTypes.EventType.TREE_PUSHED, CBTypes.EventType.TRAP_PLACED, CBTypes.EventType.ENEMY_SUMMONED, CBTypes.EventType.TREE_FELL_ABYSS:
 				saw_lich_exec = true
 
 	if aborted_cooldown > 0:
@@ -376,15 +374,9 @@ func observe_turn(state: CBWorldState, events: Array[CBTypes.TurnEvent]) -> void
 		if e.has_telegraph:
 			telegraphed_enemies += 1
 
-	var imminent_blasts: int = 0
-	for bk: Variant in state.primed_blasts.keys():
-		if int(state.primed_blasts[bk]) <= 1:
-			imminent_blasts += 1
-
 	var raw_stress: float = 0.0
 	raw_stress += float(telegraphed_enemies) * 0.24
 	raw_stress += float(maxi(0, state.enemies.size() - telegraphed_enemies)) * 0.12
-	raw_stress += float(imminent_blasts) * 0.22 + float(maxi(0, state.primed_blasts.size() - imminent_blasts)) * 0.10
 	if state.chasm_active:
 		raw_stress += 0.16
 	if recent_damage_turns > 0:
@@ -630,8 +622,6 @@ func predict_player_next_probs(state: CBWorldState) -> Dictionary:
 			w += 0.9
 		if state.get_tile(cand) == int(CBTypes.TileType.SPIKE_TRAP):
 			w *= 0.25
-		if state.primed_blasts.has(cand) and int(state.primed_blasts[cand]) <= 1:
-			w *= 0.20
 
 		# Enemy adjacency or attack telegraph reaction
 		var adj_enemy: bool = false
@@ -682,8 +672,6 @@ func predict_player_probs_2ply(state: CBWorldState) -> Dictionary:
 				w2 += 1.4 * (0.4 + rush_score)
 			if state.get_tile(c2) == int(CBTypes.TileType.SPIKE_TRAP):
 				w2 *= 0.25
-			if state.primed_blasts.has(c2) and int(state.primed_blasts[c2]) <= 2:
-				w2 *= 0.25
 			local_w[c2] = w2
 			local_sum += w2
 		if local_sum > 0.0001:
@@ -706,12 +694,6 @@ static func count_safe_exits_after_move(state: CBWorldState, mv: CBTypes.Pending
 			danger_set[e.telegraph_target] = true
 			for tc: Vector2i in e.telegraph_cells:
 				danger_set[tc] = true
-	for bk: Variant in state.primed_blasts.keys():
-		if int(state.primed_blasts[bk]) <= 1:
-			var bc: Vector2i = bk as Vector2i
-			danger_set[bc] = true
-			for bd: Vector2i in CBTypes.DIRS:
-				danger_set[bc + bd] = true
 	if mv != null:
 		for dv: Variant in (mv.params.get("danger_cells", []) as Array):
 			danger_set[dv as Vector2i] = true
@@ -1165,7 +1147,7 @@ func _move_attention_cost(mv: CBTypes.PendingLichMove, gambit_id: String) -> flo
 	match mv.move:
 		CBTypes.LichMove.SWAP_BLOCKS, CBTypes.LichMove.PLACE_TRAP:
 			return 50.0
-		CBTypes.LichMove.PUSH_TREE, CBTypes.LichMove.SUMMON_RARE_ENEMY, CBTypes.LichMove.COMPLEX_TRAP:
+		CBTypes.LichMove.PUSH_TREE, CBTypes.LichMove.SUMMON_RARE_ENEMY:
 			return 58.0
 		CBTypes.LichMove.SHIFT_ROW, CBTypes.LichMove.TEAR_ARENA, CBTypes.LichMove.COMPRESS_ARENA:
 			return 65.0
@@ -1180,7 +1162,7 @@ func _collect_threat_cells(mv: CBTypes.PendingLichMove) -> Array[Vector2i]:
 			cells.append(pc)
 	if not cells.has(mv.target_b):
 		cells.append(mv.target_b)
-	if mv.move == CBTypes.LichMove.PLACE_TRAP or mv.move == CBTypes.LichMove.COMPLEX_TRAP or mv.move == CBTypes.LichMove.SUMMON_RARE_ENEMY:
+	if mv.move == CBTypes.LichMove.PLACE_TRAP or mv.move == CBTypes.LichMove.SUMMON_RARE_ENEMY:
 		if not cells.has(mv.target_a):
 			cells.append(mv.target_a)
 	return cells
@@ -1558,7 +1540,7 @@ func _append_castle_and_shift_candidates(state: CBWorldState, cands: Array[Dicti
 				"is_spectacle": "true",
 			})
 
-	# Spike trap (plus early BLAST_TRAP in CASTLE if contract enables it)
+	# Spike trap
 	var spike_mv: CBTypes.PendingLichMove = CBLichAbilities.build_trap(state, {"kind": "SPIKE"})
 	if spike_mv != null:
 		cands.append({
@@ -1568,17 +1550,6 @@ func _append_castle_and_shift_candidates(state: CBWorldState, cands: Array[Dicti
 			"reason": "trap_choke",
 			"is_spectacle": "false",
 		})
-	if state.biome == CBTypes.Biome.CASTLE and state.rules.early_blast_in_castle:
-		var early_blast: CBTypes.PendingLichMove = CBLichAbilities.build_trap(state, {"kind": "BLAST", "complex": true})
-		if early_blast != null:
-			cands.append({
-				"label": "COMPLEX_BLAST",
-				"move": early_blast,
-				"vec": [0.68, 0.50, 0.25, 0.92, 0.45, 0.0],
-				"reason": "early_blast_contract",
-				"is_spectacle": "false",
-			})
-
 	# Act 2 Signature Gambits / Set-Pieces (CASTLE focus)
 	if state.biome == CBTypes.Biome.CASTLE and allow_gambits:
 		if not state.chasm_active:
@@ -1627,16 +1598,6 @@ func _append_castle_and_shift_candidates(state: CBWorldState, cands: Array[Dicti
 
 
 func _append_dungeon_candidates(state: CBWorldState, cands: Array[Dictionary], allow_gambits: bool = true, is_cluttered: bool = false) -> void:
-	var blast_mv: CBTypes.PendingLichMove = CBLichAbilities.build_trap(state, {"kind": "BLAST", "complex": true})
-	if blast_mv != null:
-		cands.append({
-			"label": "COMPLEX_BLAST",
-			"move": blast_mv,
-			"vec": [0.68, 0.50, 0.25, 0.92, 0.45, 0.0],
-			"reason": "blast_zone",
-			"is_spectacle": "false",
-		})
-
 	if not state.chasm_active:
 		var pref_w: int = 3 if (state.grid.size() >= 34 and (state.turn_index % 2 == 1)) else 2
 		pref_w = mini(3, pref_w + state.rules.extra_tear_width)
@@ -1787,7 +1748,7 @@ func _append_atomic_relay_candidates(state: CBWorldState, cands: Array[Dictionar
 		for d: Vector2i in CBTypes.DIRS:
 			var flank_c: Vector2i = state.player_pos + d * 2
 			if _is_in_window_core(state, flank_c) and state.is_cell_free_for_actor(flank_c):
-				var tr_mv: CBTypes.PendingLichMove = CBLichAbilities.build_trap(state, {"cell": flank_c, "kind": "BLAST" if state.biome == CBTypes.Biome.DUNGEON else "SPIKE"})
+				var tr_mv: CBTypes.PendingLichMove = CBLichAbilities.build_trap(state, {"cell": flank_c, "kind": "SPIKE"})
 				if tr_mv != null:
 					tr_mv.countdown = 2
 					var r2 := CBLichPlan.new()
@@ -1877,7 +1838,6 @@ func _score_candidate(
 			or mv.move == CBTypes.LichMove.TEAR_ARENA
 			or mv.move == CBTypes.LichMove.COMPRESS_ARENA
 			or mv.move == CBTypes.LichMove.PLACE_TRAP
-			or mv.move == CBTypes.LichMove.COMPLEX_TRAP
 			or mv.move == CBTypes.LichMove.SWAP_BLOCKS
 		):
 			for pc: Vector2i in mv.preview_cells:
@@ -1944,12 +1904,6 @@ func _score_candidate(
 			for eb: CBTypes.EnemyState in state.enemies:
 				if state.chasm_bridge_cells.has(eb.pos):
 					synergy += 0.38
-		if mv.move == CBTypes.LichMove.PUSH_TREE:
-			for ppc: Vector2i in mv.preview_cells:
-				if state.get_tile(ppc) == int(CBTypes.TileType.BLAST_TRAP):
-					synergy += 0.35
-					break
-
 		# Boost move_vec components dynamically from lookahead evidence
 		mvec[0] = clampf(mvec[0] + intercept_prob * 0.45, 0.0, 1.2)
 		mvec[1] = clampf(mvec[1] + goal_disrupt + (intercept_prob * 0.25), 0.0, 1.2)

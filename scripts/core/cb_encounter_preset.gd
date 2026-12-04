@@ -127,7 +127,7 @@ static func build_sonnet_reference_preset() -> CBEncounterPreset:
 	ph3["stop_condition"] = {"type": "BEACONS_CLAIMED", "target_count": 2, "loop_from_turn": 0}
 	var p3_t0: Dictionary = ensure_turn_entry(ph3, 0)
 	(p3_t0["cutscene"] as Array).append(CBScriptedSequence.step_lich_say("Четыре острова. Собери резонанс.", CBTypes.VoiceTone.DRAMATIC, "DRAMATIC_BANNER", false))
-	(p3_t0["lich_moves"] as Array).append({"move": "COMPLEX_TRAP", "target_a": [0, -2], "target_b": [0, -2], "dir": [0, 0], "cells": [[0, -2]], "countdown": 1, "params": {}})
+	(p3_t0["lich_moves"] as Array).append({"move": "PLACE_TRAP", "target_a": [0, -2], "target_b": [0, -2], "dir": [0, 0], "cells": [[0, -2]], "countdown": 1, "params": {}})
 
 	# Phase 4: CROSS_4 + double slam (Checkpoint 2)
 	var ph4: Dictionary = make_empty_phase(3)
