@@ -3,12 +3,23 @@ extends CanvasLayer
 
 ## Native 2D contract cards, LichHandRig2D, LookUpZone/PokeButton (zero physics/area nodes), and STS tooltips.
 
+enum TablePhase {
+	HIDDEN,
+	LICH_INTRO,
+	TABLE_SELECT,
+	SIGNING,
+	LICH_OUTRO,
+}
+
 signal card_hovered(screen_center: Vector2, card_index: int)
 signal card_unhovered()
 signal card_selected(card_index: int)
 signal look_up_requested(looking_up: bool)
 signal lich_poked(poke_count: int)
 signal sacrifice_preview_changed(hp_cost: int)
+signal outro_snap_requested(signed_card_index: int, exit_profile: Dictionary)
+signal table_phase_changed(phase: int)
+signal dialogue_auto_advanced(phase: int, line_text: String)
 
 const CLASS_COLORS: Dictionary = {
 	CBTypes.ContractClass.VOW: Color("#a25ddc"),
@@ -70,6 +81,36 @@ var _card_defs: Array[CBContractDef] = []
 var _selected_idx: int = 0
 var _active: bool = false
 var _current_max_hp: int = 5
+var _table_mode: String = ""
+
+# Table phase state machine
+var _table_phase: int = TablePhase.HIDDEN
+var _phase_token: int = 0
+var _last_opts: Dictionary = {}
+var _cached_state: CBWorldState = null
+var _voice_ref: CBLichVoice = null
+var _sfx_ref: CBSfxPlayer = null
+var _phase_tween: Tween = null
+var _eyelid_tween: Tween = null
+var _outro_fade_tween: Tween = null
+
+# Lich intro/outro dialogue
+const DIALOGUE_CHARS_PER_SEC: float = 34.0
+var _intro_dialogue_panel: PanelContainer = null
+var _intro_dialogue_rtl: RichTextLabel = null
+var _eyelid_top: ColorRect = null
+var _eyelid_bottom: ColorRect = null
+var _dialogue_queue: Array[Dictionary] = []
+var _dialogue_active_line: bool = false
+var _dialogue_typing: bool = false
+var _dialogue_full_text: String = ""
+var _dialogue_tone: CBTypes.VoiceTone = CBTypes.VoiceTone.MOCKING
+var _dialogue_visible_chars: int = 0
+var _dialogue_char_accum: float = 0.0
+var _dialogue_spoken_count: int = 0
+var _dialogue_hold_delay: float = 0.55
+var _dialogue_hold_remaining: float = -1.0
+var _dialogue_on_complete: Callable = Callable()
 
 # LichHandRig2D
 var _hand_rig: Control = null
@@ -144,8 +185,10 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	_cleanup_signing_state()
+	_dialogue_clear()
 	_kill_fade_tween()
 	_kill_cam_tween()
+	_kill_phase_tween()
 	_clear_cards()
 
 
@@ -162,6 +205,15 @@ func get_table_camera() -> Camera3D:
 
 func get_table_3d() -> CBOldTable3D:
 	return _table_3d
+
+
+func set_voice_and_sfx(voice: CBLichVoice, sfx: CBSfxPlayer) -> void:
+	_voice_ref = voice
+	_sfx_ref = sfx
+
+
+func get_table_phase() -> int:
+	return _table_phase
 
 
 func get_subviewport_texture() -> Texture2D:
@@ -209,6 +261,7 @@ func get_poke_button() -> TextureButton:
 func _process(delta: float) -> void:
 	if not _active:
 		return
+	_process_dialogue(delta)
 	if _signing_active and not _signing_burning and _feather_cursor != null and _feather_cursor.visible:
 		var prev_pos: Vector2 = _feather_current_pos
 		_feather_current_pos = _feather_current_pos.lerp(_feather_target_pos, clampf(delta * 16.0, 0.0, 1.0))
@@ -464,6 +517,76 @@ func ensure_ui() -> void:
 	_poke_button.pressed.connect(_on_poke_button_pressed)
 	_root.add_child(_poke_button)
 
+	# Eyelids ("eyes in the darkness" VOW prologue)
+	_eyelid_top = ColorRect.new()
+	_eyelid_top.name = "EyelidTop"
+	_eyelid_top.color = Color("#0d0b12")
+	_eyelid_top.anchor_left = 0.0
+	_eyelid_top.anchor_right = 1.0
+	_eyelid_top.anchor_top = 0.0
+	_eyelid_top.anchor_bottom = 0.0
+	_eyelid_top.offset_left = 0.0
+	_eyelid_top.offset_right = 0.0
+	_eyelid_top.offset_top = 0.0
+	_eyelid_top.offset_bottom = 0.0
+	_eyelid_top.visible = false
+	_eyelid_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_eyelid_top.z_index = 30
+	_root.add_child(_eyelid_top)
+
+	_eyelid_bottom = ColorRect.new()
+	_eyelid_bottom.name = "EyelidBottom"
+	_eyelid_bottom.color = Color("#0d0b12")
+	_eyelid_bottom.anchor_left = 0.0
+	_eyelid_bottom.anchor_right = 1.0
+	_eyelid_bottom.anchor_top = 1.0
+	_eyelid_bottom.anchor_bottom = 1.0
+	_eyelid_bottom.offset_left = 0.0
+	_eyelid_bottom.offset_right = 0.0
+	_eyelid_bottom.offset_top = 0.0
+	_eyelid_bottom.offset_bottom = 0.0
+	_eyelid_bottom.visible = false
+	_eyelid_bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_eyelid_bottom.z_index = 30
+	_root.add_child(_eyelid_bottom)
+
+	# Intro dialogue panel (Lich voice blips + typing)
+	_intro_dialogue_panel = PanelContainer.new()
+	_intro_dialogue_panel.name = "IntroDialoguePanel"
+	_intro_dialogue_panel.anchor_left = 0.20
+	_intro_dialogue_panel.anchor_right = 0.80
+	_intro_dialogue_panel.anchor_top = 0.78
+	_intro_dialogue_panel.anchor_bottom = 0.91
+	_intro_dialogue_panel.offset_left = 0.0
+	_intro_dialogue_panel.offset_right = 0.0
+	_intro_dialogue_panel.offset_top = 0.0
+	_intro_dialogue_panel.offset_bottom = 0.0
+	_intro_dialogue_panel.visible = false
+	_intro_dialogue_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_intro_dialogue_panel.z_index = 31
+	var intro_style := StyleBoxFlat.new()
+	intro_style.bg_color = Color(0.055, 0.043, 0.078, 0.93)
+	intro_style.border_color = Color("#a25ddc")
+	intro_style.set_border_width_all(2)
+	intro_style.set_corner_radius_all(8)
+	intro_style.content_margin_left = 16
+	intro_style.content_margin_right = 16
+	intro_style.content_margin_top = 10
+	intro_style.content_margin_bottom = 10
+	_intro_dialogue_panel.add_theme_stylebox_override("panel", intro_style)
+	_root.add_child(_intro_dialogue_panel)
+
+	_intro_dialogue_rtl = RichTextLabel.new()
+	_intro_dialogue_rtl.name = "IntroDialogueText"
+	_intro_dialogue_rtl.bbcode_enabled = true
+	_intro_dialogue_rtl.fit_content = true
+	_intro_dialogue_rtl.scroll_active = false
+	_intro_dialogue_rtl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_intro_dialogue_rtl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_intro_dialogue_rtl.add_theme_font_size_override("normal_font_size", 18)
+	_intro_dialogue_rtl.add_theme_color_override("default_color", Color("#f4f0ea"))
+	_intro_dialogue_panel.add_child(_intro_dialogue_rtl)
+
 	# Interactive Signing Phase Overlays
 	_signing_input_layer = Control.new()
 	_signing_input_layer.name = "SigningInputLayer"
@@ -577,36 +700,42 @@ func _apply_hand_texture(pressed: bool) -> void:
 			_hand_sleeve_rect.color = theme.hand_sleeve_color
 
 
-func show_cards(cards: Array[CBContractDef], table_mode: String, player_max_hp: int = 5) -> void:
+func show_cards(cards: Array[CBContractDef], table_mode: String, player_max_hp: int = 5, opts: Dictionary = {}) -> void:
 	ensure_ui()
 	_clear_cards()
+	_dialogue_clear()
+	_kill_phase_tween()
+	_phase_token += 1
+	_set_table_phase(TablePhase.HIDDEN)
 	_active = true
 	_is_looking_up = false
 	_poke_count = 0
 	_selected_idx = 0
 	_current_max_hp = player_max_hp
 	_card_defs = cards.duplicate()
+	_table_mode = table_mode
+	_last_opts = opts
+	_cached_state = opts.get("state", null) as CBWorldState
 	_root.visible = true
 	if _sub_viewport != null:
 		_sub_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	if _table_3d != null:
 		_table_3d.play_flip_in(Vector3.ZERO, true)
 		_table_3d.roll_session_variation()
-	if _table_camera != null:
-		_table_camera.position = TABLE_CAM_POS
-		_table_camera.rotation_degrees = Vector3(TABLE_CAM_PITCH, 0.0, 0.0)
-	_table_content.visible = true
-	_table_content.modulate.a = 1.0
+	if _eyelid_top != null:
+		_eyelid_top.visible = false
+	if _eyelid_bottom != null:
+		_eyelid_bottom.visible = false
+	if _intro_dialogue_panel != null:
+		_intro_dialogue_panel.visible = false
 	if _dim_rect != null:
 		_dim_rect.color = TABLE_DIM_IDLE
-	if _title_label != null:
-		_title_label.visible = true
-	if _hint_label != null:
-		_hint_label.visible = true
-	_tooltip_panel.visible = false
-	_look_up_zone.visible = true
-	_look_down_zone.visible = false
-	_poke_button.visible = false
+	if _tooltip_panel != null:
+		_tooltip_panel.visible = false
+	if _look_down_zone != null:
+		_look_down_zone.visible = false
+	if _poke_button != null:
+		_poke_button.visible = false
 
 	if table_mode == "VOW":
 		_title_label.text = "ПЕРВЫЙ ОБЕТ ЛИЧА"
@@ -794,19 +923,40 @@ func show_cards(cards: Array[CBContractDef], table_mode: String, player_max_hp: 
 	_refresh_hover_visuals()
 	_update_hand_target_for_index(0, true)
 
+	var skip_intro: bool = (
+		bool(opts.get("skip_intro", false))
+		or DisplayServer.get_name() == "headless"
+		or not is_inside_tree()
+	)
+	if skip_intro:
+		_apply_table_select_now()
+	else:
+		_begin_lich_intro(table_mode)
+
 
 func hide_cards() -> void:
 	_cleanup_signing_state()
+	_set_table_phase(TablePhase.HIDDEN)
+	_phase_token += 1
+	_dialogue_clear()
+	_kill_phase_tween()
 	_active = false
 	_is_looking_up = false
 	sacrifice_preview_changed.emit(0)
 	_kill_fade_tween()
 	_kill_cam_tween()
+	if _intro_dialogue_panel != null:
+		_intro_dialogue_panel.visible = false
+	if _eyelid_top != null:
+		_eyelid_top.visible = false
+	if _eyelid_bottom != null:
+		_eyelid_bottom.visible = false
 	if _sub_viewport != null:
 		_sub_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	if _table_camera != null:
 		_table_camera.position = TABLE_CAM_POS
 		_table_camera.rotation_degrees = Vector3(TABLE_CAM_PITCH, 0.0, 0.0)
+		_table_camera.fov = 42.0
 	if _root != null:
 		_root.visible = false
 	if _tooltip_panel != null:
@@ -820,8 +970,455 @@ func hide_cards() -> void:
 	_clear_cards()
 
 
+func _set_table_phase(phase: int) -> void:
+	if _table_phase == phase:
+		return
+	_table_phase = phase
+	table_phase_changed.emit(_table_phase)
+
+
+func _kill_phase_tween() -> void:
+	if _phase_tween != null and is_instance_valid(_phase_tween):
+		_phase_tween.kill()
+	_phase_tween = null
+	if _eyelid_tween != null and is_instance_valid(_eyelid_tween):
+		_eyelid_tween.kill()
+	_eyelid_tween = null
+	if _outro_fade_tween != null and is_instance_valid(_outro_fade_tween):
+		_outro_fade_tween.kill()
+	_outro_fade_tween = null
+
+
+func _new_phase_tween() -> Tween:
+	_kill_phase_tween()
+	_phase_tween = create_tween()
+	return _phase_tween
+
+
+func _apply_table_select_now() -> void:
+	if _table_camera != null:
+		_table_camera.position = TABLE_CAM_POS
+		_table_camera.rotation_degrees = Vector3(TABLE_CAM_PITCH, 0.0, 0.0)
+		_table_camera.fov = 42.0
+	if _table_3d != null:
+		_table_3d.set_intro_darkness(0.0)
+		_table_3d.set_eyes_alpha(1.0)
+	if _table_content != null:
+		_table_content.visible = true
+		_table_content.modulate.a = 1.0
+	if _eyelid_top != null:
+		_eyelid_top.visible = false
+	if _eyelid_bottom != null:
+		_eyelid_bottom.visible = false
+	if _intro_dialogue_panel != null:
+		_intro_dialogue_panel.visible = false
+	_on_table_select_ready()
+
+
+func _on_table_select_ready() -> void:
+	_set_table_phase(TablePhase.TABLE_SELECT)
+	if _dim_rect != null:
+		_dim_rect.color = TABLE_DIM_IDLE
+	if _table_content != null:
+		_table_content.visible = true
+		_table_content.modulate.a = 1.0
+	if _look_up_zone != null:
+		_look_up_zone.visible = true
+	if _look_down_zone != null:
+		_look_down_zone.visible = false
+	if _poke_button != null:
+		_poke_button.visible = false
+	if _title_label != null:
+		_title_label.visible = true
+	if _hint_label != null:
+		_hint_label.visible = true
+	_update_hand_target_for_index(_selected_idx, true)
+
+
+func _begin_lich_intro(table_mode: String) -> void:
+	_set_table_phase(TablePhase.LICH_INTRO)
+	if _table_content != null:
+		_table_content.visible = false
+		_table_content.modulate.a = 0.0
+	if _look_up_zone != null:
+		_look_up_zone.visible = false
+	if _look_down_zone != null:
+		_look_down_zone.visible = false
+	if _poke_button != null:
+		_poke_button.visible = false
+	if _title_label != null:
+		_title_label.visible = false
+	if _hint_label != null:
+		_hint_label.visible = false
+	if _tooltip_panel != null:
+		_tooltip_panel.visible = false
+	if _table_camera == null or _table_3d == null:
+		_apply_table_select_now()
+		return
+
+	if table_mode == "VOW":
+		_table_3d.set_intro_darkness(1.0)
+		_table_3d.set_eyes_alpha(0.0)
+		if _eyelid_top != null:
+			_eyelid_top.visible = true
+		if _eyelid_bottom != null:
+			_eyelid_bottom.visible = true
+		_set_eyelids_closed()
+		_table_camera.position = LOOKUP_CAM_POS + Vector3(0.0, -0.35, 0.35)
+		_table_camera.rotation_degrees = Vector3(-11.0, 0.0, 0.0)
+		_table_camera.fov = 45.0
+		_run_vow_intro()
+	else:
+		_table_camera.position = LOOKUP_CAM_POS
+		_table_camera.rotation_degrees = Vector3(LOOKUP_CAM_PITCH, 0.0, 0.0)
+		_table_camera.fov = 42.0
+		_table_3d.set_intro_darkness(0.0)
+		_table_3d.set_eyes_alpha(1.0)
+		_run_single_line_intro(table_mode)
+
+
+func _set_eyelids_closed() -> void:
+	var view_h: float = 720.0
+	if get_viewport() != null:
+		view_h = get_viewport().get_visible_rect().size.y
+	if _eyelid_top != null:
+		_eyelid_top.offset_top = 0.0
+		_eyelid_top.offset_bottom = view_h * 0.5
+	if _eyelid_bottom != null:
+		_eyelid_bottom.offset_top = -view_h * 0.5
+		_eyelid_bottom.offset_bottom = 0.0
+
+
+func _hide_eyelids() -> void:
+	if _eyelid_top != null:
+		_eyelid_top.visible = false
+	if _eyelid_bottom != null:
+		_eyelid_bottom.visible = false
+
+
+func _run_vow_intro() -> void:
+	var tok: int = _phase_token
+	var tw: Tween = _new_phase_tween()
+	tw.tween_method(func(a: float) -> void:
+		if tok == _phase_token and _table_3d != null:
+			_table_3d.set_eyes_alpha(a)
+	, 0.0, 1.0, 0.32)
+	var step_started: bool = false
+	if _table_camera != null:
+		tw.tween_property(_table_camera, "rotation_degrees:x", 0.0, 0.46).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+		tw.parallel().tween_property(_table_camera, "position", LOOKUP_CAM_POS, 0.46).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+		tw.parallel().tween_property(_table_camera, "fov", 42.0, 0.46).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+		step_started = true
+	if _table_3d != null:
+		if step_started:
+			tw.parallel().tween_method(func(d: float) -> void:
+				if tok == _phase_token and _table_3d != null:
+					_table_3d.set_intro_darkness(d)
+			, 1.0, 0.0, 0.46)
+		else:
+			tw.tween_method(func(d: float) -> void:
+				if tok == _phase_token and _table_3d != null:
+					_table_3d.set_intro_darkness(d)
+			, 1.0, 0.0, 0.46)
+			step_started = true
+	if not step_started:
+		tw.tween_interval(0.46)
+	tw.tween_callback(func() -> void:
+		if tok == _phase_token:
+			_start_vow_dialogue()
+	)
+
+	var lid_tw: Tween = create_tween()
+	_eyelid_tween = lid_tw
+	lid_tw.tween_interval(0.32)
+	if _eyelid_top != null:
+		lid_tw.tween_property(_eyelid_top, "offset_bottom", 0.0, 0.32)
+	if _eyelid_bottom != null:
+		lid_tw.parallel().tween_property(_eyelid_bottom, "offset_top", 0.0, 0.32)
+	lid_tw.tween_callback(func() -> void:
+		if tok == _phase_token:
+			_hide_eyelids()
+	)
+
+
+func _start_vow_dialogue() -> void:
+	var tok: int = _phase_token
+	var lines: Array = [
+		{"text": "Очнулся? Не трать время на вопросы.", "tone": CBTypes.VoiceTone.MOCKING, "delay": 10.0},
+		{"text": "Подпиши — и, может быть, выйдешь обратно.", "tone": CBTypes.VoiceTone.MOCKING, "delay": 10.0},
+	]
+	_start_dialogue(lines, func() -> void:
+		if tok == _phase_token:
+			_tilt_to_table(0.16)
+	)
+
+
+func _run_single_line_intro(table_mode: String) -> void:
+	var line_text: String = ""
+	var tone: CBTypes.VoiceTone = CBTypes.VoiceTone.MOCKING
+	if table_mode == "ENDING":
+		line_text = "Условия выполнены. Назови своё желание."
+		tone = CBTypes.VoiceTone.WHISPER
+	else:
+		match _mind_mood:
+			CBLichMind.Mood.OBSERVE, CBLichMind.Mood.MERCY_TEST:
+				line_text = "Передышка. Выбирай условие."
+			CBLichMind.Mood.PLAYFUL:
+				line_text = "Неплохо прошёл. Сыграем покрупнее?"
+			CBLichMind.Mood.HERD, CBLichMind.Mood.AMBUSH:
+				line_text = "Живучий. Давай усложним сделку."
+			CBLichMind.Mood.CATASTROPHE:
+				line_text = "Всё ещё стоишь? Выбирай цену."
+			_:
+				line_text = "Передышка. Выбирай условие."
+	var tok: int = _phase_token
+	_start_dialogue([{"text": line_text, "tone": tone, "delay": 10.0}], func() -> void:
+		if tok == _phase_token:
+			_tilt_to_table(0.0)
+	)
+
+
+func _tilt_to_table(reveal_delay: float) -> void:
+	var tok: int = _phase_token
+	if _table_content != null:
+		_table_content.visible = true
+		_table_content.modulate.a = 0.0
+	if _table_camera != null:
+		_kill_cam_tween()
+		_cam_tween = create_tween()
+		_cam_tween.tween_property(_table_camera, "rotation_degrees:x", TABLE_CAM_PITCH, 0.42).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+		_cam_tween.parallel().tween_property(_table_camera, "position", TABLE_CAM_POS, 0.42).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+		_cam_tween.parallel().tween_property(_table_camera, "fov", 42.0, 0.42)
+	var tw: Tween = _new_phase_tween()
+	if reveal_delay > 0.0:
+		tw.tween_interval(reveal_delay)
+	if _table_content != null:
+		tw.tween_property(_table_content, "modulate:a", 1.0, 0.20)
+	else:
+		tw.tween_interval(0.20)
+	tw.tween_callback(func() -> void:
+		if tok == _phase_token:
+			_on_table_select_ready()
+	)
+
+
+func _start_dialogue(lines: Array, on_done: Callable) -> void:
+	_dialogue_queue.clear()
+	for item: Variant in lines:
+		_dialogue_queue.append(item as Dictionary)
+	_dialogue_on_complete = on_done
+	_advance_dialogue()
+
+
+func _advance_dialogue() -> void:
+	if _dialogue_queue.is_empty():
+		_dialogue_active_line = false
+		_dialogue_typing = false
+		_dialogue_hold_remaining = -1.0
+		if _intro_dialogue_panel != null:
+			_intro_dialogue_panel.visible = false
+		if _table_3d != null:
+			_table_3d.pulse_jaw(false)
+		var cb: Callable = _dialogue_on_complete
+		_dialogue_on_complete = Callable()
+		if cb.is_valid():
+			cb.call()
+		return
+	var item: Dictionary = _dialogue_queue.pop_front()
+	_dialogue_full_text = String(item.get("text", ""))
+	_dialogue_tone = item.get("tone", CBTypes.VoiceTone.MOCKING)
+	_dialogue_hold_delay = float(item.get("delay", 0.55))
+	_dialogue_visible_chars = 0
+	_dialogue_char_accum = 0.0
+	_dialogue_spoken_count = 0
+	_dialogue_typing = true
+	_dialogue_active_line = true
+	_dialogue_hold_remaining = -1.0
+	if _intro_dialogue_panel != null:
+		_intro_dialogue_panel.visible = true
+	if _intro_dialogue_rtl != null:
+		_intro_dialogue_rtl.text = _dialogue_full_text
+		_intro_dialogue_rtl.visible_characters = 0
+
+
+func _process_dialogue(delta: float) -> void:
+	if not _dialogue_active_line:
+		return
+	if _dialogue_typing:
+		_dialogue_char_accum += delta * DIALOGUE_CHARS_PER_SEC
+		var target: int = mini(_dialogue_full_text.length(), int(_dialogue_char_accum))
+		while _dialogue_visible_chars < target:
+			var ch: String = _dialogue_full_text.substr(_dialogue_visible_chars, 1)
+			var info: Dictionary = CBLichVoice.should_emit_blip_for_char(ch, _dialogue_spoken_count)
+			if bool(info.get("is_spoken", false)):
+				if bool(info.get("emit_blip", false)):
+					if _voice_ref != null:
+						_voice_ref.play_blip(_dialogue_tone, _sfx_ref)
+					if _table_3d != null:
+						_table_3d.pulse_jaw(true)
+				_dialogue_spoken_count += 1
+			_dialogue_visible_chars += 1
+		if _intro_dialogue_rtl != null:
+			_intro_dialogue_rtl.visible_characters = _dialogue_visible_chars
+		if _dialogue_visible_chars >= _dialogue_full_text.length():
+			_dialogue_typing = false
+			_dialogue_hold_remaining = _dialogue_hold_delay
+			if _table_3d != null:
+				_table_3d.pulse_jaw(false)
+	else:
+		if _dialogue_hold_remaining >= 0.0:
+			_dialogue_hold_remaining -= delta
+			if _dialogue_hold_remaining <= 0.0:
+				dialogue_auto_advanced.emit(int(_table_phase), _dialogue_full_text)
+				_advance_dialogue()
+
+
+func _finish_dialogue_line() -> void:
+	_dialogue_visible_chars = _dialogue_full_text.length()
+	_dialogue_typing = false
+	_dialogue_hold_remaining = _dialogue_hold_delay
+	if _intro_dialogue_rtl != null:
+		_intro_dialogue_rtl.visible_characters = _dialogue_visible_chars
+	if _table_3d != null:
+		_table_3d.pulse_jaw(false)
+
+
+func _dialogue_clear() -> void:
+	_dialogue_queue.clear()
+	_dialogue_active_line = false
+	_dialogue_typing = false
+	_dialogue_full_text = ""
+	_dialogue_visible_chars = 0
+	_dialogue_char_accum = 0.0
+	_dialogue_spoken_count = 0
+	_dialogue_hold_remaining = -1.0
+	_dialogue_on_complete = Callable()
+	if _intro_dialogue_panel != null:
+		_intro_dialogue_panel.visible = false
+	if _table_3d != null:
+		_table_3d.pulse_jaw(false)
+
+
+func _is_dialogue_skip_event(event: InputEvent) -> bool:
+	if event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event as InputEventMouseButton
+		return mb.pressed
+	if event is InputEventKey:
+		var ke: InputEventKey = event as InputEventKey
+		if ke.pressed and not ke.echo:
+			return ke.keycode == KEY_SPACE or ke.keycode == KEY_ENTER or ke.keycode == KEY_KP_ENTER
+	return false
+
+
+func _on_dialogue_skip() -> void:
+	if _dialogue_typing:
+		_finish_dialogue_line()
+	elif _dialogue_active_line:
+		_advance_dialogue()
+
+
+func _begin_lich_outro(signed_idx: int) -> void:
+	_phase_token += 1
+	var tok: int = _phase_token
+	var signed_def: CBContractDef = null
+	if signed_idx >= 0 and signed_idx < _card_defs.size():
+		signed_def = _card_defs[signed_idx]
+	var exit_profile: Dictionary = CBFlipTransition.resolve_exit_profile(_cached_state, signed_def, _table_mode, _poke_count)
+	var is_sharp: bool = String(exit_profile.get("kind", "")) == "SHARP"
+
+	if DisplayServer.get_name() == "headless" or not is_inside_tree():
+		if _table_3d != null:
+			_table_3d.play_snap_gesture(is_sharp)
+		_emit_outro_snap(signed_idx, exit_profile, true)
+		return
+
+	_dialogue_clear()
+	_kill_phase_tween()
+	_set_table_phase(TablePhase.LICH_OUTRO)
+	if _look_up_zone != null:
+		_look_up_zone.visible = false
+	if _look_down_zone != null:
+		_look_down_zone.visible = false
+	if _poke_button != null:
+		_poke_button.visible = false
+	if _tooltip_panel != null:
+		_tooltip_panel.visible = false
+	if _title_label != null:
+		_title_label.visible = false
+	if _hint_label != null:
+		_hint_label.visible = false
+
+	if _table_content != null:
+		var fade_tw: Tween = create_tween()
+		_outro_fade_tween = fade_tw
+		fade_tw.tween_property(_table_content, "modulate:a", 0.0, 0.16)
+		fade_tw.tween_callback(func() -> void:
+			if tok == _phase_token and _table_content != null:
+				_table_content.visible = false
+		)
+
+	if _table_3d != null:
+		_table_3d.set_gaze_mood(_mind_mood, _poke_count)
+	if _table_camera != null:
+		_kill_cam_tween()
+		_cam_tween = create_tween()
+		_cam_tween.tween_property(_table_camera, "rotation_degrees:x", LOOKUP_CAM_PITCH, 0.36).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+		_cam_tween.parallel().tween_property(_table_camera, "position", LOOKUP_CAM_POS, 0.36).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+		_cam_tween.parallel().tween_property(_table_camera, "fov", 42.0, 0.36)
+
+	if _table_mode == "ENDING":
+		var end_tw: Tween = create_tween()
+		end_tw.tween_interval(0.36)
+		end_tw.tween_callback(func() -> void:
+			if tok == _phase_token:
+				_emit_outro_snap(signed_idx, CBFlipTransition.make_profile("CALM"), false)
+		)
+		return
+
+	var line_text: String = ""
+	var tone: CBTypes.VoiceTone = CBTypes.VoiceTone.MOCKING
+	if _table_mode == "VOW":
+		line_text = "Скреплено. Теперь посмотрим, как ты ходишь."
+		tone = CBTypes.VoiceTone.DRAMATIC
+	else:
+		var hp_cost: int = signed_def.hp_sacrifice_cost if signed_def != null else 0
+		if _poke_count >= 3:
+			line_text = "Дотыкался. Обратно на доску!"
+			tone = CBTypes.VoiceTone.ANNOYED
+		elif hp_cost >= 2:
+			line_text = "Щедрая жертва. Мне нравится."
+			tone = CBTypes.VoiceTone.MOCKING
+		elif hp_cost == 1:
+			line_text = "Честная плата. Поехали."
+			tone = CBTypes.VoiceTone.MOCKING
+		else:
+			line_text = "Скупишься на душу? Ну, как знаешь."
+			tone = CBTypes.VoiceTone.ANNOYED
+
+	_start_dialogue([{"text": line_text, "tone": tone, "delay": 10.0}], func() -> void:
+		if tok != _phase_token:
+			return
+		if _table_3d != null:
+			_table_3d.play_snap_gesture(is_sharp, func() -> void:
+				if tok == _phase_token:
+					_emit_outro_snap(signed_idx, exit_profile, false)
+			)
+		else:
+			_emit_outro_snap(signed_idx, exit_profile, false)
+	)
+
+
+func _emit_outro_snap(signed_idx: int, profile: Dictionary, force_card: bool) -> void:
+	var has_listeners: bool = not get_signal_connection_list("outro_snap_requested").is_empty()
+	outro_snap_requested.emit(signed_idx, profile)
+	if force_card or not has_listeners:
+		card_selected.emit(signed_idx)
+
+
 func set_looking_up(looking_up: bool, instant: bool = false) -> void:
 	if not _active or _table_content == null or is_signing():
+		return
+	if _table_phase == TablePhase.LICH_INTRO or _table_phase == TablePhase.LICH_OUTRO:
 		return
 	_is_looking_up = looking_up
 	_kill_fade_tween()
@@ -900,12 +1497,16 @@ func trigger_poke() -> int:
 func navigate(delta: int) -> void:
 	if not _active or _is_looking_up or is_signing() or _card_panels.is_empty():
 		return
+	if _table_phase == TablePhase.LICH_INTRO or _table_phase == TablePhase.LICH_OUTRO:
+		return
 	var next_idx: int = posmod(_selected_idx + delta, _card_panels.size())
 	select_index(next_idx)
 
 
 func select_index(idx: int) -> void:
 	if not _active or _is_looking_up or is_signing() or _card_panels.is_empty():
+		return
+	if _table_phase == TablePhase.LICH_INTRO or _table_phase == TablePhase.LICH_OUTRO:
 		return
 	_selected_idx = clampi(idx, 0, _card_panels.size() - 1)
 	_refresh_hover_visuals()
@@ -915,6 +1516,8 @@ func select_index(idx: int) -> void:
 
 func confirm_selected() -> void:
 	if not _active or _is_looking_up or _signing_burning or _card_panels.is_empty():
+		return
+	if _table_phase == TablePhase.LICH_INTRO or _table_phase == TablePhase.LICH_OUTRO:
 		return
 	if _signing_active:
 		_auto_draw_and_complete_signing()
@@ -926,7 +1529,7 @@ func confirm_selected() -> void:
 		_begin_signing(_selected_idx)
 		return
 	play_sign_stamp(_selected_idx)
-	card_selected.emit(_selected_idx)
+	_begin_lich_outro(_selected_idx)
 
 
 func _clear_cards() -> void:
@@ -1142,6 +1745,8 @@ func _emit_sacrifice_preview(idx: int) -> void:
 func _on_card_mouse_entered(idx: int) -> void:
 	if not _active or _is_looking_up or is_signing():
 		return
+	if _table_phase == TablePhase.LICH_INTRO or _table_phase == TablePhase.LICH_OUTRO:
+		return
 	_selected_idx = idx
 	_refresh_hover_visuals()
 	_emit_hover_for(idx)
@@ -1158,6 +1763,8 @@ func _on_card_mouse_exited(_idx: int) -> void:
 func _on_card_gui_input(event: InputEvent, idx: int) -> void:
 	if not _active or _is_looking_up or is_signing():
 		return
+	if _table_phase == TablePhase.LICH_INTRO or _table_phase == TablePhase.LICH_OUTRO:
+		return
 	if _is_card_locked(idx):
 		_update_hand_bubble(idx)
 		return
@@ -1168,7 +1775,7 @@ func _on_card_gui_input(event: InputEvent, idx: int) -> void:
 				_begin_signing(idx)
 			else:
 				play_sign_stamp(idx)
-				card_selected.emit(idx)
+				_begin_lich_outro(idx)
 
 
 func _on_look_up_zone_entered() -> void:
@@ -1217,6 +1824,12 @@ func _kill_cam_tween() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if (_table_phase == TablePhase.LICH_INTRO or _table_phase == TablePhase.LICH_OUTRO) and _dialogue_active_line:
+		if _is_dialogue_skip_event(event):
+			_on_dialogue_skip()
+			if is_inside_tree() and get_viewport() != null:
+				get_viewport().set_input_as_handled()
+			return
 	if not _signing_active or _signing_burning:
 		return
 	if event is InputEventKey:
@@ -1289,6 +1902,7 @@ func _begin_signing(idx: int) -> void:
 
 	_signing_active = true
 	_signing_burning = false
+	_set_table_phase(TablePhase.SIGNING)
 	_signing_card_idx = idx
 	_selected_idx = idx
 	_signing_drawing = false
@@ -1503,6 +2117,7 @@ func _cancel_signing() -> void:
 	_signing_card_idx = -1
 	_signing_last_px = Vector2i(-1, -1)
 	_signing_drawn_pixels = 0
+	_set_table_phase(TablePhase.TABLE_SELECT)
 
 	if _signing_input_layer != null:
 		_signing_input_layer.visible = false
@@ -1654,7 +2269,7 @@ func _on_burn_finished() -> void:
 	var finished_idx: int = _signing_card_idx
 	_cleanup_signing_state()
 	if finished_idx >= 0 and finished_idx < _card_panels.size():
-		card_selected.emit(finished_idx)
+		_begin_lich_outro(finished_idx)
 
 
 func _cleanup_signing_state() -> void:

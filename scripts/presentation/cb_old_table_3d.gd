@@ -43,6 +43,8 @@ var _anim_time: float = 0.0
 var _anim_frame_idx: int = -1
 var _table_tween: Tween = null
 var _jaw_tween: Tween = null
+var _intro_darkness: float = 0.0
+var _snap_tween: Tween = null
 
 
 func _ready() -> void:
@@ -57,6 +59,9 @@ func _exit_tree() -> void:
 	if _jaw_tween != null and is_instance_valid(_jaw_tween):
 		_jaw_tween.kill()
 		_jaw_tween = null
+	if _snap_tween != null and is_instance_valid(_snap_tween):
+		_snap_tween.kill()
+		_snap_tween = null
 
 
 func set_theme(p_theme: CBTableTheme) -> void:
@@ -307,10 +312,54 @@ func set_gaze_mood(mood: int, poke_count: int) -> void:
 	_is_angry = next_angry
 	if _lich_body_mat != null:
 		var tint: Color = Color(1.0, 0.92, 0.90, 1.0) if _is_angry else Color.WHITE
-		_lich_body_mat.set_shader_parameter("u_modulate", tint)
+		var final_col: Color = tint.lerp(Color(0.0, 0.0, 0.0, 1.0), _intro_darkness)
+		_lich_body_mat.set_shader_parameter("u_modulate", final_col)
 	if _eyes_sprite != null:
-		_eyes_sprite.modulate = Color.WHITE
+		var eye_col: Color = _eyes_sprite.modulate
+		eye_col.r = 1.0
+		eye_col.g = 1.0
+		eye_col.b = 1.0
+		_eyes_sprite.modulate = eye_col
 	_apply_lich_frame(maxi(0, _anim_frame_idx))
+
+
+func set_intro_darkness(darkness: float) -> void:
+	ensure_visuals()
+	_intro_darkness = clampf(darkness, 0.0, 1.0)
+	var target_tint: Color = Color(1.0, 0.92, 0.90, 1.0) if _is_angry else Color.WHITE
+	var final_col: Color = target_tint.lerp(Color(0.0, 0.0, 0.0, 1.0), _intro_darkness)
+	if _lich_body_mat != null:
+		_lich_body_mat.set_shader_parameter("u_modulate", final_col)
+
+
+func set_eyes_alpha(alpha: float) -> void:
+	ensure_visuals()
+	if _eyes_sprite != null:
+		_eyes_sprite.modulate.a = clampf(alpha, 0.0, 1.0)
+
+
+func play_snap_gesture(is_sharp: bool, on_snap_peak: Callable = Callable()) -> void:
+	ensure_visuals()
+	if _snap_tween != null and is_instance_valid(_snap_tween):
+		_snap_tween.kill()
+		_snap_tween = null
+	if DisplayServer.get_name() == "headless" or not is_inside_tree() or _gaze_rig == null:
+		if _gaze_rig != null:
+			_gaze_rig.position.y = _gaze_base_y
+			_gaze_rig.scale = Vector3.ONE
+		if on_snap_peak.is_valid():
+			on_snap_peak.call()
+		return
+	_snap_tween = create_tween()
+	var peak_y: float = _gaze_base_y + (0.09 if is_sharp else 0.05)
+	_snap_tween.tween_property(_gaze_rig, "position:y", peak_y, 0.06)
+	_snap_tween.parallel().tween_property(_gaze_rig, "scale", Vector3(1.03, 0.98, 1.0), 0.06)
+	_snap_tween.tween_callback(func() -> void:
+		if on_snap_peak.is_valid():
+			on_snap_peak.call()
+	)
+	_snap_tween.tween_property(_gaze_rig, "position:y", _gaze_base_y, 0.05)
+	_snap_tween.parallel().tween_property(_gaze_rig, "scale", Vector3.ONE, 0.05)
 
 
 func update_eye_tracking(norm_cursor: Vector2) -> void:
@@ -370,6 +419,9 @@ func play_flip_in(anchor_world: Vector3, instant: bool = false, camera_yaw_deg: 
 func play_flip_out(instant: bool = false, on_edge: Callable = Callable()) -> void:
 	ensure_visuals()
 	_kill_tween()
+	if _snap_tween != null and is_instance_valid(_snap_tween):
+		_snap_tween.kill()
+		_snap_tween = null
 	if instant or not is_inside_tree() or not visible:
 		visible = false
 		_board_pivot.rotation_degrees = Vector3.ZERO

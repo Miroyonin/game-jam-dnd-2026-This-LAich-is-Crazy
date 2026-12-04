@@ -39,6 +39,7 @@ var _held_telegraph_cells: Dictionary = {}
 var _occluded_cells: Dictionary = {}
 var _last_player_pos: Vector2i = Vector2i.ZERO
 var _lich_flight_seq: int = 0
+var _collapse_token: int = 0
 var _enemy_nodes: Dictionary = {}
 var _player_node: Node3D = null
 var _hero_scarf: CBHeroScarf = null
@@ -149,6 +150,7 @@ func _register_tween(tw: Tween) -> void:
 
 
 func kill_all_tweens() -> void:
+	_collapse_token += 1
 	if _player_hit_tween != null and is_instance_valid(_player_hit_tween):
 		_player_hit_tween.kill()
 	_player_hit_tween = null
@@ -191,6 +193,7 @@ func _apply_orbit_to_tile_node(tile_n: Node3D, yaw_deg: float) -> void:
 
 
 func rebuild_from_state(state: CBWorldState, cascade_in: bool = false) -> void:
+	_collapse_token += 1
 	ensure_layers()
 	kill_all_tweens()
 	if cascade_in:
@@ -773,12 +776,20 @@ func play_staged_reveal(state: CBWorldState) -> void:
 		tw.parallel().tween_property(tn, "position:y", base_y, dur).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		_register_tween(tw)
 
+	if _hero_scarf != null and is_instance_valid(_hero_scarf):
+		_hero_scarf.visible = false
 	if _player_node != null and is_instance_valid(_player_node):
 		var p_base_y: float = _player_node.position.y
 		_player_node.scale = Vector3(0.001, 0.001, 0.001)
 		_player_node.position.y = p_base_y + 0.35
 		var tw_p: Tween = create_tween()
 		tw_p.tween_interval(0.30)
+		tw_p.tween_callback(func() -> void:
+			if _hero_scarf != null and is_instance_valid(_hero_scarf):
+				_hero_scarf.visible = true
+				if _hero_scarf.has_method("reset_to_anchor") and _player_node != null and is_instance_valid(_player_node):
+					_hero_scarf.reset_to_anchor(_player_node.global_position if _player_node.is_inside_tree() else _player_node.position)
+		)
 		tw_p.tween_property(_player_node, "scale", Vector3.ONE, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		tw_p.parallel().tween_property(_player_node, "position:y", p_base_y, 0.28).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		_register_tween(tw_p)
@@ -861,6 +872,107 @@ func play_sweep_animation(duration: float = 0.45) -> void:
 		tw_g.tween_property(_distant_goal_node, "position:y", -22.0, actor_fall_t).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		tw_g.parallel().tween_property(_distant_goal_node, "scale", Vector3(0.02, 0.02, 0.02), actor_fall_t)
 		_register_tween(tw_g)
+
+
+func play_collapse_to_hero(
+	player_pos: Vector2i,
+	on_only_hero_left: Callable,
+	duration: float = 0.65,
+	instant: bool = false
+) -> void:
+	ensure_layers()
+	kill_all_tweens()
+	_clear_children(_telegraphs_root)
+	_collapse_token += 1
+	var tok: int = _collapse_token
+
+	if instant or DisplayServer.get_name() == "headless" or not is_inside_tree():
+		var keys: Array[Variant] = _tile_nodes.keys()
+		for key: Variant in keys:
+			var cell: Vector2i = key as Vector2i
+			if cell == player_pos:
+				continue
+			var tn: Node3D = _tile_nodes[cell] as Node3D
+			_tile_nodes.erase(cell)
+			if tn != null and is_instance_valid(tn):
+				if tn.get_parent() != null:
+					tn.get_parent().remove_child(tn)
+				tn.free()
+		for en_v: Variant in _enemy_nodes.values():
+			var en: Node3D = en_v as Node3D
+			if en != null and is_instance_valid(en):
+				if en.get_parent() != null:
+					en.get_parent().remove_child(en)
+				en.free()
+		_enemy_nodes.clear()
+		_clear_children(_fx_root)
+		_clear_distant_goal()
+		if on_only_hero_left.is_valid():
+			on_only_hero_left.call()
+		return
+
+	var max_dist: float = 1.0
+	for key: Variant in _tile_nodes.keys():
+		var cell: Vector2i = key as Vector2i
+		if cell == player_pos:
+			continue
+		var dist: float = Vector2(cell - player_pos).length()
+		if dist > max_dist:
+			max_dist = dist
+
+	var max_finish: float = 0.0
+	var fall_t: float = duration * 0.52
+	var idx: int = 0
+	for key: Variant in _tile_nodes.keys():
+		var cell: Vector2i = key as Vector2i
+		if cell == player_pos:
+			continue
+		var tn: Node3D = _tile_nodes[cell] as Node3D
+		if tn == null or not is_instance_valid(tn):
+			continue
+		var dist: float = Vector2(cell - player_pos).length()
+		var delay: float = (1.0 - clampf(dist / max_dist, 0.0, 1.0)) * (duration * 0.48)
+		var tw: Tween = create_tween()
+		tw.tween_property(tn, "position:y", tn.position.y + 0.08, 0.06).set_delay(delay).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(tn, "position:y", -10.0, fall_t).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.parallel().tween_property(tn, "rotation_degrees:z", 7.0 if (idx % 2 == 0) else -7.0, fall_t)
+		tw.parallel().tween_property(tn, "scale", Vector3(0.18, 0.18, 0.18), fall_t)
+		_register_tween(tw)
+		max_finish = maxf(max_finish, delay + 0.06 + fall_t)
+		idx += 1
+
+	var actor_t: float = duration * 0.45
+	for en_v: Variant in _enemy_nodes.values():
+		var en: Node3D = en_v as Node3D
+		if en == null or not is_instance_valid(en):
+			continue
+		var tw_e: Tween = create_tween()
+		tw_e.tween_property(en, "position:y", -10.0, actor_t).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw_e.parallel().tween_property(en, "scale", Vector3(0.18, 0.18, 0.18), actor_t)
+		_register_tween(tw_e)
+	max_finish = maxf(max_finish, actor_t)
+
+	for child: Node in _fx_root.get_children():
+		if child is Node3D:
+			var fx_n: Node3D = child as Node3D
+			var tw_f: Tween = create_tween()
+			tw_f.tween_property(fx_n, "position:y", -10.0, actor_t).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			tw_f.parallel().tween_property(fx_n, "scale", Vector3(0.18, 0.18, 0.18), actor_t)
+			_register_tween(tw_f)
+
+	if _distant_goal_node != null and is_instance_valid(_distant_goal_node):
+		var tw_g: Tween = create_tween()
+		tw_g.tween_property(_distant_goal_node, "position:y", -10.0, actor_t).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw_g.parallel().tween_property(_distant_goal_node, "scale", Vector3(0.18, 0.18, 0.18), actor_t)
+		_register_tween(tw_g)
+
+	var tw_fin: Tween = create_tween()
+	tw_fin.tween_interval(max_finish + 0.18)
+	tw_fin.tween_callback(func() -> void:
+		if tok == _collapse_token and on_only_hero_left.is_valid():
+			on_only_hero_left.call()
+	)
+	_register_tween(tw_fin)
 
 
 func _sync_distant_goal(state: CBWorldState) -> void:

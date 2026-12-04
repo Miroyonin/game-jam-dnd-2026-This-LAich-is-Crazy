@@ -1,26 +1,16 @@
 class_name CBFlipTransition
 extends CanvasLayer
 
-## Full-screen 180-degree right-to-left 3D thick-slab coin-flip transition (CanvasLayer layer = 9).
-## Uses an isolated SubViewport (own_world_3d = true) with a single 3D slab mesh holding FrontFace & BackFace.
-## Zero physics/collision nodes. Disabled (UPDATE_DISABLED) when hidden.
+## Lightweight full-screen 2D fade / flash curtain transition (CanvasLayer layer = 9).
+## Pure Control-based curtain and flash overlay.
 
-const CAM_FOV_DEG: float = 40.0
-const CAM_DIST: float = 10.0
-const FLIP_DURATION: float = 1.15
+var _curtain: ColorRect = null
+var _flash_rect: ColorRect = null
 
-var _vp_container: SubViewportContainer = null
-var _sub_vp: SubViewport = null
-var _cam: Camera3D = null
-var _slab_root: Node3D = null
-var _slab_core: MeshInstance3D = null
-var _front_face: MeshInstance3D = null
-var _back_face: MeshInstance3D = null
-var _front_mat: StandardMaterial3D = null
-var _back_mat: StandardMaterial3D = null
-
-var _half_thickness: float = 0.72
 var _tween: Tween = null
+var _flash_tween: Tween = null
+var _transition_token: int = 0
+var _is_transitioning: bool = false
 
 
 func _ready() -> void:
@@ -34,171 +24,196 @@ func _exit_tree() -> void:
 
 
 func ensure_ui() -> void:
-	if _vp_container != null:
+	if _curtain != null:
 		return
 
-	_vp_container = SubViewportContainer.new()
-	_vp_container.name = "FlipSubViewportContainer"
-	_vp_container.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_vp_container.stretch = true
-	_vp_container.mouse_filter = Control.MOUSE_FILTER_STOP
-	add_child(_vp_container)
+	_curtain = ColorRect.new()
+	_curtain.name = "FadeCurtain"
+	_curtain.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_curtain.color = CBPalette.ABYSS_BG
+	_curtain.modulate.a = 0.0
+	_curtain.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_curtain)
 
-	_sub_vp = SubViewport.new()
-	_sub_vp.name = "FlipSubViewport"
-	_sub_vp.own_world_3d = true
-	_sub_vp.transparent_bg = false
-	_sub_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	_vp_container.add_child(_sub_vp)
-
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.055, 0.047, 0.075, 1.0)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.55, 0.50, 0.58, 1.0)
-	env.ambient_light_energy = 0.65
-	var we := WorldEnvironment.new()
-	we.name = "FlipWorldEnv"
-	we.environment = env
-	_sub_vp.add_child(we)
-
-	var key_light := DirectionalLight3D.new()
-	key_light.name = "FlipKeyLight"
-	key_light.rotation_degrees = Vector3(-25.0, 65.0, 0.0)
-	key_light.light_color = Color(1.0, 0.94, 0.86, 1.0)
-	key_light.light_energy = 2.0
-	_sub_vp.add_child(key_light)
-
-	var rim_light := DirectionalLight3D.new()
-	rim_light.name = "FlipRimLight"
-	rim_light.rotation_degrees = Vector3(-20.0, -60.0, 0.0)
-	rim_light.light_color = Color(0.75, 0.80, 1.0, 1.0)
-	rim_light.light_energy = 1.2
-	_sub_vp.add_child(rim_light)
-
-	_cam = Camera3D.new()
-	_cam.name = "FlipCamera3D"
-	_cam.fov = CAM_FOV_DEG
-	_cam.near = 0.1
-	_cam.far = 60.0
-	_sub_vp.add_child(_cam)
-
-	_slab_root = Node3D.new()
-	_slab_root.name = "SlabRoot"
-	_sub_vp.add_child(_slab_root)
-
-	var core_mat := StandardMaterial3D.new()
-	core_mat.albedo_color = Color("#6b4c35")
-	core_mat.roughness = 0.65
-	core_mat.metallic = 0.12
-
-	_slab_core = MeshInstance3D.new()
-	_slab_core.name = "SlabCore"
-	_slab_core.mesh = BoxMesh.new()
-	_slab_core.material_override = core_mat
-	_slab_root.add_child(_slab_core)
-
-	_front_mat = StandardMaterial3D.new()
-	_front_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-
-	_front_face = MeshInstance3D.new()
-	_front_face.name = "FrontFace"
-	_front_face.mesh = QuadMesh.new()
-	_front_face.material_override = _front_mat
-	_slab_root.add_child(_front_face)
-
-	_back_mat = StandardMaterial3D.new()
-	_back_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-
-	_back_face = MeshInstance3D.new()
-	_back_face.name = "BackFace"
-	_back_face.mesh = QuadMesh.new()
-	_back_face.rotation_degrees = Vector3(0.0, 180.0, 0.0)
-	_back_face.material_override = _back_mat
-	_slab_root.add_child(_back_face)
-
-	_update_slab_geometry()
+	_flash_rect = ColorRect.new()
+	_flash_rect.name = "FadeFlash"
+	_flash_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_flash_rect.visible = false
+	add_child(_flash_rect)
 
 
-func _update_slab_geometry() -> void:
-	if _slab_core == null or _front_face == null or _back_face == null or _cam == null:
-		return
-	var vp_size: Vector2 = get_viewport().get_visible_rect().size if get_viewport() != null else Vector2(1280.0, 720.0)
-	var aspect: float = maxf(0.5, vp_size.x / maxf(1.0, vp_size.y))
-	var h: float = 2.0 * CAM_DIST * tan(deg_to_rad(CAM_FOV_DEG * 0.5))
-	var w: float = h * aspect
-	var thickness: float = 0.34 * h
-	_half_thickness = thickness * 0.5
-
-	var box := _slab_core.mesh as BoxMesh
-	if box != null:
-		box.size = Vector3(w, h, thickness)
-
-	var fq := _front_face.mesh as QuadMesh
-	if fq != null:
-		fq.size = Vector2(w, h)
-	_front_face.position = Vector3(0.0, 0.0, _half_thickness + 0.002)
-
-	var bq := _back_face.mesh as QuadMesh
-	if bq != null:
-		bq.size = Vector2(w, h)
-	_back_face.position = Vector3(0.0, 0.0, -_half_thickness - 0.002)
-
-	_cam.position = Vector3(0.0, 0.0, _half_thickness + CAM_DIST)
+func is_transitioning() -> bool:
+	return _is_transitioning
 
 
-func _apply_flip_progress(t: float) -> void:
-	if _slab_root != null:
-		_slab_root.rotation_degrees = Vector3(0.0, lerpf(0.0, -180.0, t), 0.0)
-	if _cam != null:
-		_cam.position = Vector3(0.0, 0.0, _half_thickness + CAM_DIST + sin(t * PI) * 1.4)
+func cancel_transition() -> void:
+	ensure_ui()
+	_transition_token += 1
+	_kill_tween()
+	_is_transitioning = false
+	_curtain.modulate.a = 0.0
+	_flash_rect.visible = false
+	visible = false
 
 
-func play_flip(
-	front_tex: Texture2D,
-	on_edge: Callable,
-	get_back_tex: Callable,
-	on_done: Callable,
+static func make_profile(kind: String) -> Dictionary:
+	match kind:
+		"PLAYFUL":
+			return {
+				"fade_out": 0.13,
+				"hold_black": 0.12,
+				"fade_in": 0.24,
+				"trans": Tween.TRANS_QUAD,
+				"flash_color": Color("#a25ddc"),
+				"flash_alpha": 0.24,
+				"flash_dur": 0.045,
+				"snap_shake": 0.03,
+				"kind": "PLAYFUL",
+			}
+		"SHARP":
+			return {
+				"fade_out": 0.035,
+				"hold_black": 0.20,
+				"fade_in": 0.11,
+				"trans": Tween.TRANS_LINEAR,
+				"flash_color": Color.WHITE,
+				"flash_alpha": 0.16,
+				"flash_dur": 0.025,
+				"snap_shake": 0.07,
+				"kind": "SHARP",
+			}
+		_:
+			return {
+				"fade_out": 0.40,
+				"hold_black": 0.16,
+				"fade_in": 0.36,
+				"trans": Tween.TRANS_SINE,
+				"flash_color": Color(0, 0, 0, 0),
+				"flash_alpha": 0.0,
+				"flash_dur": 0.0,
+				"snap_shake": 0.0,
+				"kind": "CALM",
+			}
+
+
+static func resolve_enter_profile(state: CBWorldState, table_mode: String) -> Dictionary:
+	if table_mode == "VOW" or table_mode == "ENDING" or state == null or state.mind == null:
+		return make_profile("CALM")
+	match state.mind.mood:
+		CBLichMind.Mood.OBSERVE, CBLichMind.Mood.MERCY_TEST:
+			return make_profile("CALM")
+		CBLichMind.Mood.PLAYFUL:
+			return make_profile("PLAYFUL")
+		CBLichMind.Mood.HERD, CBLichMind.Mood.AMBUSH, CBLichMind.Mood.CATASTROPHE:
+			return make_profile("SHARP")
+		_:
+			return make_profile("CALM")
+
+
+static func resolve_exit_profile(
+	state: CBWorldState,
+	signed_card: CBContractDef,
+	table_mode: String,
+	poke_count: int
+) -> Dictionary:
+	if table_mode == "ENDING":
+		return make_profile("CALM")
+	if table_mode == "VOW":
+		return make_profile("PLAYFUL")
+	if table_mode == "DRAFT":
+		if poke_count >= 3:
+			return make_profile("SHARP")
+		if signed_card != null and signed_card.hp_sacrifice_cost >= 2:
+			return make_profile("PLAYFUL")
+		if (
+			signed_card != null
+			and signed_card.hp_sacrifice_cost == 0
+			and state != null
+			and state.mind != null
+			and state.mind.mood != CBLichMind.Mood.OBSERVE
+		):
+			return make_profile("SHARP")
+		return resolve_enter_profile(state, table_mode)
+	return resolve_enter_profile(state, table_mode)
+
+
+func play_fade(
+	profile: Dictionary,
+	on_black: Callable,
+	on_done: Callable = Callable(),
 	instant: bool = false
 ) -> void:
 	ensure_ui()
+	_transition_token += 1
+	var tok: int = _transition_token
 	_kill_tween()
+
 	if instant or DisplayServer.get_name() == "headless" or not is_inside_tree():
+		_is_transitioning = false
 		visible = false
-		if _sub_vp != null:
-			_sub_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
-		if on_edge.is_valid():
-			on_edge.call()
+		_curtain.modulate.a = 0.0
+		_flash_rect.visible = false
+		if on_black.is_valid():
+			on_black.call()
 		if on_done.is_valid():
 			on_done.call()
 		return
 
-	_update_slab_geometry()
-	_front_mat.albedo_texture = front_tex
-	if on_edge.is_valid():
-		on_edge.call()
-	if get_back_tex.is_valid():
-		_back_mat.albedo_texture = get_back_tex.call() as Texture2D
-
-	_apply_flip_progress(0.0)
-	if _sub_vp != null:
-		_sub_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_is_transitioning = true
 	visible = true
+	_curtain.modulate.a = 0.0
+	_flash_rect.visible = false
+
+	var flash_alpha: float = float(profile.get("flash_alpha", 0.0))
+	var flash_dur: float = float(profile.get("flash_dur", 0.0))
+	if flash_alpha > 0.0:
+		var flash_color: Color = profile.get("flash_color", Color.WHITE)
+		_flash_rect.color = flash_color
+		_flash_rect.modulate.a = flash_alpha
+		_flash_rect.visible = true
+		_flash_tween = create_tween()
+		_flash_tween.tween_property(_flash_rect, "modulate:a", 0.0, maxf(0.001, flash_dur))
+		_flash_tween.tween_callback(func() -> void:
+			_flash_rect.visible = false
+		)
+
+	var fade_out: float = float(profile.get("fade_out", 0.40))
+	var hold_black: float = float(profile.get("hold_black", 0.16))
+	var fade_in: float = float(profile.get("fade_in", 0.36))
+	var trans: int = int(profile.get("trans", Tween.TRANS_SINE))
 
 	_tween = create_tween()
-	_tween.tween_method(_apply_flip_progress, 0.0, 1.0, FLIP_DURATION).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	_tween.tween_property(_curtain, "modulate:a", 1.0, maxf(0.001, fade_out)).set_trans(trans)
 	_tween.tween_callback(func() -> void:
-		visible = false
-		if _sub_vp != null:
-			_sub_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
-		_front_mat.albedo_texture = null
-		_back_mat.albedo_texture = null
-		if on_done.is_valid():
-			on_done.call()
+		if tok == _transition_token and on_black.is_valid():
+			on_black.call()
 	)
+	_tween.tween_interval(maxf(0.0, hold_black))
+	_tween.tween_property(_curtain, "modulate:a", 0.0, maxf(0.001, fade_in)).set_trans(trans)
+	_tween.tween_callback(func() -> void:
+		if tok == _transition_token:
+			_is_transitioning = false
+			visible = false
+			if on_done.is_valid():
+				on_done.call()
+	)
+
+
+func play_flip(
+	_front_tex: Texture2D,
+	on_edge: Callable,
+	_get_back_tex: Callable,
+	on_done: Callable,
+	instant: bool = false
+) -> void:
+	play_fade(make_profile("CALM"), on_edge, on_done, instant)
 
 
 func _kill_tween() -> void:
 	if _tween != null and is_instance_valid(_tween):
 		_tween.kill()
 	_tween = null
+	if _flash_tween != null and is_instance_valid(_flash_tween):
+		_flash_tween.kill()
+	_flash_tween = null

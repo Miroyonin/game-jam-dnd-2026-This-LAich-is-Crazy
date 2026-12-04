@@ -93,6 +93,11 @@ func _initialize() -> void:
 	_test_v113_auto_jaw_decay()
 	_test_v113_bubble_viewport_clamp()
 	_test_v113_transactional_skip_cutscene()
+	_test_v114_table_fade_profiles()
+	_test_v114_collapse_to_hero_preserves_hero_tile()
+	_test_v114_vow_intro_and_outro_headless()
+	_test_v114_draft_table_snap_exit_headless()
+	_test_v114_reset_during_table_transition()
 	_test_lich_balance_and_hazard_weights()
 	_test_input_gateway_guard()
 	_test_sfx_player_assets()
@@ -4748,6 +4753,234 @@ func _test_v113_transactional_skip_cutscene() -> void:
 	camera_dir.free()
 	stage_dir.free()
 	cutscene_dir.free()
+
+
+func _test_v114_table_fade_profiles() -> void:
+	var st := CBWorldState.new()
+	st.mind = CBLichMind.new()
+	var zero_card: CBContractDef = _contract_by_id("sieve_floor")
+	var one_card: CBContractDef = _contract_by_id("tight_pen")
+	var two_card: CBContractDef = _contract_by_id("fragile_being")
+	_assert(zero_card != null and zero_card.hp_sacrifice_cost == 0, "sieve_floor must cost 0 HP for fade profile checks")
+	_assert(one_card != null and one_card.hp_sacrifice_cost == 1, "tight_pen must cost 1 HP for fade profile checks")
+	_assert(two_card != null and two_card.hp_sacrifice_cost == 2, "fragile_being must cost 2 HP for fade profile checks")
+	var moods: Array = [
+		CBLichMind.Mood.OBSERVE,
+		CBLichMind.Mood.PLAYFUL,
+		CBLichMind.Mood.HERD,
+		CBLichMind.Mood.AMBUSH,
+		CBLichMind.Mood.CATASTROPHE,
+		CBLichMind.Mood.MERCY_TEST,
+	]
+	for mood_v: Variant in moods:
+		var mood_id: int = int(mood_v)
+		st.mind.set("mood", mood_id)
+		var expect_enter: String = "CALM"
+		if mood_id == int(CBLichMind.Mood.PLAYFUL):
+			expect_enter = "PLAYFUL"
+		elif (
+			mood_id == int(CBLichMind.Mood.HERD)
+			or mood_id == int(CBLichMind.Mood.AMBUSH)
+			or mood_id == int(CBLichMind.Mood.CATASTROPHE)
+		):
+			expect_enter = "SHARP"
+		var enter_prof: Dictionary = CBFlipTransition.resolve_enter_profile(st, "DRAFT")
+		_assert(String(enter_prof.get("kind", "")) == expect_enter, "DRAFT enter profile for mood %d must be %s" % [mood_id, expect_enter])
+		_assert(String(CBFlipTransition.resolve_enter_profile(st, "VOW").get("kind", "")) == "CALM", "VOW enter profile must always be CALM")
+		_assert(String(CBFlipTransition.resolve_enter_profile(st, "ENDING").get("kind", "")) == "CALM", "ENDING enter profile must always be CALM")
+		for cost: int in range(3):
+			var card: CBContractDef = zero_card
+			if cost == 1:
+				card = one_card
+			elif cost == 2:
+				card = two_card
+			var exit_prof: Dictionary = CBFlipTransition.resolve_exit_profile(st, card, "DRAFT", 0)
+			var expect_exit: String = expect_enter
+			if cost == 2:
+				expect_exit = "PLAYFUL"
+			elif cost == 0 and mood_id != int(CBLichMind.Mood.OBSERVE):
+				expect_exit = "SHARP"
+			_assert(
+				String(exit_prof.get("kind", "")) == expect_exit,
+				"DRAFT exit profile for mood %d / cost %d must be %s" % [mood_id, cost, expect_exit]
+			)
+			var poke_prof: Dictionary = CBFlipTransition.resolve_exit_profile(st, card, "DRAFT", 3)
+			_assert(String(poke_prof.get("kind", "")) == "SHARP", "poke_count >= 3 must force SHARP exit profile")
+			_assert(
+				poke_prof.has("fade_out") and poke_prof.has("hold_black") and poke_prof.has("fade_in") and poke_prof.has("trans"),
+				"Fade profiles must define fade_out / hold_black / fade_in / trans"
+			)
+	_assert(String(CBFlipTransition.resolve_exit_profile(st, zero_card, "VOW", 0).get("kind", "")) == "PLAYFUL", "VOW exit profile must be PLAYFUL")
+	_assert(String(CBFlipTransition.resolve_exit_profile(st, zero_card, "ENDING", 0).get("kind", "")) == "CALM", "ENDING exit profile must be CALM")
+
+
+func _test_v114_collapse_to_hero_preserves_hero_tile() -> void:
+	var orphans_before: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	var view := CBArenaView3D.new()
+	get_root().add_child(view)
+	var st := CBWorldState.new()
+	st.stage = CBTypes.Stage.ON_GAME
+	st.biome = CBTypes.Biome.FOREST
+	for y: int in range(-1, 2):
+		for x: int in range(-1, 2):
+			st.set_tile(Vector2i(x, y), int(CBTypes.TileType.FLOOR))
+	st.player_pos = Vector2i.ZERO
+	st.recompute_bounds()
+	view.rebuild_from_state(st, false)
+	var cb_count: Array[int] = [0]
+	view.play_collapse_to_hero(Vector2i.ZERO, func() -> void: cb_count[0] += 1, 0.5, true)
+	_assert(view._tile_nodes.has(Vector2i.ZERO), "play_collapse_to_hero must preserve the hero tile node")
+	_assert(view._tile_nodes.size() == 1, "play_collapse_to_hero must collapse every non-hero tile")
+	_assert(view._player_node != null and is_instance_valid(view._player_node), "play_collapse_to_hero must keep the player node alive")
+	_assert(cb_count[0] == 1, "play_collapse_to_hero must invoke its callback exactly once (got %d)" % cb_count[0])
+	get_root().remove_child(view)
+	view.free()
+	var orphans_after: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	_assert(orphans_after - orphans_before == 0, "play_collapse_to_hero must leave 0 orphan nodes (delta=%d)" % (orphans_after - orphans_before))
+
+
+func _test_v114_vow_intro_and_outro_headless() -> void:
+	var orphans_before: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	var packed: PackedScene = ResourceLoader.load("res://contract_main.tscn") as PackedScene
+	_assert(packed != null, "contract_main.tscn must load for v1.14.0 VOW check")
+	if packed == null:
+		return
+	var ctrl: CBMasterController = packed.instantiate() as CBMasterController
+	get_root().add_child(ctrl)
+	ctrl._ready()
+	ctrl._on_menu_start_story()
+	_assert(
+		ctrl.sequencer.state.stage == CBTypes.Stage.CONTRACT_TABLE and ctrl.sequencer.state.table_mode == "VOW",
+		"Story start must open the VOW contract table"
+	)
+	_assert(ctrl._contract_table_ui._active, "VOW table UI must be active before signing")
+	ctrl._on_table_confirm()
+	_assert(ctrl.sequencer.state.stage == CBTypes.Stage.TUTORIAL, "Signing VOW must return to TUTORIAL (got %d)" % ctrl.sequencer.state.stage)
+	_assert(not ctrl._is_transitioning, "VOW outro must clear _is_transitioning in headless mode")
+	_assert(
+		ctrl._input_gateway.input_mode == CBInputGateway.InputMode.ARENA,
+		"VOW outro must restore the ARENA input mode"
+	)
+	_assert(ctrl._arena_view.visible and ctrl._lich_presence.visible, "Arena and Lich must be visible after VOW signing")
+	get_root().remove_child(ctrl)
+	ctrl.free()
+	var orphans_after: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	_assert(orphans_after - orphans_before == 0, "v1.14.0 VOW flow must leave 0 orphan nodes (delta=%d)" % (orphans_after - orphans_before))
+
+
+func _test_v114_draft_table_snap_exit_headless() -> void:
+	var orphans_before: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	var packed: PackedScene = ResourceLoader.load("res://contract_main.tscn") as PackedScene
+	_assert(packed != null, "contract_main.tscn must load for v1.14.0 DRAFT snap check")
+	if packed == null:
+		return
+	var ctrl: CBMasterController = packed.instantiate() as CBMasterController
+	get_root().add_child(ctrl)
+	ctrl._ready()
+	ctrl.sequencer.debug_skip_tutorial()
+	ctrl._rebuild_all(true)
+	_assert(ctrl.sequencer.state.stage == CBTypes.Stage.ON_GAME, "Skip tutorial must enter ON_GAME before DRAFT")
+
+	var fragile: CBContractDef = _contract_by_id("fragile_being")
+	_assert(fragile != null and fragile.hp_sacrifice_cost == 2, "fragile_being must cost 2 HP for the DRAFT snap check")
+	if fragile != null:
+		ctrl.sequencer.debug_open_contract_table()
+		ctrl.sequencer.state.table_cards = [fragile]
+		ctrl._sync_contract_table_state(true)
+		var max_before: int = ctrl.sequencer.state.player_max_hp
+		ctrl._on_table_confirm()
+		_assert(ctrl.sequencer.state.stage == CBTypes.Stage.ON_GAME, "Signing a -2 HP draft must return to ON_GAME")
+		_assert(ctrl.sequencer.state.player_max_hp == max_before - 2, "Signing fragile_being must spend 2 Max HP")
+		_assert(ctrl._arena_view.visible and ctrl._lich_presence.visible, "Arena and Lich must be visible after -2 HP draft snap")
+		_assert(not ctrl._is_transitioning, "-2 HP draft snap must clear _is_transitioning")
+
+	var zero_card: CBContractDef = _contract_by_id("sieve_floor")
+	_assert(zero_card != null and zero_card.hp_sacrifice_cost == 0, "sieve_floor must cost 0 HP for the DRAFT snap check")
+	if zero_card != null:
+		ctrl.sequencer.debug_open_contract_table()
+		ctrl.sequencer.state.table_cards = [zero_card]
+		ctrl._sync_contract_table_state(true)
+		var max_before_zero: int = ctrl.sequencer.state.player_max_hp
+		ctrl._on_table_confirm()
+		_assert(ctrl.sequencer.state.stage == CBTypes.Stage.ON_GAME, "Signing a 0 HP draft must return to ON_GAME")
+		_assert(ctrl.sequencer.state.player_max_hp == max_before_zero, "Signing a 0 HP draft must not change Max HP")
+		_assert(ctrl._arena_view.visible and ctrl._lich_presence.visible, "Arena and Lich must be visible after 0 HP draft snap")
+		_assert(not ctrl._is_transitioning, "0 HP draft snap must clear _is_transitioning")
+
+	get_root().remove_child(ctrl)
+	ctrl.free()
+	var orphans_after: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	_assert(orphans_after - orphans_before == 0, "v1.14.0 DRAFT snap flow must leave 0 orphan nodes (delta=%d)" % (orphans_after - orphans_before))
+
+
+func _test_v114_reset_during_table_transition() -> void:
+	var orphans_before: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	var flip := CBFlipTransition.new()
+	get_root().add_child(flip)
+	flip.ensure_ui()
+	var fired: Array[int] = [0]
+	var old_token: int = flip._transition_token
+	flip.play_fade(
+		CBFlipTransition.make_profile("SHARP"),
+		func() -> void: fired[0] += 1,
+		func() -> void: fired[0] += 1,
+		true
+	)
+	_assert(fired[0] == 2, "instant play_fade must invoke on_black and on_done synchronously")
+	var stale_token: int = flip._transition_token
+	var stale_fired: Array[int] = [0]
+	var stale_cb := func() -> void:
+		if stale_token == flip._transition_token:
+			stale_fired[0] += 1
+	flip.cancel_transition()
+	stale_cb.call()
+	_assert(stale_fired[0] == 0, "Callbacks bound to a cancelled _transition_token must not fire")
+	_assert(not flip.is_transitioning(), "cancel_transition must clear the transition flag")
+	_assert(flip._transition_token > old_token, "cancel_transition must invalidate stale callbacks via _transition_token")
+	var token_after_cancel: int = flip._transition_token
+	flip.play_fade(
+		CBFlipTransition.make_profile("CALM"),
+		func() -> void: fired[0] += 1,
+		func() -> void: fired[0] += 1,
+		true
+	)
+	_assert(flip._transition_token > token_after_cancel, "A new fade after cancel must use a fresh _transition_token")
+	_assert(fired[0] == 4, "Only the active fade callbacks may fire after a cancellation")
+	get_root().remove_child(flip)
+	flip.free()
+
+	var packed: PackedScene = ResourceLoader.load("res://contract_main.tscn") as PackedScene
+	_assert(packed != null, "contract_main.tscn must load for v1.14.0 transition reset check")
+	if packed == null:
+		var orphans_early: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+		_assert(orphans_early - orphans_before == 0, "v1.14.0 fade cancel must leave 0 orphan nodes")
+		return
+	var ctrl: CBMasterController = packed.instantiate() as CBMasterController
+	get_root().add_child(ctrl)
+	ctrl._ready()
+	ctrl.sequencer.debug_skip_tutorial()
+	ctrl._rebuild_all(true)
+	ctrl.sequencer.debug_open_contract_table()
+	ctrl._sync_contract_table_state(true)
+	ctrl._is_transitioning = true
+	ctrl._input_gateway.external_blocked = true
+	var ctrl_token: int = ctrl._flip_transition._transition_token
+	ctrl._sync_contract_table_force_close()
+	_assert(not ctrl._flip_transition.is_transitioning(), "Force close must cancel any in-flight table transition")
+	_assert(ctrl._flip_transition._transition_token > ctrl_token, "Force close must invalidate stale transition callbacks")
+	var locked_round: int = ctrl.sequencer.state.round_index
+	ctrl._on_debug_reset()
+	_assert(ctrl.sequencer.state.round_index == locked_round, "Debug reset must be ignored while a table transition is locked")
+	ctrl._is_transitioning = false
+	ctrl._input_gateway.external_blocked = false
+	ctrl.sequencer.state.stage = CBTypes.Stage.ON_GAME
+	ctrl.sequencer.debug_reset_current_stage()
+	_assert(ctrl.sequencer.state.stage == CBTypes.Stage.ON_GAME, "Reset after a cancelled table transition must keep ON_GAME")
+	_assert(not ctrl._is_transitioning, "Reset after a cancelled table transition must leave the controller unlocked")
+	get_root().remove_child(ctrl)
+	ctrl.free()
+	var orphans_after: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	_assert(orphans_after - orphans_before == 0, "v1.14.0 transition reset must leave 0 orphan nodes (delta=%d)" % (orphans_after - orphans_before))
 
 
 func _test_lich_balance_and_hazard_weights() -> void:

@@ -146,6 +146,10 @@ func _ready() -> void:
 		_contract_table_ui.look_up_requested.connect(_on_table_look_up_requested)
 	if not _contract_table_ui.lich_poked.is_connected(_on_table_lich_poked):
 		_contract_table_ui.lich_poked.connect(_on_table_lich_poked)
+	if not _contract_table_ui.outro_snap_requested.is_connected(_on_table_outro_snap_requested):
+		_contract_table_ui.outro_snap_requested.connect(_on_table_outro_snap_requested)
+	if _contract_table_ui != null:
+		_contract_table_ui.set_voice_and_sfx(_lich_voice, _sfx_player)
 
 	_lich_presence.set_camera(_camera)
 	_minimal_hud.set_camera(_camera)
@@ -428,6 +432,26 @@ func _begin_transition_deferred(transition_id: String) -> void:
 				else:
 					_stage_director.play_sequence(peek_sc.id, seq_steps)
 				return
+	if (
+		transition_id == "NEXT_ROUND"
+		and sequencer.state.stage == CBTypes.Stage.ON_GAME
+		and sequencer.should_open_contract_table_after_round(sequencer.state.round_index)
+		and DisplayServer.get_name() != "headless"
+	):
+		_sfx_player.play_file("sfx_sweep.wav")
+		_lich_presence.play_sweep_pose()
+		_arena_view.play_collapse_to_hero(
+			sequencer.state.player_pos,
+			func() -> void:
+				if not is_inside_tree():
+					return
+				sequencer.apply_transition("NEXT_ROUND")
+				_rebuild_all(false)
+				_is_transitioning = false
+				_input_gateway.external_blocked = false
+				_input_gateway.clear_buffer()
+		)
+		return
 	_sfx_player.play_file("sfx_sweep.wav")
 	_lich_presence.play_sweep_pose()
 	_arena_view.play_sweep_animation(0.45)
@@ -1138,6 +1162,7 @@ func _sync_contract_table_force_close() -> void:
 		_look_up_tween.kill()
 		_look_up_tween = null
 	if _flip_transition != null:
+		_flip_transition.cancel_transition()
 		_flip_transition.visible = false
 	_is_looking_up = false
 	_table_poke_count = 0
@@ -1196,26 +1221,42 @@ func _sync_contract_table_state(immediate: bool = false) -> void:
 		if _contract_table_ui != null:
 			_contract_table_ui.apply_mind_state(sequencer.state.mind.mood, sequencer.state.mind.respect)
 			_contract_table_ui.set_gaze_mood(sequencer.state.mind.mood, 0)
-		var front_tex: Texture2D = null if immediate else _capture_viewport_snapshot()
-		var do_instant: bool = immediate or front_tex == null or _flip_transition == null
-		_flip_transition.play_flip(
-			front_tex,
-			func() -> void:
-				if _lich_presence != null:
-					_lich_presence.visible = false
-				if _arena_view != null:
-					_arena_view.visible = false
-				if _contract_table_ui != null:
-					_contract_table_ui.show_cards(sequencer.state.table_cards, sequencer.state.table_mode),
-			func() -> Texture2D:
-				return _contract_table_ui.get_subviewport_texture() if _contract_table_ui != null else null,
-			Callable(),
-			do_instant
-		)
+		var do_instant: bool = immediate or DisplayServer.get_name() == "headless" or not is_inside_tree()
+		var enter_prof: Dictionary = CBFlipTransition.resolve_enter_profile(sequencer.state, sequencer.state.table_mode)
+		var can_fade: bool = _flip_transition != null and not _flip_transition.is_transitioning()
+		if can_fade:
+			_flip_transition.play_fade(
+				enter_prof,
+				func() -> void:
+					if _lich_presence != null:
+						_lich_presence.visible = false
+					if _arena_view != null:
+						_arena_view.visible = false
+					if _contract_table_ui != null:
+						_contract_table_ui.show_cards(
+							sequencer.state.table_cards,
+							sequencer.state.table_mode,
+							sequencer.state.player_max_hp,
+							{"state": sequencer.state, "skip_intro": do_instant}
+						),
+				Callable(),
+				do_instant
+			)
+		else:
+			if _lich_presence != null:
+				_lich_presence.visible = false
+			if _arena_view != null:
+				_arena_view.visible = false
+			if _contract_table_ui != null:
+				_contract_table_ui.show_cards(
+					sequencer.state.table_cards,
+					sequencer.state.table_mode,
+					sequencer.state.player_max_hp,
+					{"state": sequencer.state, "skip_intro": true}
+				)
 	else:
 		var was_table_open: bool = _contract_table_ui != null and _contract_table_ui._active
-		var front_tex: Texture2D = null if (immediate or not was_table_open) else _capture_viewport_snapshot()
-		var do_instant: bool = immediate or not was_table_open or front_tex == null or _flip_transition == null
+		var do_instant: bool = immediate or not was_table_open or DisplayServer.get_name() == "headless" or not is_inside_tree()
 		var target_mode: CBInputGateway.InputMode = CBInputGateway.InputMode.ARENA
 		if sequencer.state.stage == CBTypes.Stage.MAIN_MENU:
 			target_mode = CBInputGateway.InputMode.MENU
@@ -1225,33 +1266,19 @@ func _sync_contract_table_state(immediate: bool = false) -> void:
 		):
 			target_mode = CBInputGateway.InputMode.CUTSCENE
 		_input_gateway.input_mode = target_mode
-		if _flip_transition != null:
-			_flip_transition.play_flip(
-				front_tex,
+		var can_fade: bool = _flip_transition != null and not _flip_transition.is_transitioning()
+		if can_fade:
+			_flip_transition.play_fade(
+				CBFlipTransition.make_profile("CALM"),
 				func() -> void:
 					if _contract_table_ui != null:
 						_contract_table_ui.hide_cards()
-					if do_instant:
-						if _arena_view != null:
-							_arena_view.visible = true
-							_arena_view.rotation_degrees.x = 0.0
-						if _lich_presence != null:
-							_lich_presence.visible = true,
-				func() -> Texture2D:
-					return CBTableTheme.make_solid_texture(Vector2i(16, 16), Color(0.078, 0.071, 0.094, 1.0)),
-				func() -> void:
-					if not do_instant:
-						if _lich_presence != null:
-							_lich_presence.visible = true
-							if is_inside_tree():
-								_lich_presence.scale = Vector3(0.01, 0.01, 0.01)
-								var tw_lich: Tween = create_tween()
-								tw_lich.tween_property(_lich_presence, "scale", Vector3.ONE, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-								_lich_presence.play_action_gesture()
-						if _arena_view != null:
-							_arena_view.visible = true
-							_arena_view.rotation_degrees.x = 0.0
-							_arena_view.play_staged_reveal(sequencer.state),
+					if _arena_view != null:
+						_arena_view.visible = true
+						_arena_view.rotation_degrees.x = 0.0
+					if _lich_presence != null:
+						_lich_presence.visible = true,
+				Callable(),
 				do_instant
 			)
 		else:
@@ -1262,3 +1289,89 @@ func _sync_contract_table_state(immediate: bool = false) -> void:
 				_arena_view.rotation_degrees.x = 0.0
 			if _lich_presence != null:
 				_lich_presence.visible = true
+
+
+func _on_table_outro_snap_requested(card_index: int, exit_profile: Dictionary) -> void:
+	if _is_transitioning or sequencer.state.stage != CBTypes.Stage.CONTRACT_TABLE:
+		return
+	_is_transitioning = true
+	_input_gateway.external_blocked = true
+	_input_gateway.clear_buffer()
+	var was_ending: bool = (sequencer.state.table_mode == "ENDING")
+	var kind: String = String(exit_profile.get("kind", "CALM"))
+	if not was_ending:
+		if kind == "PLAYFUL" or kind == "SHARP":
+			_sfx_player.play_file("sfx_counterplay.wav")
+		else:
+			_sfx_player.play_file("sfx_sweep.wav")
+	var do_instant: bool = DisplayServer.get_name() == "headless" or not is_inside_tree()
+	var ending_holder: Array[String] = [""]
+	if _flip_transition != null:
+		_flip_transition.play_fade(
+			exit_profile,
+			func() -> void:
+				if was_ending:
+					ending_holder[0] = sequencer.select_ending_at(card_index)
+					if _contract_table_ui != null:
+						_contract_table_ui.hide_cards()
+					if _arena_view != null:
+						_arena_view.visible = true
+					if _lich_presence != null:
+						_lich_presence.visible = true
+				else:
+					sequencer.sign_contract_at(card_index)
+					if _contract_table_ui != null:
+						_contract_table_ui.hide_cards()
+					if _arena_view != null:
+						_arena_view.visible = true
+					if _lich_presence != null:
+						_lich_presence.visible = true
+					_minimal_hud.sync_state(sequencer.state, sequencer.get_current_biome_display_name())
+					_minimal_hud.sync_mind_state(sequencer.state)
+					_rebuild_all(false)
+					if (
+						not do_instant
+						and _arena_view != null
+						and not (sequencer.state.stage == CBTypes.Stage.CUTSCENE and sequencer.active_scenario != null)
+					):
+						_arena_view.play_staged_reveal(sequencer.state),
+			func() -> void:
+				_is_transitioning = false
+				_input_gateway.external_blocked = false
+				_input_gateway.clear_buffer()
+				if was_ending:
+					_input_gateway.input_mode = CBInputGateway.InputMode.CUTSCENE
+					_stage_director.play_sequence("ENDING_EPILOGUE", CBEndingCatalog.build_epilogue_sequence(ending_holder[0]))
+				elif sequencer.state.stage == CBTypes.Stage.CUTSCENE and sequencer.active_scenario != null:
+					_input_gateway.input_mode = CBInputGateway.InputMode.CUTSCENE
+					var scenario_id: String = sequencer.active_scenario.id
+					if _cutscene_director != null and (scenario_id == "transition_to_castle" or scenario_id == "transition_to_dungeon"):
+						_play_transition_cutscene(scenario_id)
+					else:
+						_stage_director.play_sequence(scenario_id, sequencer.active_scenario.build_intro_sequence(sequencer.state))
+				else:
+					_input_gateway.input_mode = CBInputGateway.InputMode.ARENA,
+			do_instant
+		)
+	else:
+		if was_ending:
+			ending_holder[0] = sequencer.select_ending_at(card_index)
+		else:
+			sequencer.sign_contract_at(card_index)
+		if _contract_table_ui != null:
+			_contract_table_ui.hide_cards()
+		if _arena_view != null:
+			_arena_view.visible = true
+		if _lich_presence != null:
+			_lich_presence.visible = true
+		if was_ending:
+			_input_gateway.input_mode = CBInputGateway.InputMode.CUTSCENE
+			_stage_director.play_sequence("ENDING_EPILOGUE", CBEndingCatalog.build_epilogue_sequence(ending_holder[0]))
+		else:
+			_minimal_hud.sync_state(sequencer.state, sequencer.get_current_biome_display_name())
+			_minimal_hud.sync_mind_state(sequencer.state)
+			_rebuild_all(false)
+			_input_gateway.input_mode = CBInputGateway.InputMode.ARENA
+		_is_transitioning = false
+		_input_gateway.external_blocked = false
+		_input_gateway.clear_buffer()
