@@ -15,6 +15,7 @@ uniform float u_occlude_fade : hint_range(0.0, 1.0) = 0.0;
 uniform float u_electrified : hint_range(0.0, 1.0) = 0.0;
 uniform float u_electrified_blink : hint_range(0.0, 1.0) = 0.0;
 uniform vec4 u_electrified_color : source_color = vec4(0.32, 0.88, 1.0, 1.0);
+uniform float u_flame_y_max : hint_range(0.1, 1.0) = 0.44;
 
 varying highp vec2 v_uv;
 
@@ -45,11 +46,11 @@ void fragment() {
 	highp vec2 atlas_uv = vec2((col_base + local_uv.x) / u_atlas_cols, local_uv.y);
 	lowp vec4 tex = texture(u_props_tex, atlas_uv);
 
-	// Periodic horizontal sway for brazier flame mask without shifting the solid bowl.
-	if (u_mask_mode > 0.5 && u_mask_mode < 1.5 && local_uv.y < 0.44) {
+	// Periodic horizontal sway for brazier/candle flame mask without shifting the solid body.
+	if (u_mask_mode > 0.5 && u_mask_mode < 1.5 && local_uv.y < u_flame_y_max) {
 		bool is_solid_bowl = (tex.a >= 0.5 && tex.r <= 0.9020);
 		if (!is_solid_bowl) {
-			float flame_h = clamp(1.0 - local_uv.y / 0.44, 0.0, 1.0);
+			float flame_h = clamp(1.0 - local_uv.y / max(0.05, u_flame_y_max), 0.0, 1.0);
 			float sway_px = round(sin(TIME * 5.5 + u_phase * 6.283185 + local_uv.y * 14.0) * 1.4 * flame_h);
 			float shifted_x = clamp(local_uv.x - sway_px / 32.0, 0.002, 0.998);
 			highp vec2 sway_uv = vec2((col_base + shifted_x) / u_atlas_cols, local_uv.y);
@@ -92,7 +93,7 @@ void fragment() {
 	} else {
 		lowp float gray = tex.r;
 		mediump float lut_idx = 1.0
-			+ step(0.1176, gray)
+			+ step(0.0900, gray)
 			+ step(0.2196, gray)
 			+ step(0.3216, gray)
 			+ step(0.4098, gray)
@@ -112,7 +113,7 @@ void fragment() {
 				float t_step = floor(t * 10.0);
 				float n = hash21(vec2(flame_px.x, flame_px.y + t_step));
 				float wave = 0.5 + 0.5 * sin(t * 7.5 + flame_px.y * 0.45 + flame_px.x * 0.35);
-				float base_heat = clamp(local_uv.y / 0.42, 0.0, 1.0);
+				float base_heat = clamp(local_uv.y / max(0.05, u_flame_y_max - 0.02), 0.0, 1.0);
 				float heat = clamp(base_heat * 0.55 + wave * 0.35 + (n - 0.5) * 0.60, 0.0, 1.0);
 				col = mix(penult_col, white_col, smoothstep(0.22, 0.78, heat));
 			}

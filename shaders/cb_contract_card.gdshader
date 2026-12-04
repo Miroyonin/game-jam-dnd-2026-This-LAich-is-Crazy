@@ -8,6 +8,7 @@ uniform float u_outline_strength : hint_range(0.0, 1.0) = 0.0;
 uniform vec3 u_outline_color : source_color = vec3(0.98, 0.97, 1.0);
 uniform float u_burn_progress : hint_range(0.0, 1.0) = 0.0;
 uniform float u_burn_time = 0.0;
+uniform float u_glitch_strength : hint_range(0.0, 1.0) = 0.0;
 
 varying vec2 v_local_px;
 
@@ -43,6 +44,17 @@ void fragment() {
 	float psize = max(u_pixel_size, 1.0);
 	vec2 px = floor(v_local_px / psize);
 	vec2 grid = max(floor(u_card_size / psize), vec2(1.0));
+
+	float glitch_band = 0.0;
+	if (u_glitch_strength > 0.01) {
+		float row_id = floor(px.y * 0.5);
+		float t_step = floor(TIME * 14.0);
+		float band_wave = sin(TIME * 14.0 + row_id * 1.7 + u_seed) * 0.5 + 0.5;
+		float band_active = step(1.0 - 0.24 * u_glitch_strength, band_wave);
+		float row_rand = hash11(t_step * 19.3 + row_id * 7.1 + u_seed) - 0.5;
+		px.x += band_active * sign(row_rand) * floor(abs(row_rand) * 4.0 * u_glitch_strength);
+		glitch_band = band_active;
+	}
 
 	float d_top = px.y;
 	float d_bot = (grid.y - 1.0) - px.y;
@@ -96,6 +108,11 @@ void fragment() {
 	}
 	if (min_m < 1.0 && u_outline_strength > 0.01) {
 		col.rgb = mix(col.rgb, u_outline_color, u_outline_strength);
+	}
+	if (u_glitch_strength > 0.01) {
+		float chroma_edge = step(min_m, 1.8) * u_glitch_strength;
+		vec3 chroma_tint = (mod(floor(px.y), 2.0) < 0.5) ? vec3(0.25, 0.88, 1.0) : vec3(0.95, 0.22, 0.55);
+		col.rgb = mix(col.rgb, chroma_tint, max(glitch_band * 0.34, chroma_edge * 0.28) * u_glitch_strength);
 	}
 
 	if (u_burn_progress > 0.001) {

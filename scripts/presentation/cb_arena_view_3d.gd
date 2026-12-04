@@ -243,8 +243,13 @@ func rebuild_from_state(state: CBWorldState, cascade_in: bool = false) -> void:
 		var tile_type: int = int(state.grid[cell])
 		var cell_biome: CBTypes.Biome = state.get_visual_biome(cell)
 		var prop_spec: Dictionary = {}
-		if tile_type == int(CBTypes.TileType.TREE) and state.stage != CBTypes.Stage.INTERMISSION_FIELD and (cell_biome == CBTypes.Biome.FOREST or cell_biome == CBTypes.Biome.CASTLE):
-			prop_spec = CBCastleVisuals.get_castle_prop_spec(cell, state.window_shape_seed) if cell_biome == CBTypes.Biome.CASTLE else CBForestVisuals.get_cell_tree_prop_spec(cell, state.window_shape_seed)
+		if tile_type == int(CBTypes.TileType.TREE) and state.stage != CBTypes.Stage.INTERMISSION_FIELD and (cell_biome == CBTypes.Biome.FOREST or cell_biome == CBTypes.Biome.CASTLE or cell_biome == CBTypes.Biome.DUNGEON):
+			if cell_biome == CBTypes.Biome.CASTLE:
+				prop_spec = CBCastleVisuals.get_castle_prop_spec(cell, state.window_shape_seed)
+			elif cell_biome == CBTypes.Biome.DUNGEON:
+				prop_spec = CBCastleVisuals.get_dungeon_prop_spec(cell, state.window_shape_seed)
+			else:
+				prop_spec = CBForestVisuals.get_cell_tree_prop_spec(cell, state.window_shape_seed)
 			_tree_prop_specs[cell] = prop_spec
 		var tile_node: Node3D = CBMeshFactory.create_tile_node(tile_type, state.stage, cell_biome, cell, state.grid, state.window_shape_seed, prop_spec)
 		tile_node.set_meta("tile_type", tile_type)
@@ -1295,11 +1300,16 @@ func _sync_tiles_to_state(state: CBWorldState) -> void:
 		var cell_biome: CBTypes.Biome = state.get_visual_biome(cell)
 		var prop_spec: Dictionary = {}
 		var want_spec_key: String = ""
-		if tile_type == int(CBTypes.TileType.TREE) and state.stage != CBTypes.Stage.INTERMISSION_FIELD and (cell_biome == CBTypes.Biome.FOREST or cell_biome == CBTypes.Biome.CASTLE):
+		if tile_type == int(CBTypes.TileType.TREE) and state.stage != CBTypes.Stage.INTERMISSION_FIELD and (cell_biome == CBTypes.Biome.FOREST or cell_biome == CBTypes.Biome.CASTLE or cell_biome == CBTypes.Biome.DUNGEON):
 			if _tree_prop_specs.has(cell):
 				prop_spec = _tree_prop_specs[cell] as Dictionary
 			else:
-				prop_spec = CBCastleVisuals.get_castle_prop_spec(cell, state.window_shape_seed) if cell_biome == CBTypes.Biome.CASTLE else CBForestVisuals.get_cell_tree_prop_spec(cell, state.window_shape_seed)
+				if cell_biome == CBTypes.Biome.CASTLE:
+					prop_spec = CBCastleVisuals.get_castle_prop_spec(cell, state.window_shape_seed)
+				elif cell_biome == CBTypes.Biome.DUNGEON:
+					prop_spec = CBCastleVisuals.get_dungeon_prop_spec(cell, state.window_shape_seed)
+				else:
+					prop_spec = CBForestVisuals.get_cell_tree_prop_spec(cell, state.window_shape_seed)
 				_tree_prop_specs[cell] = prop_spec
 			want_spec_key = CBForestVisuals.get_prop_spec_key(prop_spec)
 		else:

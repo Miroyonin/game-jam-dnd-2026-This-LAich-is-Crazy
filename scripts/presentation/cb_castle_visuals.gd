@@ -8,13 +8,21 @@ const DUNGEON_TILES_LUT: Array[String] = ["000000", "0a0a0d", "1e1128", "43173a"
 const DUNGEON_VAR2_NOISE_THRESHOLD: float = -0.11
 const BRIDGE_LUT: Array[String] = ["22162cff", "371f39ff", "45283cff"]
 const CASTLE_PROPS_LUT: Array[String] = ["00000000", "11111eff", "2c2a3fff", "50433bff", "675f4eff", "837060ff", "ddd17bff", "ffffffff"]
+const CASTLE_DECOR_LUT: Array[String] = ["00000000", "0e0c1bff", "371816ff", "69603bff", "69603bff", "868b48ff", "868b48ff", "868b48ff"]
+const DUNGEON_PROPS_LUT: Array[String] = ["00000000", "111111ff", "20131eff", "67384bff", "67384bff", "d1a0a0ff", "d1a0a0ff", "eed5b0ff"]
+const DUNGEON_DECOR_LUT: Array[String] = ["00000000", "040404ff", "040404ff", "1a1a1eff", "352539ff", "5d3f52ff", "ddd17bff", "ffffffff"]
 
 const FLOOR_SHADER_PATH: String = "res://shaders/cb_forest_floor_tile.gdshader"
 const CASTLE_TILESET_PATH: String = "res://assets/castle/tileset_castle_grascale.png"
 const BRIDGE_TEX_PATH: String = "res://assets/castle/bridge_tile.png"
 const CASTLE_PROPS_TEX_PATH: String = "res://assets/castle/castle_props.png"
+const CASTLE_DECOR_TEX_PATH: String = "res://assets/castle/сastle_decor.png"
+const DUNGEON_PROPS_TEX_PATH: String = "res://assets/dungeon/dungeon_props.png"
+const DUNGEON_DECOR_TEX_PATH: String = "res://assets/dungeon/dungeon decor.png"
 const CASTLE_PROP_SHADER_PATH: String = "res://shaders/cb_castle_prop.gdshader"
 const BRAZIER_LIGHT_SHADER_PATH: String = "res://shaders/cb_brazier_fakelight.gdshader"
+const CASTLE_DECOR_CHANCE: float = 0.30
+const DUNGEON_DECOR_CHANCE: float = 0.34
 
 static var _floor_shader: Shader = null
 static var _castle_tileset_tex: Texture2D = null
@@ -31,15 +39,25 @@ static var _bridge_beam_mat: StandardMaterial3D = null
 
 static var _castle_props_tex: Texture2D = null
 static var _castle_props_lut_tex: ImageTexture = null
+static var _castle_decor_tex: Texture2D = null
+static var _castle_decor_lut_tex: ImageTexture = null
+static var _dungeon_props_tex: Texture2D = null
+static var _dungeon_props_lut_tex: ImageTexture = null
+static var _dungeon_decor_tex: Texture2D = null
+static var _dungeon_decor_lut_tex: ImageTexture = null
 static var _castle_prop_shader: Shader = null
 static var _brazier_light_shader: Shader = null
 static var _castle_prop_mesh: ArrayMesh = null
+static var _castle_decor_mesh: QuadMesh = null
 static var _spike_trap_mesh: QuadMesh = null
 static var _brazier_floor_light_mesh: QuadMesh = null
 static var _brazier_halo_mesh: QuadMesh = null
 static var _ember_mesh: QuadMesh = null
 static var _ember_grad: Gradient = null
 static var _castle_prop_mat_cache: Dictionary = {}
+static var _castle_decor_mat_cache: Dictionary = {}
+static var _dungeon_prop_mat_cache: Dictionary = {}
+static var _dungeon_decor_mat_cache: Dictionary = {}
 static var _brazier_light_mat_cache: Dictionary = {}
 
 
@@ -260,6 +278,30 @@ static func _ensure_castle_prop_resources() -> void:
 		for i: int in range(CASTLE_PROPS_LUT.size()):
 			img.set_pixel(i, 0, Color(CASTLE_PROPS_LUT[i]))
 		_castle_props_lut_tex = ImageTexture.create_from_image(img)
+	if _castle_decor_tex == null and ResourceLoader.exists(CASTLE_DECOR_TEX_PATH):
+		_castle_decor_tex = load(CASTLE_DECOR_TEX_PATH) as Texture2D
+	if _castle_decor_lut_tex == null:
+		var cd_img: Image = Image.create(CASTLE_DECOR_LUT.size(), 1, false, Image.FORMAT_RGBA8)
+		for i: int in range(CASTLE_DECOR_LUT.size()):
+			cd_img.set_pixel(i, 0, Color(CASTLE_DECOR_LUT[i]))
+		_castle_decor_lut_tex = ImageTexture.create_from_image(cd_img)
+	if _dungeon_props_tex == null and ResourceLoader.exists(DUNGEON_PROPS_TEX_PATH):
+		_dungeon_props_tex = load(DUNGEON_PROPS_TEX_PATH) as Texture2D
+	if _dungeon_props_lut_tex == null:
+		var dp_img: Image = Image.create(DUNGEON_PROPS_LUT.size(), 1, false, Image.FORMAT_RGBA8)
+		for i: int in range(DUNGEON_PROPS_LUT.size()):
+			dp_img.set_pixel(i, 0, Color(DUNGEON_PROPS_LUT[i]))
+		_dungeon_props_lut_tex = ImageTexture.create_from_image(dp_img)
+	if _dungeon_decor_tex == null and ResourceLoader.exists(DUNGEON_DECOR_TEX_PATH):
+		_dungeon_decor_tex = load(DUNGEON_DECOR_TEX_PATH) as Texture2D
+	if _dungeon_decor_lut_tex == null:
+		var dd_img: Image = Image.create(DUNGEON_DECOR_LUT.size(), 1, false, Image.FORMAT_RGBA8)
+		for i: int in range(DUNGEON_DECOR_LUT.size()):
+			dd_img.set_pixel(i, 0, Color(DUNGEON_DECOR_LUT[i]))
+		_dungeon_decor_lut_tex = ImageTexture.create_from_image(dd_img)
+	if _castle_decor_mesh == null:
+		_castle_decor_mesh = QuadMesh.new()
+		_castle_decor_mesh.size = Vector2(0.86, 1.72)
 	if _castle_prop_mesh == null:
 		var hw: float = 0.52
 		var h: float = 2.08
@@ -434,3 +476,159 @@ static func add_spike_trap_visuals(root: Node3D) -> void:
 	trap_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	trap_mesh.material_override = _get_castle_prop_material(9, 2, 0.0)
 	root.add_child(trap_mesh)
+
+
+static func _get_castle_decor_material(col: int) -> ShaderMaterial:
+	_ensure_castle_prop_resources()
+	var clamped_col: int = clampi(col, 0, 5)
+	if _castle_decor_mat_cache.has(clamped_col):
+		return _castle_decor_mat_cache[clamped_col] as ShaderMaterial
+	var mat := ShaderMaterial.new()
+	mat.shader = _castle_prop_shader
+	mat.set_shader_parameter("u_props_tex", _castle_decor_tex)
+	mat.set_shader_parameter("u_palette_tex", _castle_decor_lut_tex)
+	mat.set_shader_parameter("u_palette_size", 8.0)
+	mat.set_shader_parameter("u_atlas_cols", 6.0)
+	mat.set_shader_parameter("u_sprite_col", float(clamped_col))
+	mat.set_shader_parameter("u_mask_mode", 0.0)
+	mat.set_shader_parameter("u_phase", 0.0)
+	_castle_decor_mat_cache[clamped_col] = mat
+	return mat
+
+
+static func add_castle_floor_decor(root: Node3D, cell: Vector2i, seed_val: int) -> void:
+	_ensure_castle_prop_resources()
+	if _castle_decor_tex == null:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(hash(Vector3i(cell.x, cell.y, seed_val + 733)))
+	if rng.randf() >= CASTLE_DECOR_CHANCE:
+		return
+	var col: int = rng.randi_range(0, 5)
+	var decor_mesh := MeshInstance3D.new()
+	decor_mesh.name = "CastleDecor"
+	decor_mesh.mesh = _castle_decor_mesh
+	decor_mesh.rotation_order = EULER_ORDER_YXZ
+	var yaw: float = float(rng.randi_range(0, 3)) * 90.0
+	decor_mesh.rotation_degrees = Vector3(-90.0, yaw, 0.0)
+	decor_mesh.position = Vector3(rng.randf_range(-0.08, 0.08), 0.015, rng.randf_range(-0.08, 0.08))
+	var s: float = rng.randf_range(0.88, 1.06)
+	var sx: float = -s if rng.randf() < 0.5 else s
+	decor_mesh.scale = Vector3(sx, s, s)
+	decor_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	decor_mesh.material_override = _get_castle_decor_material(col)
+	root.add_child(decor_mesh)
+
+
+static func get_dungeon_prop_spec(cell: Vector2i, seed_val: int) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(hash(Vector3i(cell.x, cell.y, seed_val + 1103)))
+	return {
+		"category": "dungeon_prop",
+		"sprite": rng.randi_range(0, 9),
+		"phase": rng.randf(),
+		"flip_x": rng.randf() < 0.5,
+		"scale": rng.randf_range(0.94, 1.05),
+	}
+
+
+static func _get_dungeon_prop_material(col: int, phase: float) -> ShaderMaterial:
+	_ensure_castle_prop_resources()
+	var clamped_col: int = clampi(col, 0, 9)
+	var phase_bucket: int = clampi(int(roundf(clampf(phase, 0.0, 1.0) * 10.0)), 0, 10)
+	var key := Vector2i(clamped_col, phase_bucket)
+	if _dungeon_prop_mat_cache.has(key):
+		return _dungeon_prop_mat_cache[key] as ShaderMaterial
+	var mat := ShaderMaterial.new()
+	mat.shader = _castle_prop_shader
+	mat.set_shader_parameter("u_props_tex", _dungeon_props_tex)
+	mat.set_shader_parameter("u_palette_tex", _dungeon_props_lut_tex)
+	mat.set_shader_parameter("u_palette_size", 8.0)
+	mat.set_shader_parameter("u_atlas_cols", 10.0)
+	mat.set_shader_parameter("u_sprite_col", float(clamped_col))
+	mat.set_shader_parameter("u_mask_mode", 0.0)
+	mat.set_shader_parameter("u_phase", float(phase_bucket) * 0.1)
+	_dungeon_prop_mat_cache[key] = mat
+	return mat
+
+
+static func add_dungeon_prop_visuals(tree_root: Node3D, prop_spec: Dictionary) -> void:
+	_ensure_castle_prop_resources()
+	var col: int = clampi(int(prop_spec.get("sprite", 0)), 0, 9)
+	var phase: float = float(prop_spec.get("phase", 0.0))
+	var prop_mesh := MeshInstance3D.new()
+	prop_mesh.name = "DungeonProp"
+	prop_mesh.mesh = _castle_prop_mesh
+	prop_mesh.material_override = _get_dungeon_prop_material(col, phase)
+	prop_mesh.rotation_order = EULER_ORDER_YXZ
+	prop_mesh.rotation_degrees = Vector3(CBForestVisuals.PROP_TILT_DEG, 0.0, 0.0)
+	var s: float = float(prop_spec.get("scale", 1.0))
+	var sx: float = -s if bool(prop_spec.get("flip_x", false)) else s
+	prop_mesh.scale = Vector3(sx, s, s)
+	tree_root.add_child(prop_mesh)
+
+
+static func _get_dungeon_decor_material(col: int, has_flame: bool, phase: float) -> ShaderMaterial:
+	_ensure_castle_prop_resources()
+	var clamped_col: int = clampi(col, 0, 7)
+	var phase_bucket: int = clampi(int(roundf(clampf(phase, 0.0, 1.0) * 10.0)), 0, 10)
+	var key := Vector3i(clamped_col, 1 if has_flame else 0, phase_bucket)
+	if _dungeon_decor_mat_cache.has(key):
+		return _dungeon_decor_mat_cache[key] as ShaderMaterial
+	var mat := ShaderMaterial.new()
+	mat.shader = _castle_prop_shader
+	mat.set_shader_parameter("u_props_tex", _dungeon_decor_tex)
+	mat.set_shader_parameter("u_palette_tex", _dungeon_decor_lut_tex)
+	mat.set_shader_parameter("u_palette_size", 8.0)
+	mat.set_shader_parameter("u_atlas_cols", 8.0)
+	mat.set_shader_parameter("u_sprite_col", float(clamped_col))
+	mat.set_shader_parameter("u_mask_mode", 1.0 if has_flame else 0.0)
+	mat.set_shader_parameter("u_flame_y_max", 0.65)
+	mat.set_shader_parameter("u_phase", float(phase_bucket) * 0.1)
+	_dungeon_decor_mat_cache[key] = mat
+	return mat
+
+
+static func add_dungeon_floor_decor(root: Node3D, cell: Vector2i, seed_val: int) -> void:
+	_ensure_castle_prop_resources()
+	if _dungeon_decor_tex == null:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(hash(Vector3i(cell.x, cell.y, seed_val + 1409)))
+	if rng.randf() >= DUNGEON_DECOR_CHANCE:
+		return
+	var col: int = rng.randi_range(0, 7)
+	var has_flame: bool = (col == 0 or col == 1 or col == 3)
+	var phase: float = rng.randf()
+	var decor_mesh := MeshInstance3D.new()
+	decor_mesh.name = "DungeonDecor"
+	decor_mesh.mesh = _castle_prop_mesh if has_flame else _castle_decor_mesh
+	decor_mesh.rotation_order = EULER_ORDER_YXZ
+	if has_flame:
+		decor_mesh.set_meta("is_forest_decor", true)
+		decor_mesh.rotation_degrees = Vector3(CBForestVisuals.PROP_TILT_DEG, 0.0, 0.0)
+		decor_mesh.position = Vector3(rng.randf_range(-0.14, 0.14), 0.0, rng.randf_range(-0.14, 0.14))
+		var cs: float = rng.randf_range(0.62, 0.78)
+		var csx: float = -cs if rng.randf() < 0.5 else cs
+		decor_mesh.scale = Vector3(csx, cs, cs)
+	else:
+		var yaw: float = float(rng.randi_range(0, 3)) * 90.0
+		decor_mesh.rotation_degrees = Vector3(-90.0, yaw, 0.0)
+		decor_mesh.position = Vector3(rng.randf_range(-0.08, 0.08), 0.015, rng.randf_range(-0.08, 0.08))
+		var s: float = rng.randf_range(0.84, 1.04)
+		var sx: float = -s if rng.randf() < 0.5 else s
+		decor_mesh.scale = Vector3(sx, s, s)
+	decor_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	decor_mesh.material_override = _get_dungeon_decor_material(col, has_flame, phase)
+	root.add_child(decor_mesh)
+
+	if has_flame:
+		var floor_glow := MeshInstance3D.new()
+		floor_glow.name = "CandleFloorGlow"
+		floor_glow.mesh = _brazier_floor_light_mesh
+		floor_glow.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+		floor_glow.position = Vector3(decor_mesh.position.x, 0.03, decor_mesh.position.z)
+		floor_glow.scale = Vector3(0.55, 0.55, 0.55)
+		floor_glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		floor_glow.material_override = _get_brazier_light_material(phase, 0.24)
+		root.add_child(floor_glow)

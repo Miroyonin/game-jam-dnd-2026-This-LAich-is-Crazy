@@ -39,6 +39,7 @@ const CONTRACT_TEAR_SHADER_PATH: String = "res://shaders/cb_contract_card.gdshad
 const INK_TEX_PATH: String = "res://assets/ui/ink_1.png"
 const FEATHER_TEX_PATH: String = "res://assets/ui/feather_1.png"
 const PURPLE_FLAME_SHADER_PATH: String = "res://shaders/cb_purple_flame_2d.gdshader"
+const CHROMATIC_GLITCH_SHADER_PATH: String = "res://shaders/cb_chromatic_glitch_2d.gdshader"
 const SPACE_TILE_TEX_PATH: String = "res://assets/environment/space_tile.png"
 const SPACE_BG_SHADER_PATH: String = "res://shaders/cb_space_bg_3d.gdshader"
 const INK_PIXEL_SCALE: float = 4.0
@@ -61,6 +62,7 @@ const CONTRACT_CARD_PALETTES: Array = [
 
 static var _contract_card_variants: Array[ImageTexture] = []
 static var _contract_tear_shader: Shader = null
+static var _chromatic_glitch_shader: Shader = null
 static var _lich_hand_tex: Texture2D = null
 static var _lich_hand_shader: Shader = null
 static var _ink_tex: Texture2D = null
@@ -777,8 +779,12 @@ func show_cards(cards: Array[CBContractDef], table_mode: String, player_max_hp: 
 		card.set_meta("cls_color", cls_col)
 		card.set_meta("is_vow", cdef.tier == 0)
 		card.set_meta("palette_idx", i % CONTRACT_CARD_PALETTES.size())
+		var is_glitched_card: bool = (cdef.category == CBContractCatalog.CATEGORY_LICH_GLITCH)
+		card.set_meta("is_glitched_card", is_glitched_card)
 		var tear_seed: float = float(posmod(cdef.id.hash() + i * 37, 997)) * 0.37 + float(i) * 11.3
 		card.material = _create_contract_tear_material(Vector2(card_w, card_h), tear_seed)
+		if is_glitched_card and card.material is ShaderMaterial:
+			(card.material as ShaderMaterial).set_shader_parameter("u_glitch_strength", 0.65)
 		var card_id: int = card.get_instance_id()
 		card.resized.connect(func() -> void:
 			var c: PanelContainer = instance_from_id(card_id) as PanelContainer
@@ -803,6 +809,8 @@ func show_cards(cards: Array[CBContractDef], table_mode: String, player_max_hp: 
 		seal.custom_minimum_size = Vector2(0.0, 8.0)
 		seal.color = cls_col
 		seal.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if is_glitched_card:
+			seal.material = _create_chromatic_glitch_material(0.32)
 		inner.add_child(seal)
 
 		var header := HBoxContainer.new()
@@ -813,7 +821,8 @@ func show_cards(cards: Array[CBContractDef], table_mode: String, player_max_hp: 
 		title_l.text = cdef.title
 		title_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		title_l.add_theme_font_size_override("font_size", 17)
-		title_l.add_theme_color_override("font_color", Color("#f4f0ea"))
+		title_l.add_theme_color_override("font_color", Color("#fff4e4"))
+		_apply_card_text_contrast(title_l)
 		title_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		header.add_child(title_l)
 
@@ -825,6 +834,8 @@ func show_cards(cards: Array[CBContractDef], table_mode: String, player_max_hp: 
 			wax_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			wax_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			wax_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			if is_glitched_card:
+				wax_icon.material = _create_chromatic_glitch_material(0.30)
 			header.add_child(wax_icon)
 
 		var tier_l := Label.new()
@@ -834,6 +845,7 @@ func show_cards(cards: Array[CBContractDef], table_mode: String, player_max_hp: 
 			tier_l.text = "ОБЕТ" if cdef.tier == 0 else ("I" if cdef.tier == 1 else ("II" if cdef.tier == 2 else "III"))
 		tier_l.add_theme_font_size_override("font_size", 14)
 		tier_l.add_theme_color_override("font_color", cls_col)
+		_apply_card_text_contrast(tier_l)
 		tier_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		header.add_child(tier_l)
 
@@ -842,15 +854,16 @@ func show_cards(cards: Array[CBContractDef], table_mode: String, player_max_hp: 
 			var cost_val: int = cdef.hp_sacrifice_cost
 			if cost_val <= 0:
 				price_l.text = "0 ♥"
-				price_l.add_theme_color_override("font_color", Color("#d8d2c8"))
+				price_l.add_theme_color_override("font_color", Color("#e2d7c7"))
 			elif cost_val == 1:
 				price_l.text = "-1 ♥"
-				price_l.add_theme_color_override("font_color", Color("#f4b41b"))
+				price_l.add_theme_color_override("font_color", Color("#ffaa1d"))
 			else:
 				price_l.text = "-2 ♥"
-				price_l.add_theme_color_override("font_color", Color("#e6482e"))
+				price_l.add_theme_color_override("font_color", Color("#ff3b30"))
 			price_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			price_l.add_theme_font_size_override("font_size", 18)
+			_apply_card_text_contrast(price_l)
 			price_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			inner.add_child(price_l)
 
@@ -865,12 +878,14 @@ func show_cards(cards: Array[CBContractDef], table_mode: String, player_max_hp: 
 		body_rtl.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		body_rtl.mouse_filter = Control.MOUSE_FILTER_PASS
 		body_rtl.add_theme_font_size_override("normal_font_size", 15)
+		body_rtl.add_theme_color_override("default_color", Color("#efe6d8"))
+		_apply_card_text_contrast(body_rtl)
 		if cdef.benefit_bbcode.is_empty() and not cdef.cost_bbcode.is_empty():
-			body_rtl.text = "[color=#ff6b6b]%s[/color]" % cdef.cost_bbcode
+			body_rtl.text = "[color=#ff4558]%s[/color]" % cdef.cost_bbcode
 		elif cdef.cost_bbcode.is_empty():
 			body_rtl.text = cdef.benefit_bbcode
 		else:
-			body_rtl.text = "[color=#7be495]+ %s[/color]\n\n[color=#ff6b6b]НО: %s[/color]" % [cdef.benefit_bbcode, cdef.cost_bbcode]
+			body_rtl.text = "[color=#3ce06e]+ %s[/color]\n\n[color=#ff4558]НО: %s[/color]" % [cdef.benefit_bbcode, cdef.cost_bbcode]
 		body_rtl.meta_hover_started.connect(_on_meta_hover_started.bind(card))
 		body_rtl.meta_hover_ended.connect(_on_meta_hover_ended)
 		inner.add_child(body_rtl)
@@ -885,7 +900,8 @@ func show_cards(cards: Array[CBContractDef], table_mode: String, player_max_hp: 
 		sig_label.name = "SignatureLabel"
 		sig_label.text = "Подпись:"
 		sig_label.add_theme_font_size_override("font_size", 13)
-		sig_label.add_theme_color_override("font_color", Color("#cfc6b8"))
+		sig_label.add_theme_color_override("font_color", Color("#dfd4c4"))
+		_apply_card_text_contrast(sig_label)
 		sig_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		sig_box.add_child(sig_label)
 
@@ -1595,6 +1611,27 @@ func _clear_cards() -> void:
 	_card_defs.clear()
 
 
+static func _apply_card_text_contrast(ctrl: Control) -> void:
+	if ctrl == null:
+		return
+	ctrl.add_theme_color_override("font_outline_color", Color("#120c18"))
+	ctrl.add_theme_constant_override("outline_size", 3)
+	ctrl.add_theme_color_override("font_shadow_color", Color(0.04, 0.02, 0.06, 0.88))
+	ctrl.add_theme_constant_override("shadow_offset_x", 1)
+	ctrl.add_theme_constant_override("shadow_offset_y", 2)
+
+
+static func _create_chromatic_glitch_material(intensity: float = 0.28) -> ShaderMaterial:
+	if _chromatic_glitch_shader == null and ResourceLoader.exists(CHROMATIC_GLITCH_SHADER_PATH):
+		_chromatic_glitch_shader = load(CHROMATIC_GLITCH_SHADER_PATH) as Shader
+	if _chromatic_glitch_shader == null:
+		return null
+	var mat := ShaderMaterial.new()
+	mat.shader = _chromatic_glitch_shader
+	mat.set_shader_parameter("u_intensity", intensity)
+	return mat
+
+
 static func _create_contract_tear_material(card_size: Vector2, seed_val: float) -> ShaderMaterial:
 	if _contract_tear_shader == null and ResourceLoader.exists(CONTRACT_TEAR_SHADER_PATH):
 		_contract_tear_shader = load(CONTRACT_TEAR_SHADER_PATH) as Shader
@@ -1686,7 +1723,7 @@ func _apply_card_style(card: PanelContainer, cls_col: Color, hovered: bool) -> v
 		sb.content_margin_right = 20.0
 		sb.content_margin_top = 18.0
 		sb.content_margin_bottom = 18.0
-		sb.modulate_color = Color(1.08, 1.08, 1.08, 1.0) if active_hover else Color(1.0, 1.0, 1.0, 1.0)
+		sb.modulate_color = Color(0.95, 0.93, 0.97, 1.0) if active_hover else Color(0.84, 0.82, 0.87, 1.0)
 		card.add_theme_stylebox_override("panel", sb)
 		card.position.y = -12.0 if active_hover else 0.0
 		return

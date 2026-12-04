@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bi06cauuq1tcd"
-path="res://.godot/imported/dungeon_props.png-714a11ba66ff73a84d6f767c55c17256.ctex"
+uid="uid://dk2vja1nsg2dh"
+path="res://.godot/imported/windows_xp_button.png-b04168837ed233ebefc1fcf50f419e3e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/dungeon_props.png"
-dest_files=["res://.godot/imported/dungeon_props.png-714a11ba66ff73a84d6f767c55c17256.ctex"]
+source_file="res://assets/ui/windows_xp_button.png"
+dest_files=["res://.godot/imported/windows_xp_button.png-b04168837ed233ebefc1fcf50f419e3e.ctex"]
 
 [params]
 

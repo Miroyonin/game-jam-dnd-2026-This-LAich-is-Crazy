@@ -148,6 +148,8 @@ static func create_tile_node(
 			tile_type == int(CBTypes.TileType.SKIP_WARNING)
 		)
 		root.add_child(floor_mesh)
+		if tile_type == int(CBTypes.TileType.FLOOR):
+			CBCastleVisuals.add_castle_floor_decor(root, cell, seed_val)
 	elif use_dungeon_visuals:
 		var dungeon_spec: Dictionary = CBCastleVisuals.get_dungeon_floor_spec(cell, grid, seed_val)
 		floor_mesh.mesh = CBForestVisuals.get_floor_mesh()
@@ -158,6 +160,8 @@ static func create_tile_node(
 			tile_type == int(CBTypes.TileType.SKIP_WARNING)
 		)
 		root.add_child(floor_mesh)
+		if tile_type == int(CBTypes.TileType.FLOOR):
+			CBCastleVisuals.add_dungeon_floor_decor(root, cell, seed_val)
 	else:
 		var floor_box := BoxMesh.new()
 		floor_box.size = Vector3(0.94, 0.16, 0.94)
@@ -183,7 +187,11 @@ static func create_tile_node(
 				var prop_spec: Dictionary = prop_spec_override if not prop_spec_override.is_empty() else CBCastleVisuals.get_castle_prop_spec(cell, seed_val)
 				CBCastleVisuals.add_castle_prop_visuals(tree_root, prop_spec)
 				root.set_meta("prop_spec_key", CBForestVisuals.get_prop_spec_key(prop_spec))
-			elif biome == CBTypes.Biome.DUNGEON or biome == CBTypes.Biome.BOSS_SANCTUM:
+			elif biome == CBTypes.Biome.DUNGEON:
+				var prop_spec: Dictionary = prop_spec_override if not prop_spec_override.is_empty() else CBCastleVisuals.get_dungeon_prop_spec(cell, seed_val)
+				CBCastleVisuals.add_dungeon_prop_visuals(tree_root, prop_spec)
+				root.set_meta("prop_spec_key", CBForestVisuals.get_prop_spec_key(prop_spec))
+			elif biome == CBTypes.Biome.BOSS_SANCTUM:
 				var ob_plinth := MeshInstance3D.new()
 				var op_box := BoxMesh.new()
 				op_box.size = Vector3(0.64, 0.14, 0.64)

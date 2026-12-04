@@ -485,6 +485,8 @@ static func get_prop_mesh_node(tree_v: Node3D) -> MeshInstance3D:
 	var prop_mesh: MeshInstance3D = tree_v.get_node_or_null("ForestProp") as MeshInstance3D
 	if prop_mesh == null:
 		prop_mesh = tree_v.get_node_or_null("CastleProp") as MeshInstance3D
+	if prop_mesh == null:
+		prop_mesh = tree_v.get_node_or_null("DungeonProp") as MeshInstance3D
 	return prop_mesh
 
 
