@@ -188,7 +188,7 @@ func ensure_ui() -> void:
 	_skip_box.anchor_right = 1.0
 	_skip_box.anchor_top = 1.0
 	_skip_box.anchor_bottom = 1.0
-	_skip_box.offset_left = -190.0
+	_skip_box.offset_left = -240.0
 	_skip_box.offset_right = -20.0
 	_skip_box.offset_top = -54.0
 	_skip_box.offset_bottom = -16.0
@@ -197,7 +197,7 @@ func ensure_ui() -> void:
 	var skip_lbl := Label.new()
 	skip_lbl.text = "[Esc] Пропустить"
 	skip_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	skip_lbl.add_theme_font_size_override("font_size", 13)
+	skip_lbl.add_theme_font_size_override("font_size", 10)
 	skip_lbl.add_theme_color_override("font_color", Color("#cfc6b8"))
 	_skip_box.add_child(skip_lbl)
 
@@ -234,7 +234,7 @@ func ensure_ui() -> void:
 	_bubble_rtl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_bubble_rtl.custom_minimum_size = Vector2(340.0, 24.0)
 	_bubble_rtl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_bubble_rtl.add_theme_font_size_override("normal_font_size", 19)
+	_bubble_rtl.add_theme_font_size_override("normal_font_size", 15)
 	_bubble_rtl.add_theme_color_override("default_color", Color("#f4f0ea"))
 	_bubble_panel.add_child(_bubble_rtl)
 

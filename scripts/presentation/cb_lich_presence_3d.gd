@@ -194,7 +194,7 @@ func ensure_visuals() -> void:
 	_speech_panel.theme = CBUiFonts.get_shared_theme()
 	_speech_panel.visible = false
 	_speech_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_speech_panel.custom_minimum_size = Vector2(304.0, 36.0)
+	_speech_panel.custom_minimum_size = Vector2(360.0, 36.0)
 
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.11, 0.09, 0.16, 0.90)
@@ -212,10 +212,10 @@ func ensure_visuals() -> void:
 	_speech_label.bbcode_enabled = true
 	_speech_label.fit_content = true
 	_speech_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_speech_label.custom_minimum_size = Vector2(280.0, 0.0)
+	_speech_label.custom_minimum_size = Vector2(336.0, 0.0)
 	_speech_label.scroll_active = false
 	_speech_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_speech_label.add_theme_font_size_override("normal_font_size", 18)
+	_speech_label.add_theme_font_size_override("normal_font_size", 14)
 	_speech_label.add_theme_color_override("default_color", Color("#cfc6b8"))
 	_speech_panel.add_child(_speech_label)
 

@@ -65,7 +65,8 @@ static func create_tile_node(
 	cell: Vector2i = Vector2i.ZERO,
 	grid: Dictionary = {},
 	seed_val: int = 0,
-	prop_spec_override: Dictionary = {}
+	prop_spec_override: Dictionary = {},
+	active_scenario_id: String = ""
 ) -> Node3D:
 	var root := Node3D.new()
 	var use_forest_visuals: bool = (
@@ -76,6 +77,7 @@ static func create_tile_node(
 	var is_castle_bridge: bool = (
 		biome == CBTypes.Biome.CASTLE
 		and stage == CBTypes.Stage.SCRIPTED_SCENARIO
+		and active_scenario_id == "transition_to_castle"
 		and cell.y >= -7
 		and cell.y <= 0
 		and cell.x >= 0
@@ -88,6 +90,11 @@ static func create_tile_node(
 	)
 	var use_dungeon_visuals: bool = (
 		biome == CBTypes.Biome.DUNGEON
+		and stage != CBTypes.Stage.INTERMISSION_FIELD
+		and tile_type != int(CBTypes.TileType.BOSS_STUNNED)
+	)
+	var use_boss_sanctum_visuals: bool = (
+		biome == CBTypes.Biome.BOSS_SANCTUM
 		and stage != CBTypes.Stage.INTERMISSION_FIELD
 		and tile_type != int(CBTypes.TileType.BOSS_STUNNED)
 	)
@@ -162,7 +169,17 @@ static func create_tile_node(
 		root.add_child(floor_mesh)
 		if tile_type == int(CBTypes.TileType.FLOOR):
 			CBCastleVisuals.add_dungeon_floor_decor(root, cell, seed_val)
-	else:
+	elif use_boss_sanctum_visuals:
+		var bs_spec: Dictionary = CBCastleVisuals.get_dungeon_floor_spec(cell, grid, seed_val)
+		floor_mesh.mesh = CBForestVisuals.get_floor_mesh()
+		floor_mesh.material_override = CBCastleVisuals.get_boss_sanctum_floor_material(
+			int(bs_spec["col"]),
+			int(bs_spec["variation"]),
+			int(bs_spec["rot"]),
+			tile_type == int(CBTypes.TileType.SKIP_WARNING)
+		)
+		root.add_child(floor_mesh)
+	elif tile_type != int(CBTypes.TileType.BOSS_STUNNED):
 		var floor_box := BoxMesh.new()
 		floor_box.size = Vector3(0.94, 0.16, 0.94)
 		floor_mesh.mesh = floor_box
@@ -174,52 +191,28 @@ static func create_tile_node(
 		CBTypes.TileType.WALL:
 			var wall_mesh := MeshInstance3D.new()
 			wall_mesh.name = "WallVisual"
-			var wall_box := BoxMesh.new()
-			wall_box.size = Vector3(0.94, 0.95, 0.94)
-			wall_mesh.mesh = wall_box
-			wall_mesh.position = Vector3(0.0, 0.475, 0.0)
-			wall_mesh.material_override = CBPalette.make_mat(CBPalette.WALL)
+			if biome == CBTypes.Biome.FOREST or biome == CBTypes.Biome.CASTLE or biome == CBTypes.Biome.DUNGEON or biome == CBTypes.Biome.BOSS_SANCTUM:
+				wall_mesh.mesh = CBCastleVisuals.get_wall_box_mesh()
+				wall_mesh.position = Vector3(0.0, 0.95, 0.0)
+				wall_mesh.material_override = CBCastleVisuals.get_wall_material_for_biome(biome)
+			else:
+				var wall_box := BoxMesh.new()
+				wall_box.size = Vector3(0.94, 0.95, 0.94)
+				wall_mesh.mesh = wall_box
+				wall_mesh.position = Vector3(0.0, 0.475, 0.0)
+				wall_mesh.material_override = CBPalette.make_mat(CBPalette.WALL)
 			root.add_child(wall_mesh)
 		CBTypes.TileType.TREE:
 			var tree_root := Node3D.new()
 			tree_root.name = "TreeVisual"
-			if biome == CBTypes.Biome.CASTLE:
+			if biome == CBTypes.Biome.CASTLE or biome == CBTypes.Biome.BOSS_SANCTUM:
 				var prop_spec: Dictionary = prop_spec_override if not prop_spec_override.is_empty() else CBCastleVisuals.get_castle_prop_spec(cell, seed_val)
-				CBCastleVisuals.add_castle_prop_visuals(tree_root, prop_spec)
+				CBCastleVisuals.add_castle_prop_visuals(tree_root, prop_spec, biome == CBTypes.Biome.BOSS_SANCTUM)
 				root.set_meta("prop_spec_key", CBForestVisuals.get_prop_spec_key(prop_spec))
 			elif biome == CBTypes.Biome.DUNGEON:
 				var prop_spec: Dictionary = prop_spec_override if not prop_spec_override.is_empty() else CBCastleVisuals.get_dungeon_prop_spec(cell, seed_val)
 				CBCastleVisuals.add_dungeon_prop_visuals(tree_root, prop_spec)
 				root.set_meta("prop_spec_key", CBForestVisuals.get_prop_spec_key(prop_spec))
-			elif biome == CBTypes.Biome.BOSS_SANCTUM:
-				var ob_plinth := MeshInstance3D.new()
-				var op_box := BoxMesh.new()
-				op_box.size = Vector3(0.64, 0.14, 0.64)
-				ob_plinth.mesh = op_box
-				ob_plinth.position = Vector3(0.0, 0.07, 0.0)
-				ob_plinth.material_override = CBPalette.make_mat(CBPalette.CHARGER_ARMOR)
-				tree_root.add_child(ob_plinth)
-
-				var obelisk := MeshInstance3D.new()
-				var ob_cyl := CylinderMesh.new()
-				ob_cyl.top_radius = 0.18
-				ob_cyl.bottom_radius = 0.30
-				ob_cyl.height = 0.78
-				ob_cyl.radial_segments = 4
-				obelisk.mesh = ob_cyl
-				obelisk.position = Vector3(0.0, 0.53, 0.0)
-				obelisk.rotation_degrees = Vector3(0.0, 45.0, 0.0)
-				obelisk.material_override = CBPalette.make_mat(CBPalette.DUNGEON_OBELISK, 0.08)
-				tree_root.add_child(obelisk)
-
-				var ob_cap := MeshInstance3D.new()
-				var oc_box := BoxMesh.new()
-				oc_box.size = Vector3(0.28, 0.12, 0.28)
-				ob_cap.mesh = oc_box
-				ob_cap.position = Vector3(0.0, 0.96, 0.0)
-				ob_cap.rotation_degrees = Vector3(0.0, 45.0, 0.0)
-				ob_cap.material_override = CBPalette.make_mat(CBPalette.DUNGEON_OBELISK_TRIM, 0.28)
-				tree_root.add_child(ob_cap)
 			else:
 				var prop_spec: Dictionary = prop_spec_override if not prop_spec_override.is_empty() else CBForestVisuals.get_cell_tree_prop_spec(cell, seed_val)
 				var prop_mesh := MeshInstance3D.new()
@@ -351,85 +344,26 @@ static func create_tile_node(
 static func create_enemy_node(
 	hp: int,
 	max_hp: int,
-	archetype: CBTypes.EnemyArchetype = CBTypes.EnemyArchetype.STALKER
+	archetype: CBTypes.EnemyArchetype = CBTypes.EnemyArchetype.STALKER,
+	phase: float = 0.0
 ) -> Node3D:
 	var root := Node3D.new()
 	if archetype == CBTypes.EnemyArchetype.CHARGER:
 		root.name = "EnemyCharger"
-		var armor_base := MeshInstance3D.new()
-		var ab_box := BoxMesh.new()
-		ab_box.size = Vector3(0.68, 0.20, 0.68)
-		armor_base.mesh = ab_box
-		armor_base.position = Vector3(0.0, 0.10, 0.0)
-		armor_base.material_override = CBPalette.make_mat(CBPalette.CHARGER_ARMOR)
-		root.add_child(armor_base)
-
-		var body := MeshInstance3D.new()
-		body.name = "Body"
-		var b_box := BoxMesh.new()
-		b_box.size = Vector3(0.54, 0.62, 0.54)
-		body.mesh = b_box
-		body.position = Vector3(0.0, 0.51, 0.0)
-		body.material_override = CBPalette.make_mat(CBPalette.ENEMY, 0.30)
-		root.add_child(body)
-
-		var crest_mat := CBPalette.make_mat(CBPalette.TELEGRAPH_LICH_GOLD, 0.45)
-		for hx: float in [-0.18, 0.18]:
-			var horn := MeshInstance3D.new()
-			var h_box := BoxMesh.new()
-			h_box.size = Vector3(0.12, 0.24, 0.12)
-			horn.mesh = h_box
-			horn.position = Vector3(hx, 0.88, 0.0)
-			horn.material_override = crest_mat
-			root.add_child(horn)
-
+		CBCastleVisuals.add_enemy_sprite_visuals(root, 1, phase)
 		var pips := Node3D.new()
 		pips.name = "HpPips"
-		pips.position = Vector3(0.0, 1.18, 0.0)
+		pips.position = Vector3(0.0, 1.70, 0.0)
 		root.add_child(pips)
 		update_enemy_pips(root, hp, max_hp)
 		return root
 
 	if archetype == CBTypes.EnemyArchetype.LEAPER:
 		root.name = "EnemyLeaper"
-		var l_base := MeshInstance3D.new()
-		var lb_cyl := CylinderMesh.new()
-		lb_cyl.top_radius = 0.24
-		lb_cyl.bottom_radius = 0.34
-		lb_cyl.height = 0.16
-		lb_cyl.radial_segments = 6
-		l_base.mesh = lb_cyl
-		l_base.position = Vector3(0.0, 0.08, 0.0)
-		l_base.material_override = CBPalette.make_mat(CBPalette.CHARGER_ARMOR)
-		root.add_child(l_base)
-
-		var l_body := MeshInstance3D.new()
-		l_body.name = "Body"
-		var l_cone := CylinderMesh.new()
-		l_cone.top_radius = 0.02
-		l_cone.bottom_radius = 0.30
-		l_cone.height = 0.72
-		l_cone.radial_segments = 3
-		l_body.mesh = l_cone
-		l_body.position = Vector3(0.0, 0.50, 0.0)
-		l_body.rotation_degrees = Vector3(12.0, 0.0, 0.0)
-		l_body.material_override = CBPalette.make_mat(CBPalette.ENEMY, 0.30)
-		root.add_child(l_body)
-
-		var wing_mat := CBPalette.make_mat(CBPalette.LICH_BONE, 0.25)
-		for wx: float in [-0.24, 0.24]:
-			var wing := MeshInstance3D.new()
-			var w_box := BoxMesh.new()
-			w_box.size = Vector3(0.10, 0.42, 0.22)
-			wing.mesh = w_box
-			wing.position = Vector3(wx, 0.44, -0.06)
-			wing.rotation_degrees = Vector3(-18.0, 0.0, -18.0 if wx < 0.0 else 18.0)
-			wing.material_override = wing_mat
-			root.add_child(wing)
-
+		CBCastleVisuals.add_enemy_sprite_visuals(root, 3, phase)
 		var l_pips := Node3D.new()
 		l_pips.name = "HpPips"
-		l_pips.position = Vector3(0.0, 1.06, 0.0)
+		l_pips.position = Vector3(0.0, 1.70, 0.0)
 		root.add_child(l_pips)
 		update_enemy_pips(root, hp, max_hp)
 		return root
@@ -459,81 +393,32 @@ static func create_enemy_node(
 
 		var la_pips := Node3D.new()
 		la_pips.name = "HpPips"
-		la_pips.position = Vector3(0.0, 1.24, 0.0)
+		la_pips.position = Vector3(0.0, 1.56, 0.0)
 		root.add_child(la_pips)
 		update_enemy_pips(root, hp, max_hp)
 		return root
 
 	if archetype == CBTypes.EnemyArchetype.SENTINEL:
 		root.name = "EnemySentinel"
-		var s_base := MeshInstance3D.new()
-		var sb_box := BoxMesh.new()
-		sb_box.size = Vector3(0.66, 0.18, 0.66)
-		s_base.mesh = sb_box
-		s_base.position = Vector3(0.0, 0.09, 0.0)
-		s_base.rotation_degrees = Vector3(0.0, 45.0, 0.0)
-		s_base.material_override = CBPalette.make_mat(CBPalette.CHARGER_ARMOR)
-		root.add_child(s_base)
-
-		var s_body := MeshInstance3D.new()
-		s_body.name = "Body"
-		var s_box := BoxMesh.new()
-		s_box.size = Vector3(0.48, 0.68, 0.48)
-		s_body.mesh = s_box
-		s_body.position = Vector3(0.0, 0.52, 0.0)
-		s_body.material_override = CBPalette.make_mat(CBPalette.ENEMY, 0.30)
-		root.add_child(s_body)
-
-		var blade_mat := CBPalette.make_mat(CBPalette.LICH_BONE, 0.30)
-		for b_dir: Vector3 in [Vector3(0.32, 0.54, 0.0), Vector3(-0.32, 0.54, 0.0), Vector3(0.0, 0.54, 0.32), Vector3(0.0, 0.54, -0.32)]:
-			var blade := MeshInstance3D.new()
-			var bl_box := BoxMesh.new()
-			bl_box.size = Vector3(0.22, 0.14, 0.12) if absf(b_dir.x) > 0.1 else Vector3(0.12, 0.14, 0.22)
-			blade.mesh = bl_box
-			blade.position = b_dir
-			blade.material_override = blade_mat
-			root.add_child(blade)
-
-		var crown_s := MeshInstance3D.new()
-		var cs_box := BoxMesh.new()
-		cs_box.size = Vector3(0.28, 0.12, 0.28)
-		crown_s.mesh = cs_box
-		crown_s.position = Vector3(0.0, 0.92, 0.0)
-		crown_s.rotation_degrees = Vector3(0.0, 45.0, 0.0)
-		crown_s.material_override = CBPalette.make_mat(CBPalette.TELEGRAPH_LICH_GOLD, 0.50)
-		root.add_child(crown_s)
-
+		CBCastleVisuals.add_enemy_sprite_visuals(root, 2, phase)
 		var s_pips := Node3D.new()
 		s_pips.name = "HpPips"
-		s_pips.position = Vector3(0.0, 1.22, 0.0)
+		s_pips.position = Vector3(0.0, 1.70, 0.0)
 		root.add_child(s_pips)
 		update_enemy_pips(root, hp, max_hp)
 		return root
 
-	root.name = "EnemyPrism"
-
-	var body := MeshInstance3D.new()
-	body.name = "Body"
-	var prism := CylinderMesh.new()
-	prism.top_radius = 0.04
-	prism.bottom_radius = 0.34
-	prism.height = 0.80
-	prism.radial_segments = 4
-	body.mesh = prism
-	body.position = Vector3(0.0, 0.40, 0.0)
-	body.rotation_degrees = Vector3(0.0, 45.0, 0.0)
-	body.material_override = CBPalette.make_mat(CBPalette.ENEMY, 0.30)
-	root.add_child(body)
-
+	root.name = "EnemyStalker"
+	CBCastleVisuals.add_enemy_sprite_visuals(root, 0, phase)
 	var pips := Node3D.new()
 	pips.name = "HpPips"
-	pips.position = Vector3(0.0, 1.00, 0.0)
+	pips.position = Vector3(0.0, 1.68, 0.0)
 	root.add_child(pips)
 	update_enemy_pips(root, hp, max_hp)
 	return root
 
 
-static func update_enemy_pips(enemy_node: Node3D, hp: int, max_hp: int) -> void:
+static func update_enemy_pips(enemy_node: Node3D, hp: int, max_hp: int, alpha_val: float = 1.0) -> void:
 	var pips: Node3D = enemy_node.get_node_or_null("HpPips") as Node3D
 	if pips == null:
 		return
@@ -543,6 +428,7 @@ static func update_enemy_pips(enemy_node: Node3D, hp: int, max_hp: int) -> void:
 
 	var spacing: float = 0.22
 	var start_x: float = -0.5 * float(max_hp - 1) * spacing
+	var clamped_a: float = clampf(alpha_val, 0.05, 1.0)
 	for i: int in range(max_hp):
 		var pip := MeshInstance3D.new()
 		var box := BoxMesh.new()
@@ -552,7 +438,8 @@ static func update_enemy_pips(enemy_node: Node3D, hp: int, max_hp: int) -> void:
 		var alive: bool = i < hp
 		pip.material_override = CBPalette.make_mat(
 			CBPalette.ENEMY if alive else CBPalette.ENEMY_PIP_EMPTY,
-			0.55 if alive else 0.0
+			0.55 if alive else 0.0,
+			clamped_a
 		)
 		pips.add_child(pip)
 
@@ -628,40 +515,7 @@ static func create_telegraph_marker(kind: String, dir: Vector2i = Vector2i.ZERO)
 			root.add_child(center_pip)
 		"PUSH":
 			root.set_meta("telegraph_channel", "DANGER")
-			var danger_mat := CBPalette.make_mat(CBPalette.TELEGRAPH_DANGER, 1.05, 0.95, true)
-			var accent_mat := CBPalette.make_mat(CBPalette.TELEGRAPH_DANGER_ACCENT, 1.0, 0.95, true)
-			var arrow_root := Node3D.new()
-			var shaft := MeshInstance3D.new()
-			var s_box := BoxMesh.new()
-			s_box.size = Vector3(0.18, 0.035, 0.52)
-			shaft.mesh = s_box
-			shaft.position = Vector3(0.0, 0.0, -0.08)
-			shaft.material_override = danger_mat
-			arrow_root.add_child(shaft)
-
-			var stripe := MeshInstance3D.new()
-			var st_box := BoxMesh.new()
-			st_box.size = Vector3(0.06, 0.04, 0.36)
-			stripe.mesh = st_box
-			stripe.position = Vector3(0.0, 0.006, -0.04)
-			stripe.material_override = accent_mat
-			arrow_root.add_child(stripe)
-
-			var head := MeshInstance3D.new()
-			var h_cone := CylinderMesh.new()
-			h_cone.top_radius = 0.01
-			h_cone.bottom_radius = 0.27
-			h_cone.height = 0.30
-			h_cone.radial_segments = 4
-			head.mesh = h_cone
-			head.position = Vector3(0.0, 0.0, 0.24)
-			head.rotation_degrees = Vector3(90.0, 45.0, 0.0)
-			head.material_override = danger_mat
-			arrow_root.add_child(head)
-
-			if dir != Vector2i.ZERO:
-				arrow_root.rotation.y = atan2(float(dir.x), float(dir.y))
-			root.add_child(arrow_root)
+			CBCastleVisuals.add_animated_arrow_telegraph(root, dir, CBPalette.TELEGRAPH_DANGER)
 		"TRAP":
 			root.set_meta("telegraph_channel", "LICH_MAGIC")
 			var magic_mat := CBPalette.make_mat(CBPalette.TELEGRAPH_LICH_MAGIC, 0.90, 0.94, true)
@@ -809,41 +663,10 @@ static func _add_dir_arrow(
 	parent: Node3D,
 	dir: Vector2i,
 	main_mat: StandardMaterial3D,
-	stripe_mat: StandardMaterial3D
+	_stripe_mat: StandardMaterial3D
 ) -> void:
-	var arrow_root := Node3D.new()
-	var shaft := MeshInstance3D.new()
-	var s_box := BoxMesh.new()
-	s_box.size = Vector3(0.14, 0.035, 0.42)
-	shaft.mesh = s_box
-	shaft.position = Vector3(0.0, 0.004, -0.06)
-	shaft.material_override = main_mat
-	arrow_root.add_child(shaft)
-
-	if stripe_mat != main_mat:
-		var stripe := MeshInstance3D.new()
-		var st_box := BoxMesh.new()
-		st_box.size = Vector3(0.05, 0.04, 0.30)
-		stripe.mesh = st_box
-		stripe.position = Vector3(0.0, 0.007, -0.04)
-		stripe.material_override = stripe_mat
-		arrow_root.add_child(stripe)
-
-	var head := MeshInstance3D.new()
-	var h_cone := CylinderMesh.new()
-	h_cone.top_radius = 0.01
-	h_cone.bottom_radius = 0.22
-	h_cone.height = 0.24
-	h_cone.radial_segments = 4
-	head.mesh = h_cone
-	head.position = Vector3(0.0, 0.004, 0.20)
-	head.rotation_degrees = Vector3(90.0, 45.0, 0.0)
-	head.material_override = main_mat
-	arrow_root.add_child(head)
-
-	if dir != Vector2i.ZERO:
-		arrow_root.rotation.y = atan2(float(dir.x), float(dir.y))
-	parent.add_child(arrow_root)
+	var arrow_col: Color = main_mat.albedo_color if main_mat != null else CBPalette.TELEGRAPH_LICH_GOLD
+	CBCastleVisuals.add_animated_arrow_telegraph(parent, dir, arrow_col)
 
 
 static func _add_frame_bars(parent: Node3D, span: float, thickness: float, mat: StandardMaterial3D) -> void:

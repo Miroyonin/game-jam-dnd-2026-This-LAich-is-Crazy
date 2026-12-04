@@ -17,6 +17,8 @@ signal card_selected(card_index: int)
 signal look_up_requested(looking_up: bool)
 signal lich_poked(poke_count: int)
 signal sacrifice_preview_changed(hp_cost: int)
+signal sacrifice_signing_started(hp_cost: int)
+signal sacrifice_signing_cancelled()
 signal outro_snap_requested(signed_card_index: int, exit_profile: Dictionary)
 signal table_phase_changed(phase: int)
 signal dialogue_auto_advanced(phase: int, line_text: String)
@@ -151,6 +153,7 @@ var _signing_drawing: bool = false
 var _signing_last_px: Vector2i = Vector2i(-1, -1)
 var _signing_drawn_pixels: int = 0
 var _signing_is_blood: bool = false
+var _signing_sacrifice_emitted: bool = false
 var _active_ink_color: Color = SIG_INK_BLACK_COLOR
 var _sig_image: Image = null
 var _sig_texture: ImageTexture = null
@@ -400,9 +403,8 @@ func ensure_ui() -> void:
 
 	var vbox := VBoxContainer.new()
 	vbox.name = "TableLayout"
-	vbox.set_anchors_preset(Control.PRESET_CENTER)
-	vbox.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	vbox.grow_vertical = Control.GROW_DIRECTION_BOTH
+	vbox.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vbox.mouse_filter = Control.MOUSE_FILTER_PASS
 	vbox.add_theme_constant_override("separation", 18)
 	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
 	_table_content.add_child(vbox)
@@ -770,8 +772,11 @@ func show_cards(cards: Array[CBContractDef], table_mode: String, player_max_hp: 
 	else:
 		_title_label.text = "СТАРЫЙ СТОЛ: ВЫБЕРИТЕ КОНТРАКТ"
 
-	var card_w: float = 360.0 if table_mode == "VOW" else 270.0
-	var card_h: float = 260.0 if table_mode == "VOW" else 360.0
+	var is_px: bool = CBUiFonts.is_pixel_font_enabled()
+	_title_label.add_theme_font_size_override("font_size", 16 if is_px else 22)
+	_hint_label.add_theme_font_size_override("font_size", 10 if is_px else 14)
+	var card_w: float = (400.0 if table_mode == "VOW" else 310.0) if is_px else (360.0 if table_mode == "VOW" else 270.0)
+	var card_h: float = (280.0 if table_mode == "VOW" else 390.0) if is_px else (260.0 if table_mode == "VOW" else 360.0)
 
 	for i: int in range(cards.size()):
 		var cdef: CBContractDef = cards[i]
@@ -826,7 +831,8 @@ func show_cards(cards: Array[CBContractDef], table_mode: String, player_max_hp: 
 		var title_l := Label.new()
 		title_l.text = cdef.title
 		title_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		title_l.add_theme_font_size_override("font_size", 17)
+		title_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		title_l.add_theme_font_size_override("font_size", 13)
 		title_l.add_theme_color_override("font_color", Color("#fff4e4"))
 		_apply_card_text_contrast(title_l)
 		title_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -849,7 +855,7 @@ func show_cards(cards: Array[CBContractDef], table_mode: String, player_max_hp: 
 			tier_l.text = "ФИНАЛ"
 		else:
 			tier_l.text = "ОБЕТ" if cdef.tier == 0 else ("I" if cdef.tier == 1 else ("II" if cdef.tier == 2 else "III"))
-		tier_l.add_theme_font_size_override("font_size", 14)
+		tier_l.add_theme_font_size_override("font_size", 11)
 		tier_l.add_theme_color_override("font_color", cls_col)
 		_apply_card_text_contrast(tier_l)
 		tier_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -868,7 +874,7 @@ func show_cards(cards: Array[CBContractDef], table_mode: String, player_max_hp: 
 				price_l.text = "-2 ♥"
 				price_l.add_theme_color_override("font_color", Color("#ff3b30"))
 			price_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-			price_l.add_theme_font_size_override("font_size", 18)
+			price_l.add_theme_font_size_override("font_size", 14)
 			_apply_card_text_contrast(price_l)
 			price_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			inner.add_child(price_l)
@@ -883,7 +889,7 @@ func show_cards(cards: Array[CBContractDef], table_mode: String, player_max_hp: 
 		body_rtl.scroll_active = false
 		body_rtl.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		body_rtl.mouse_filter = Control.MOUSE_FILTER_PASS
-		body_rtl.add_theme_font_size_override("normal_font_size", 15)
+		body_rtl.add_theme_font_size_override("normal_font_size", 12)
 		body_rtl.add_theme_color_override("default_color", Color("#efe6d8"))
 		_apply_card_text_contrast(body_rtl)
 		if cdef.benefit_bbcode.is_empty() and not cdef.cost_bbcode.is_empty():
@@ -905,7 +911,7 @@ func show_cards(cards: Array[CBContractDef], table_mode: String, player_max_hp: 
 		var sig_label := Label.new()
 		sig_label.name = "SignatureLabel"
 		sig_label.text = "Подпись:"
-		sig_label.add_theme_font_size_override("font_size", 13)
+		sig_label.add_theme_font_size_override("font_size", 10)
 		sig_label.add_theme_color_override("font_color", Color("#dfd4c4"))
 		_apply_card_text_contrast(sig_label)
 		sig_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2047,6 +2053,8 @@ func _begin_signing(idx: int) -> void:
 	_signing_drawn_pixels = 0
 	var cdef: CBContractDef = _card_defs[idx] if idx < _card_defs.size() else null
 	_signing_is_blood = cdef != null and cdef.hp_sacrifice_cost >= 2
+	_signing_sacrifice_emitted = false
+	sacrifice_preview_changed.emit(cdef.hp_sacrifice_cost if cdef != null else 0)
 	_active_ink_color = SIG_INK_BLOOD_COLOR if _signing_is_blood else SIG_INK_BLACK_COLOR
 	if _signing_title_label != null:
 		_signing_title_label.text = "ПОДПИШИТЕ КОНТРАКТ"
@@ -2248,6 +2256,10 @@ func _on_signing_gui_input(event: InputEvent) -> void:
 			if mb.pressed:
 				if pad_rect.has_point(mb.position) and _sig_image != null and _sig_texture != null:
 					_signing_drawing = true
+					if not _signing_sacrifice_emitted:
+						_signing_sacrifice_emitted = true
+						var cdef_s: CBContractDef = _card_defs[_signing_card_idx] if (_signing_card_idx >= 0 and _signing_card_idx < _card_defs.size()) else null
+						sacrifice_signing_started.emit(cdef_s.hp_sacrifice_cost if cdef_s != null else 0)
 					var start_px: Vector2i = _screen_to_sig_px(mb.position, pad_rect)
 					_plot_sig_pixel(start_px)
 					_signing_last_px = start_px
@@ -2273,6 +2285,8 @@ func _cancel_signing() -> void:
 	_signing_card_idx = -1
 	_signing_last_px = Vector2i(-1, -1)
 	_signing_drawn_pixels = 0
+	_signing_sacrifice_emitted = false
+	sacrifice_signing_cancelled.emit()
 	_set_table_phase(TablePhase.TABLE_SELECT)
 
 	if _signing_input_layer != null:
@@ -2534,6 +2548,7 @@ func _cleanup_signing_state(keep_dim: bool = false) -> void:
 	_signing_card_idx = -1
 	_signing_last_px = Vector2i(-1, -1)
 	_signing_drawn_pixels = 0
+	_signing_sacrifice_emitted = false
 	_sig_image = null
 	_sig_texture = null
 

@@ -6,8 +6,8 @@ extends RefCounted
 const ENDING_SLOTS: Array[Dictionary] = [
 	{
 		"id": "ending_slot_a",
-		"title": "[ВЫБОР 1 — ЗАГЛУШКА]",
-		"desc_bbcode": "[color=#f4b41b]Слот финала А[/color]\nПодготовь здесь текст первого желания и эпилога.",
+		"title": "ИСПОЛНЕНИЕ ЖЕЛАНИЯ",
+		"desc_bbcode": "[color=#f4b41b]Финал: Золотой пепел[/color]\nЛич сдерживает клятву Первого контракта и исполняет твоё заветное желание. Печать сгорает дотла.",
 		"epilogue_lines": [
 			{"text": "...Пусть будет так, как ты пожелал.", "tone": CBTypes.VoiceTone.WHISPER},
 			{"text": "Пергамент осыпается золотым пеплом.", "tone": CBTypes.VoiceTone.DRAMATIC},
@@ -15,8 +15,8 @@ const ENDING_SLOTS: Array[Dictionary] = [
 	},
 	{
 		"id": "ending_slot_b",
-		"title": "[ВЫБОР 2 — ЗАГЛУШКА]",
-		"desc_bbcode": "[color=#73eff7]Слот финала Б[/color]\nПодготовь здесь текст второго желания и эпилога.",
+		"title": "ЛАЗЕЙКА В КОНТРАКТЕ",
+		"desc_bbcode": "[color=#73eff7]Финал: Обходной путь[/color]\nТы обращаешь мелкий шрифт против самого Лича и вырываешь свободу, не заплатив по счетам.",
 		"epilogue_lines": [
 			{"text": "Любопытный выбор. Даже после конца ты ищешь обходной путь.", "tone": CBTypes.VoiceTone.MOCKING},
 			{"text": "Сделка закрыта. Врата открыты.", "tone": CBTypes.VoiceTone.DRAMATIC},
@@ -24,8 +24,8 @@ const ENDING_SLOTS: Array[Dictionary] = [
 	},
 	{
 		"id": "ending_slot_c",
-		"title": "[ВЫБОР 3 — ЗАГЛУШКА]",
-		"desc_bbcode": "[color=#a25ddc]Слот финала В[/color]\nПодготовь здесь текст третьего желания и эпилога.",
+		"title": "ПУСТОЙ ЧЕРТОГ",
+		"desc_bbcode": "[color=#a25ddc]Финал: Отказ от награды[/color]\nТы разрываешь саму идею сделки и уходишь прочь, оставляя Лича наедине с безмолвной доской.",
 		"epilogue_lines": [
 			{"text": "Ты оставляешь меня одного среди пустых плит...", "tone": CBTypes.VoiceTone.WHISPER},
 			{"text": "Чертог затихает до следующего контракта.", "tone": CBTypes.VoiceTone.WHISPER},

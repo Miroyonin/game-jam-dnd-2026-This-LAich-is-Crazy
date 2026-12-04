@@ -5,12 +5,15 @@ extends RefCounted
 
 const CASTLE_TILES_LUT: Array[String] = ["000000", "0d0a0c", "17192e", "1f2930", "373732", "373732"]
 const DUNGEON_TILES_LUT: Array[String] = ["000000", "0a0a0d", "1e1128", "43173a", "334e44", "334e44"]
+const BOSS_SANCTUM_TILES_LUT: Array[String] = ["000000", "0e0608", "1a0d12", "321520", "59222c", "6e4838"]
+const BOSS_SANCTUM_WALLS_LUT: Array[String] = ["000000", "070810", "0f1320", "192032", "263046", "3a465e"]
 const DUNGEON_VAR2_NOISE_THRESHOLD: float = -0.11
 const BRIDGE_LUT: Array[String] = ["22162cff", "371f39ff", "45283cff"]
 const CASTLE_PROPS_LUT: Array[String] = ["00000000", "11111eff", "2c2a3fff", "50433bff", "675f4eff", "837060ff", "ddd17bff", "ffffffff"]
 const CASTLE_DECOR_LUT: Array[String] = ["00000000", "0e0c1bff", "371816ff", "69603bff", "69603bff", "868b48ff", "868b48ff", "868b48ff"]
 const DUNGEON_PROPS_LUT: Array[String] = ["00000000", "111111ff", "20131eff", "67384bff", "67384bff", "d1a0a0ff", "d1a0a0ff", "eed5b0ff"]
 const DUNGEON_DECOR_LUT: Array[String] = ["00000000", "040404ff", "040404ff", "1a1a1eff", "352539ff", "5d3f52ff", "ddd17bff", "ffffffff"]
+const ENEMIES_LUT: Array[String] = ["00000000", "2c0404ff", "561622ff", "94241fff", "eeafa1ff"]
 
 const FLOOR_SHADER_PATH: String = "res://shaders/cb_forest_floor_tile.gdshader"
 const CASTLE_TILESET_PATH: String = "res://assets/castle/tileset_castle_grascale.png"
@@ -19,6 +22,10 @@ const CASTLE_PROPS_TEX_PATH: String = "res://assets/castle/castle_props.png"
 const CASTLE_DECOR_TEX_PATH: String = "res://assets/castle/сastle_decor.png"
 const DUNGEON_PROPS_TEX_PATH: String = "res://assets/dungeon/dungeon_props.png"
 const DUNGEON_DECOR_TEX_PATH: String = "res://assets/dungeon/dungeon decor.png"
+const ENEMIES_TEX_PATH: String = "res://assets/enemies/enemies.png"
+const ENEMY_SHADER_PATH: String = "res://shaders/cb_enemy_sprite.gdshader"
+const ARROW_DIR_PREFIX: String = "res://assets/ui/telegraphs/arrow_sign_lefttoright"
+const ARROW_SHADER_PATH: String = "res://shaders/cb_telegraph_arrow.gdshader"
 const CASTLE_PROP_SHADER_PATH: String = "res://shaders/cb_castle_prop.gdshader"
 const BRAZIER_LIGHT_SHADER_PATH: String = "res://shaders/cb_brazier_fakelight.gdshader"
 const CASTLE_DECOR_CHANCE: float = 0.30
@@ -30,6 +37,15 @@ static var _castle_lut_tex: ImageTexture = null
 static var _castle_mat_cache: Dictionary = {}
 static var _dungeon_lut_tex: ImageTexture = null
 static var _dungeon_mat_cache: Dictionary = {}
+static var _boss_sanctum_lut_tex: ImageTexture = null
+static var _boss_sanctum_mat_cache: Dictionary = {}
+static var _boss_sanctum_wall_lut_tex: ImageTexture = null
+static var _boss_sanctum_wall_mat: ShaderMaterial = null
+static var _wall_box_mesh: ArrayMesh = null
+static var _arrow_strip_tex: ImageTexture = null
+static var _arrow_shader: Shader = null
+static var _arrow_quad_mesh: QuadMesh = null
+static var _arrow_mat_cache: Dictionary = {}
 
 static var _bridge_tex_variants: Array[ImageTexture] = []
 static var _bridge_mat_cache: Dictionary = {}
@@ -45,6 +61,10 @@ static var _dungeon_props_tex: Texture2D = null
 static var _dungeon_props_lut_tex: ImageTexture = null
 static var _dungeon_decor_tex: Texture2D = null
 static var _dungeon_decor_lut_tex: ImageTexture = null
+static var _enemies_tex: Texture2D = null
+static var _enemies_lut_tex: ImageTexture = null
+static var _enemy_shader: Shader = null
+static var _enemy_quad_mesh: ArrayMesh = null
 static var _castle_prop_shader: Shader = null
 static var _brazier_light_shader: Shader = null
 static var _castle_prop_mesh: ArrayMesh = null
@@ -76,6 +96,16 @@ static func _ensure_castle_resources() -> void:
 		for i: int in range(DUNGEON_TILES_LUT.size()):
 			d_img.set_pixel(i, 0, Color(DUNGEON_TILES_LUT[i]))
 		_dungeon_lut_tex = ImageTexture.create_from_image(d_img)
+	if _boss_sanctum_lut_tex == null:
+		var bs_img: Image = Image.create(BOSS_SANCTUM_TILES_LUT.size(), 1, false, Image.FORMAT_RGBA8)
+		for i: int in range(BOSS_SANCTUM_TILES_LUT.size()):
+			bs_img.set_pixel(i, 0, Color(BOSS_SANCTUM_TILES_LUT[i]))
+		_boss_sanctum_lut_tex = ImageTexture.create_from_image(bs_img)
+	if _boss_sanctum_wall_lut_tex == null:
+		var bsw_img: Image = Image.create(BOSS_SANCTUM_WALLS_LUT.size(), 1, false, Image.FORMAT_RGBA8)
+		for i: int in range(BOSS_SANCTUM_WALLS_LUT.size()):
+			bsw_img.set_pixel(i, 0, Color(BOSS_SANCTUM_WALLS_LUT[i]))
+		_boss_sanctum_wall_lut_tex = ImageTexture.create_from_image(bsw_img)
 
 
 static func get_dungeon_variation(cell: Vector2i, seed_val: int) -> int:
@@ -133,6 +163,118 @@ static func get_dungeon_floor_material(
 	mat.set_shader_parameter("u_warn_tint", 0.55 if is_skip_warning else 0.0)
 	_dungeon_mat_cache[key] = mat
 	return mat
+
+
+static func get_boss_sanctum_floor_material(
+	col: int,
+	variation: int,
+	rot_idx: int,
+	is_skip_warning: bool = false
+) -> ShaderMaterial:
+	_ensure_castle_resources()
+	var clamped_col: int = clampi(col, 0, 8)
+	var clamped_var: int = clampi(variation, 0, 1)
+	var clamped_rot: int = clampi(rot_idx, 0, 3)
+	var warn_flag: int = 1 if is_skip_warning else 0
+	var key := Vector4i(clamped_col, clamped_var, clamped_rot, warn_flag)
+	if _boss_sanctum_mat_cache.has(key):
+		return _boss_sanctum_mat_cache[key] as ShaderMaterial
+
+	var mat := ShaderMaterial.new()
+	mat.shader = _floor_shader
+	mat.set_shader_parameter("u_tileset_tex", _castle_tileset_tex)
+	mat.set_shader_parameter("u_palette_tex", _boss_sanctum_lut_tex)
+	mat.set_shader_parameter("u_palette_size", 6.0)
+	mat.set_shader_parameter("u_tile_col", float(clamped_col))
+	mat.set_shader_parameter("u_variation", float(clamped_var))
+	mat.set_shader_parameter("u_rot_idx", float(clamped_rot))
+	mat.set_shader_parameter("u_warn_tint", 0.55 if is_skip_warning else 0.0)
+	_boss_sanctum_mat_cache[key] = mat
+	return mat
+
+
+static func get_wall_box_mesh() -> ArrayMesh:
+	if _wall_box_mesh == null:
+		_wall_box_mesh = CBForestVisuals._build_tile_box_mesh(1.0, 0.95)
+	return _wall_box_mesh
+
+
+static func get_boss_sanctum_wall_material() -> ShaderMaterial:
+	_ensure_castle_resources()
+	if _boss_sanctum_wall_mat != null:
+		return _boss_sanctum_wall_mat
+	var mat := ShaderMaterial.new()
+	mat.shader = _floor_shader
+	mat.set_shader_parameter("u_tileset_tex", _castle_tileset_tex)
+	mat.set_shader_parameter("u_palette_tex", _boss_sanctum_wall_lut_tex)
+	mat.set_shader_parameter("u_palette_size", 6.0)
+	mat.set_shader_parameter("u_tile_col", 0.0)
+	mat.set_shader_parameter("u_variation", 1.0)
+	mat.set_shader_parameter("u_rot_idx", 0.0)
+	mat.set_shader_parameter("u_warn_tint", 0.0)
+	_boss_sanctum_wall_mat = mat
+	return _boss_sanctum_wall_mat
+
+
+static func get_wall_material_for_biome(biome: CBTypes.Biome) -> Material:
+	if biome == CBTypes.Biome.FOREST:
+		return CBForestVisuals.get_floor_material(0, 1, 0, false)
+	if biome == CBTypes.Biome.CASTLE:
+		return get_castle_floor_material(0, 1, 0, false)
+	if biome == CBTypes.Biome.DUNGEON:
+		return get_dungeon_floor_material(0, 1, 0, false)
+	if biome == CBTypes.Biome.BOSS_SANCTUM:
+		return get_boss_sanctum_wall_material()
+	return CBPalette.make_mat(CBPalette.WALL)
+
+
+static func add_animated_arrow_telegraph(parent: Node3D, dir: Vector2i, color: Color) -> void:
+	if _arrow_shader == null and ResourceLoader.exists(ARROW_SHADER_PATH):
+		_arrow_shader = load(ARROW_SHADER_PATH) as Shader
+	if _arrow_quad_mesh == null:
+		_arrow_quad_mesh = QuadMesh.new()
+		_arrow_quad_mesh.size = Vector2(0.76, 0.76)
+	if _arrow_strip_tex == null:
+		var strip_img: Image = Image.create(13 * 64, 64, false, Image.FORMAT_RGBA8)
+		for fi: int in range(13):
+			var p: String = "%s%d.png" % [ARROW_DIR_PREFIX, fi + 1]
+			if ResourceLoader.exists(p):
+				var ftex: Texture2D = load(p) as Texture2D
+				if ftex != null:
+					var fimg: Image = ftex.get_image()
+					if fimg != null and not fimg.is_empty():
+						if fimg.is_compressed():
+							fimg.decompress()
+						if fimg.get_format() != Image.FORMAT_RGBA8:
+							fimg.convert(Image.FORMAT_RGBA8)
+						strip_img.blit_rect(fimg, Rect2i(0, 0, mini(64, fimg.get_width()), mini(64, fimg.get_height())), Vector2i(fi * 64, 0))
+		_arrow_strip_tex = ImageTexture.create_from_image(strip_img)
+
+	var col_key: String = color.to_html(true)
+	var mat: ShaderMaterial
+	if _arrow_mat_cache.has(col_key):
+		mat = _arrow_mat_cache[col_key] as ShaderMaterial
+	else:
+		mat = ShaderMaterial.new()
+		mat.shader = _arrow_shader
+		mat.set_shader_parameter("u_strip_tex", _arrow_strip_tex)
+		mat.set_shader_parameter("u_frames", 13.0)
+		mat.set_shader_parameter("u_fps", 14.0)
+		mat.set_shader_parameter("u_color", color)
+		_arrow_mat_cache[col_key] = mat
+
+	var arrow_holder := Node3D.new()
+	arrow_holder.name = "AnimatedArrow"
+	if dir != Vector2i.ZERO:
+		arrow_holder.rotation.y = atan2(-float(dir.y), float(dir.x))
+	var quad := MeshInstance3D.new()
+	quad.mesh = _arrow_quad_mesh
+	quad.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+	quad.position = Vector3(0.0, 0.02, 0.0)
+	quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	quad.material_override = mat
+	arrow_holder.add_child(quad)
+	parent.add_child(arrow_holder)
 
 
 static func get_castle_floor_material(
@@ -353,16 +495,16 @@ static func get_castle_prop_spec(cell: Vector2i, seed_val: int) -> Dictionary:
 	}
 
 
-static func _get_castle_prop_material(col: int, mask_mode: int, phase: float) -> ShaderMaterial:
+static func _get_castle_prop_material(col: int, mask_mode: int, phase: float, use_dungeon_palette: bool = false) -> ShaderMaterial:
 	_ensure_castle_prop_resources()
 	var phase_bucket: int = clampi(int(roundf(clampf(phase, 0.0, 1.0) * 10.0)), 0, 10)
-	var key := Vector3i(col, mask_mode, phase_bucket)
+	var key := Vector4i(col, mask_mode, phase_bucket, 1 if use_dungeon_palette else 0)
 	if _castle_prop_mat_cache.has(key):
 		return _castle_prop_mat_cache[key] as ShaderMaterial
 	var mat := ShaderMaterial.new()
 	mat.shader = _castle_prop_shader
 	mat.set_shader_parameter("u_props_tex", _castle_props_tex)
-	mat.set_shader_parameter("u_palette_tex", _castle_props_lut_tex)
+	mat.set_shader_parameter("u_palette_tex", _dungeon_props_lut_tex if use_dungeon_palette else _castle_props_lut_tex)
 	mat.set_shader_parameter("u_palette_size", 8.0)
 	mat.set_shader_parameter("u_atlas_cols", 10.0)
 	mat.set_shader_parameter("u_sprite_col", float(col))
@@ -386,7 +528,7 @@ static func _get_brazier_light_material(phase: float, intensity: float) -> Shade
 	return mat
 
 
-static func add_castle_prop_visuals(tree_root: Node3D, prop_spec: Dictionary) -> void:
+static func add_castle_prop_visuals(tree_root: Node3D, prop_spec: Dictionary, use_dungeon_palette: bool = false) -> void:
 	_ensure_castle_prop_resources()
 	var col: int = clampi(int(prop_spec.get("sprite", 0)), 0, 8)
 	var phase: float = float(prop_spec.get("phase", 0.0))
@@ -396,7 +538,7 @@ static func add_castle_prop_visuals(tree_root: Node3D, prop_spec: Dictionary) ->
 	var prop_mesh := MeshInstance3D.new()
 	prop_mesh.name = "CastleProp"
 	prop_mesh.mesh = _castle_prop_mesh
-	prop_mesh.material_override = _get_castle_prop_material(col, mask_mode, phase)
+	prop_mesh.material_override = _get_castle_prop_material(col, mask_mode, phase, use_dungeon_palette)
 	prop_mesh.rotation_order = EULER_ORDER_YXZ
 	prop_mesh.rotation_degrees = Vector3(CBForestVisuals.PROP_TILT_DEG, 0.0, 0.0)
 	var s: float = float(prop_spec.get("scale", 1.0))
@@ -632,3 +774,56 @@ static func add_dungeon_floor_decor(root: Node3D, cell: Vector2i, seed_val: int)
 		floor_glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		floor_glow.material_override = _get_brazier_light_material(phase, 0.24)
 		root.add_child(floor_glow)
+
+
+static func _ensure_enemy_sprite_resources() -> void:
+	if _enemy_shader == null and ResourceLoader.exists(ENEMY_SHADER_PATH):
+		_enemy_shader = load(ENEMY_SHADER_PATH) as Shader
+	if _enemies_tex == null and ResourceLoader.exists(ENEMIES_TEX_PATH):
+		_enemies_tex = load(ENEMIES_TEX_PATH) as Texture2D
+	if _enemies_lut_tex == null:
+		var img: Image = Image.create(ENEMIES_LUT.size(), 1, false, Image.FORMAT_RGBA8)
+		for i: int in range(ENEMIES_LUT.size()):
+			img.set_pixel(i, 0, Color(ENEMIES_LUT[i]))
+		_enemies_lut_tex = ImageTexture.create_from_image(img)
+	if _enemy_quad_mesh == null:
+		var hw: float = 0.52
+		var h: float = 1.04
+		var verts := PackedVector3Array([
+			Vector3(-hw, h, 0.0),
+			Vector3(hw, h, 0.0),
+			Vector3(hw, 0.0, 0.0),
+			Vector3(-hw, 0.0, 0.0),
+		])
+		var norms := PackedVector3Array([Vector3.BACK, Vector3.BACK, Vector3.BACK, Vector3.BACK])
+		var uvs := PackedVector2Array([Vector2(0.0, 0.0), Vector2(1.0, 0.0), Vector2(1.0, 1.0), Vector2(0.0, 1.0)])
+		var indices := PackedInt32Array([0, 1, 2, 0, 2, 3])
+		var arrays: Array = []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = verts
+		arrays[Mesh.ARRAY_NORMAL] = norms
+		arrays[Mesh.ARRAY_TEX_UV] = uvs
+		arrays[Mesh.ARRAY_INDEX] = indices
+		_enemy_quad_mesh = ArrayMesh.new()
+		_enemy_quad_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+
+
+static func add_enemy_sprite_visuals(root: Node3D, col: int, phase: float = 0.0) -> void:
+	_ensure_enemy_sprite_resources()
+	var body := MeshInstance3D.new()
+	body.name = "Body"
+	body.mesh = _enemy_quad_mesh
+	body.rotation_order = EULER_ORDER_YXZ
+	body.rotation_degrees = Vector3(CBForestVisuals.PROP_TILT_DEG, 0.0, 0.0)
+	var mat := ShaderMaterial.new()
+	mat.shader = _enemy_shader
+	mat.set_shader_parameter("u_tex", _enemies_tex)
+	mat.set_shader_parameter("u_palette_tex", _enemies_lut_tex)
+	mat.set_shader_parameter("u_palette_size", 5.0)
+	mat.set_shader_parameter("u_cols", 4.0)
+	mat.set_shader_parameter("u_rows", 6.0)
+	mat.set_shader_parameter("u_col", float(clampi(col, 0, 3)))
+	mat.set_shader_parameter("u_fps", 7.0)
+	mat.set_shader_parameter("u_phase", clampf(phase, 0.0, 1.0))
+	body.material_override = mat
+	root.add_child(body)

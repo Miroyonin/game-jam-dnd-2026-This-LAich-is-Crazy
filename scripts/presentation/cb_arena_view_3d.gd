@@ -169,6 +169,12 @@ func kill_all_tweens() -> void:
 		if tw != null and is_instance_valid(tw):
 			tw.kill()
 	_active_tweens.clear()
+	if _player_node != null and is_instance_valid(_player_node):
+		var body: MeshInstance3D = _player_node.get_node_or_null("Body") as MeshInstance3D
+		if body != null and body.material_override is ShaderMaterial:
+			(body.material_override as ShaderMaterial).set_shader_parameter("u_flash_amount", 0.0)
+	if _hero_scarf != null and is_instance_valid(_hero_scarf) and _hero_scarf.material_override is ShaderMaterial:
+		(_hero_scarf.material_override as ShaderMaterial).set_shader_parameter("u_flash_amount", 0.0)
 
 
 func set_camera_orbit(camera_side: int, yaw_deg: float) -> void:
@@ -180,6 +186,10 @@ func set_camera_orbit(camera_side: int, yaw_deg: float) -> void:
 			CBHeroVisuals.apply_idle_state(_player_node, _get_screen_move_dir())
 	if _hero_scarf != null and is_instance_valid(_hero_scarf):
 		_hero_scarf.camera_yaw_deg = yaw_deg
+	for en_v: Variant in _enemy_nodes.values():
+		var en_n: Node3D = en_v as Node3D
+		if en_n != null and is_instance_valid(en_n):
+			en_n.rotation_degrees.y = yaw_deg
 	for tile_var: Variant in _tile_nodes.values():
 		var tile_n: Node3D = tile_var as Node3D
 		if tile_n != null and is_instance_valid(tile_n):
@@ -243,15 +253,15 @@ func rebuild_from_state(state: CBWorldState, cascade_in: bool = false) -> void:
 		var tile_type: int = int(state.grid[cell])
 		var cell_biome: CBTypes.Biome = state.get_visual_biome(cell)
 		var prop_spec: Dictionary = {}
-		if tile_type == int(CBTypes.TileType.TREE) and state.stage != CBTypes.Stage.INTERMISSION_FIELD and (cell_biome == CBTypes.Biome.FOREST or cell_biome == CBTypes.Biome.CASTLE or cell_biome == CBTypes.Biome.DUNGEON):
-			if cell_biome == CBTypes.Biome.CASTLE:
+		if tile_type == int(CBTypes.TileType.TREE) and state.stage != CBTypes.Stage.INTERMISSION_FIELD and (cell_biome == CBTypes.Biome.FOREST or cell_biome == CBTypes.Biome.CASTLE or cell_biome == CBTypes.Biome.DUNGEON or cell_biome == CBTypes.Biome.BOSS_SANCTUM):
+			if cell_biome == CBTypes.Biome.CASTLE or cell_biome == CBTypes.Biome.BOSS_SANCTUM:
 				prop_spec = CBCastleVisuals.get_castle_prop_spec(cell, state.window_shape_seed)
 			elif cell_biome == CBTypes.Biome.DUNGEON:
 				prop_spec = CBCastleVisuals.get_dungeon_prop_spec(cell, state.window_shape_seed)
 			else:
 				prop_spec = CBForestVisuals.get_cell_tree_prop_spec(cell, state.window_shape_seed)
 			_tree_prop_specs[cell] = prop_spec
-		var tile_node: Node3D = CBMeshFactory.create_tile_node(tile_type, state.stage, cell_biome, cell, state.grid, state.window_shape_seed, prop_spec)
+		var tile_node: Node3D = CBMeshFactory.create_tile_node(tile_type, state.stage, cell_biome, cell, state.grid, state.window_shape_seed, prop_spec, state.active_scenario_id)
 		tile_node.set_meta("tile_type", tile_type)
 		tile_node.set_meta("tile_biome", int(cell_biome))
 		_apply_orbit_to_tile_node(tile_node, _camera_yaw_deg)
@@ -291,8 +301,11 @@ func rebuild_from_state(state: CBWorldState, cascade_in: bool = false) -> void:
 	_hero_scarf.reset_at(_get_hero_scarf_anchor(), _get_screen_move_dir())
 
 	for enemy: CBTypes.EnemyState in state.enemies:
-		var en_node: Node3D = CBMeshFactory.create_enemy_node(enemy.hp, enemy.max_hp, enemy.archetype)
+		var en_node: Node3D = CBMeshFactory.create_enemy_node(enemy.hp, enemy.max_hp, enemy.archetype, fmod(float(enemy.id) * 0.37, 1.0))
 		en_node.position = CBMeshFactory.tile_to_world(enemy.pos)
+		en_node.rotation_degrees.y = _camera_yaw_deg
+		var cheb_dist: int = maxi(absi(enemy.pos.x - state.player_pos.x), absi(enemy.pos.y - state.player_pos.y))
+		CBMeshFactory.update_enemy_pips(en_node, enemy.hp, enemy.max_hp, 1.0 if cheb_dist <= 2 else 0.28)
 		_actors_root.add_child(en_node)
 		if enemy.is_incubated:
 			_apply_incubated_marker(en_node)
@@ -1300,11 +1313,11 @@ func _sync_tiles_to_state(state: CBWorldState) -> void:
 		var cell_biome: CBTypes.Biome = state.get_visual_biome(cell)
 		var prop_spec: Dictionary = {}
 		var want_spec_key: String = ""
-		if tile_type == int(CBTypes.TileType.TREE) and state.stage != CBTypes.Stage.INTERMISSION_FIELD and (cell_biome == CBTypes.Biome.FOREST or cell_biome == CBTypes.Biome.CASTLE or cell_biome == CBTypes.Biome.DUNGEON):
+		if tile_type == int(CBTypes.TileType.TREE) and state.stage != CBTypes.Stage.INTERMISSION_FIELD and (cell_biome == CBTypes.Biome.FOREST or cell_biome == CBTypes.Biome.CASTLE or cell_biome == CBTypes.Biome.DUNGEON or cell_biome == CBTypes.Biome.BOSS_SANCTUM):
 			if _tree_prop_specs.has(cell):
 				prop_spec = _tree_prop_specs[cell] as Dictionary
 			else:
-				if cell_biome == CBTypes.Biome.CASTLE:
+				if cell_biome == CBTypes.Biome.CASTLE or cell_biome == CBTypes.Biome.BOSS_SANCTUM:
 					prop_spec = CBCastleVisuals.get_castle_prop_spec(cell, state.window_shape_seed)
 				elif cell_biome == CBTypes.Biome.DUNGEON:
 					prop_spec = CBCastleVisuals.get_dungeon_prop_spec(cell, state.window_shape_seed)
@@ -1326,7 +1339,7 @@ func _sync_tiles_to_state(state: CBWorldState) -> void:
 				if rem != null and is_instance_valid(rem):
 					_tiles_root.remove_child(rem)
 					rem.free()
-			var fresh: Node3D = CBMeshFactory.create_tile_node(tile_type, state.stage, cell_biome, cell, state.grid, state.window_shape_seed, prop_spec)
+			var fresh: Node3D = CBMeshFactory.create_tile_node(tile_type, state.stage, cell_biome, cell, state.grid, state.window_shape_seed, prop_spec, state.active_scenario_id)
 			fresh.set_meta("tile_type", tile_type)
 			fresh.set_meta("tile_biome", int(cell_biome))
 			_apply_orbit_to_tile_node(fresh, _camera_yaw_deg)
@@ -1351,9 +1364,13 @@ func _sync_enemies_to_state(state: CBWorldState) -> void:
 				dead_node.free()
 
 	for enemy: CBTypes.EnemyState in state.enemies:
+		var cheb_dist: int = maxi(absi(enemy.pos.x - state.player_pos.x), absi(enemy.pos.y - state.player_pos.y))
+		var pips_alpha: float = 1.0 if cheb_dist <= 2 else 0.28
 		if not _enemy_nodes.has(enemy.id):
-			var en_node: Node3D = CBMeshFactory.create_enemy_node(enemy.hp, enemy.max_hp, enemy.archetype)
+			var en_node: Node3D = CBMeshFactory.create_enemy_node(enemy.hp, enemy.max_hp, enemy.archetype, fmod(float(enemy.id) * 0.37, 1.0))
 			en_node.position = CBMeshFactory.tile_to_world(enemy.pos)
+			en_node.rotation_degrees.y = _camera_yaw_deg
+			CBMeshFactory.update_enemy_pips(en_node, enemy.hp, enemy.max_hp, pips_alpha)
 			if is_inside_tree():
 				en_node.scale = Vector3(0.2, 1.5, 0.2)
 				var tw: Tween = create_tween()
@@ -1366,7 +1383,7 @@ func _sync_enemies_to_state(state: CBWorldState) -> void:
 		else:
 			var existing: Node3D = _enemy_nodes[enemy.id] as Node3D
 			if existing != null and is_instance_valid(existing):
-				CBMeshFactory.update_enemy_pips(existing, enemy.hp, enemy.max_hp)
+				CBMeshFactory.update_enemy_pips(existing, enemy.hp, enemy.max_hp, pips_alpha)
 				if enemy.is_incubated:
 					_apply_incubated_marker(existing)
 
@@ -2026,8 +2043,19 @@ func _flash_enemy(enemy_id: int) -> void:
 	var body: MeshInstance3D = en.get_node_or_null("Body") as MeshInstance3D
 	if body == null:
 		return
-	body.material_override = CBPalette.make_mat(CBPalette.FLASH_WHITE, 1.4, 1.0, true)
 	var body_id: int = body.get_instance_id()
+	if body.material_override is ShaderMaterial:
+		(body.material_override as ShaderMaterial).set_shader_parameter("u_flash_white", 1.0)
+		var tw_s: Tween = create_tween()
+		tw_s.tween_interval(0.08)
+		tw_s.tween_callback(func() -> void:
+			var b := instance_from_id(body_id) as MeshInstance3D
+			if b != null and is_instance_valid(b) and b.material_override is ShaderMaterial:
+				(b.material_override as ShaderMaterial).set_shader_parameter("u_flash_white", 0.0)
+		)
+		_register_tween(tw_s)
+		return
+	body.material_override = CBPalette.make_mat(CBPalette.FLASH_WHITE, 1.4, 1.0, true)
 	var tw: Tween = create_tween()
 	tw.tween_interval(0.08)
 	tw.tween_callback(func() -> void:

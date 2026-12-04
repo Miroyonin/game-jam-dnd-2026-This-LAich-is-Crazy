@@ -23,6 +23,10 @@ var _hero_window: Control = null
 var _hero_content: Control = null
 var _menu_panel: PanelContainer = null
 var _vbox: VBoxContainer = null
+var _title_lbl: Label = null
+var _sub_lbl: Label = null
+var _hint_lbl: Label = null
+var _all_menu_buttons: Array[Button] = []
 var _buttons: Array[Button] = []
 var _action_ids: Array[String] = []
 var _continue_button: Button = null
@@ -129,19 +133,19 @@ func ensure_ui() -> void:
 	_vbox.add_theme_constant_override("separation", 10)
 	_menu_panel.add_child(_vbox)
 
-	var title := Label.new()
-	title.text = "Подземелье.exe..."
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 22)
-	title.add_theme_color_override("font_color", Color("#3b1c32"))
-	_vbox.add_child(title)
+	_title_lbl = Label.new()
+	_title_lbl.text = "Подземелье.exe..."
+	_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_title_lbl.add_theme_font_size_override("font_size", 16)
+	_title_lbl.add_theme_color_override("font_color", Color("#3b1c32"))
+	_vbox.add_child(_title_lbl)
 
-	var sub := Label.new()
-	sub.text = "v1.15 · Дуэль у доски"
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub.add_theme_font_size_override("font_size", 13)
-	sub.add_theme_color_override("font_color", Color("#5c4452"))
-	_vbox.add_child(sub)
+	_sub_lbl = Label.new()
+	_sub_lbl.text = "v1.15 · Дуэль у доски"
+	_sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_sub_lbl.add_theme_font_size_override("font_size", 10)
+	_sub_lbl.add_theme_color_override("font_color", Color("#5c4452"))
+	_vbox.add_child(_sub_lbl)
 
 	var sep := HSeparator.new()
 	_vbox.add_child(sep)
@@ -153,12 +157,13 @@ func ensure_ui() -> void:
 	_add_menu_button(CBUiFonts.get_menu_toggle_label(), "TOGGLE_FONT", false)
 	_add_menu_button("ВЫХОД", "QUIT", false)
 
-	var hint := Label.new()
-	hint.text = "W / S + Enter · Окна можно перетаскивать"
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.add_theme_font_size_override("font_size", 12)
-	hint.add_theme_color_override("font_color", Color("#6b5360"))
-	_vbox.add_child(hint)
+	_hint_lbl = Label.new()
+	_hint_lbl.text = "W/S + Enter · Окна перетаскиваются"
+	_hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_hint_lbl.add_theme_font_size_override("font_size", 9)
+	_hint_lbl.add_theme_color_override("font_color", Color("#6b5360"))
+	_vbox.add_child(_hint_lbl)
 
 	var hero_win_size := Vector2(540.0, 540.0)
 	var hero_win_pos := Vector2(maxf(menu_win_pos.x + menu_win_size.x + 36.0, vp_size.x * 0.48), maxf(24.0, (vp_size.y - hero_win_size.y) * 0.5))
@@ -184,8 +189,8 @@ func ensure_ui() -> void:
 	_intro_sprite.intro_cutscene_finished.connect(_on_intro_cutscene_finished)
 	_hero_content.add_child(_intro_sprite)
 
-	var inv_w: float = minf(560.0, vp_size.x * 0.46)
-	var inv_h: float = 166.0
+	var inv_w: float = minf(660.0, vp_size.x * 0.56)
+	var inv_h: float = 172.0
 	var inv_pos := Vector2((vp_size.x - inv_w) * 0.5, vp_size.y * 0.72)
 	var inv_bundle: Dictionary = _create_xp_window("LichInviteDialog", "Входящее сообщение...", inv_pos, Vector2(inv_w, inv_h))
 	_invite_panel = inv_bundle["window"] as Control
@@ -211,7 +216,8 @@ func ensure_ui() -> void:
 	inv_label.name = "InviteText"
 	inv_label.text = "Лич приглашает Вас в своё подземелье"
 	inv_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	inv_label.add_theme_font_size_override("font_size", 18)
+	inv_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	inv_label.add_theme_font_size_override("font_size", 13)
 	inv_label.add_theme_color_override("font_color", Color("#3b1c32"))
 	inv_vbox.add_child(inv_label)
 
@@ -270,8 +276,9 @@ func _add_menu_button(label_text: String, action_id: String, is_disabled: bool) 
 	btn.text = label_text
 	btn.disabled = is_disabled
 	btn.custom_minimum_size = Vector2(0.0, 38.0)
-	btn.add_theme_font_size_override("font_size", 16)
+	btn.add_theme_font_size_override("font_size", 12)
 	_style_xp_button(btn)
+	_all_menu_buttons.append(btn)
 	if not is_disabled:
 		var idx: int = _buttons.size()
 		btn.pressed.connect(func() -> void:
@@ -457,8 +464,9 @@ func _position_intro_for_menu() -> void:
 	if _menu_window == null or _hero_window == null:
 		return
 	var vp_size: Vector2 = _get_vp_size()
-	var menu_w: float = clampf(vp_size.x * 0.27, 320.0, 360.0)
-	var menu_h: float = clampf(vp_size.y * 0.66, 430.0, 470.0)
+	var is_px: bool = CBUiFonts.is_pixel_font_enabled()
+	var menu_w: float = clampf(vp_size.x * 0.34, 410.0, 470.0) if is_px else clampf(vp_size.x * 0.27, 320.0, 360.0)
+	var menu_h: float = clampf(vp_size.y * 0.70, 460.0, 520.0) if is_px else clampf(vp_size.y * 0.66, 430.0, 470.0)
 	var menu_win_size := Vector2(menu_w, menu_h)
 	var menu_win_pos := Vector2(maxf(20.0, vp_size.x * 0.045), maxf(20.0, (vp_size.y - menu_h) * 0.5))
 	_menu_window.size = menu_win_size
@@ -594,6 +602,7 @@ func show_menu() -> void:
 		_hero_window.mouse_filter = Control.MOUSE_FILTER_STOP
 	_drag_window = null
 	_top_window_z = 10
+	_apply_font_layout()
 	_position_intro_for_menu()
 
 	if _intro_sprite != null:
@@ -686,8 +695,31 @@ func _trigger_action(action_id: String) -> void:
 			for i: int in range(_action_ids.size()):
 				if _action_ids[i] == "TOGGLE_FONT" and i < _buttons.size():
 					_buttons[i].text = CBUiFonts.get_menu_toggle_label()
+			_apply_font_layout()
+			_position_intro_for_menu()
 		"QUIT":
 			quit_requested.emit()
+
+
+func _apply_font_layout() -> void:
+	var is_px: bool = CBUiFonts.is_pixel_font_enabled()
+	if _title_lbl != null:
+		_title_lbl.add_theme_font_size_override("font_size", 16 if is_px else 22)
+	if _sub_lbl != null:
+		_sub_lbl.add_theme_font_size_override("font_size", 10 if is_px else 13)
+	if _hint_lbl != null:
+		_hint_lbl.add_theme_font_size_override("font_size", 9 if is_px else 12)
+	for b: Button in _all_menu_buttons:
+		if b != null and is_instance_valid(b):
+			b.add_theme_font_size_override("font_size", 12 if is_px else 16)
+	if _invite_panel != null:
+		var vp_size: Vector2 = _get_vp_size()
+		var inv_w: float = minf(660.0, vp_size.x * 0.56) if is_px else minf(560.0, vp_size.x * 0.46)
+		_invite_panel.offset_left = -inv_w * 0.5
+		_invite_panel.offset_right = inv_w * 0.5
+		var inv_txt: Label = _invite_panel.find_child("InviteText", true, false) as Label
+		if inv_txt != null:
+			inv_txt.add_theme_font_size_override("font_size", 13 if is_px else 18)
 
 
 func _start_intro_cutscene() -> void:

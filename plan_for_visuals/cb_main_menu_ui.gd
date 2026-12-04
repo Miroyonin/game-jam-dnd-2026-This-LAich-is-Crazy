@@ -6,19 +6,39 @@ extends CanvasLayer
 
 signal start_story_requested()
 signal start_tutorial_requested()
+signal continue_run_requested()
 signal quit_requested()
 
+const XP_WINDOW_TEX_PATH: String = "res://assets/ui/windows_xp_ui.png"
+const XP_BUTTON_TEX_PATH: String = "res://assets/ui/windows_xp_button.png"
+const XP_PIXEL_SCALE: int = 3
+const XP_FILL_COLOR: Color = Color("#f4eae0")
+
+static var _xp_window_tex: ImageTexture = null
+static var _xp_button_tex: ImageTexture = null
+
 var _root: Control = null
+var _menu_window: Control = null
+var _hero_window: Control = null
+var _hero_content: Control = null
 var _menu_panel: PanelContainer = null
 var _vbox: VBoxContainer = null
+var _title_lbl: Label = null
+var _sub_lbl: Label = null
+var _hint_lbl: Label = null
+var _all_menu_buttons: Array[Button] = []
 var _buttons: Array[Button] = []
 var _action_ids: Array[String] = []
+var _continue_button: Button = null
 var _selected_idx: int = 0
 var _active: bool = false
 var _fade_tween: Tween = null
+var _drag_window: Control = null
+var _drag_offset: Vector2 = Vector2.ZERO
+var _top_window_z: int = 6
 
 var _intro_sprite: CBMainMenuIntro = null
-var _invite_panel: PanelContainer = null
+var _invite_panel: Control = null
 var _accept_btn: Button = null
 var _decline_btn: Button = null
 var _fade_black_rect: ColorRect = null
@@ -65,104 +85,121 @@ func ensure_ui() -> void:
 	var bg_black := ColorRect.new()
 	bg_black.name = "MenuBgBlack"
 	bg_black.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg_black.color = Color.BLACK
+	bg_black.color = Color("#120d18")
 	bg_black.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(bg_black)
 
+	var vp_size: Vector2 = _get_vp_size()
+	var menu_win_size := Vector2(390.0, 490.0)
+	var menu_win_pos := Vector2(maxf(24.0, vp_size.x * 0.06), maxf(24.0, (vp_size.y - menu_win_size.y) * 0.5))
+	var menu_bundle: Dictionary = _create_xp_window("MenuWindow", "Подземелье.exe...", menu_win_pos, menu_win_size)
+	_menu_window = menu_bundle["window"] as Control
+	_menu_window.z_index = 10
+	var menu_content: Control = menu_bundle["content"] as Control
+
 	_menu_panel = PanelContainer.new()
 	_menu_panel.name = "MenuPanel"
-	_menu_panel.anchor_left = 0.08
-	_menu_panel.anchor_right = 0.40
-	_menu_panel.anchor_top = 0.18
-	_menu_panel.anchor_bottom = 0.84
-	_menu_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.06, 0.05, 0.09, 0.88)
-	style.border_color = Color("#a25ddc")
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(8)
-	style.content_margin_left = 24
-	style.content_margin_right = 24
-	style.content_margin_top = 20
-	style.content_margin_bottom = 20
+	_menu_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_menu_panel.mouse_filter = Control.MOUSE_FILTER_PASS
+	var style := StyleBoxEmpty.new()
+	style.content_margin_left = 18
+	style.content_margin_right = 18
+	style.content_margin_top = 14
+	style.content_margin_bottom = 14
 	_menu_panel.add_theme_stylebox_override("panel", style)
-	_root.add_child(_menu_panel)
+	menu_content.add_child(_menu_panel)
 
 	_vbox = VBoxContainer.new()
 	_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	_vbox.add_theme_constant_override("separation", 12)
+	_vbox.add_theme_constant_override("separation", 10)
 	_menu_panel.add_child(_vbox)
 
-	var title := Label.new()
-	title.text = "ЖЕЛЕЗНЫЙ КОНТРАКТ"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 26)
-	title.add_theme_color_override("font_color", Color("#f4b41b"))
-	_vbox.add_child(title)
+	_title_lbl = Label.new()
+	_title_lbl.text = "Подземелье.exe..."
+	_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_title_lbl.add_theme_font_size_override("font_size", 16)
+	_title_lbl.add_theme_color_override("font_color", Color("#3b1c32"))
+	_vbox.add_child(_title_lbl)
 
-	var sub := Label.new()
-	sub.text = "v1.9 · Дуэль у доски"
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub.add_theme_font_size_override("font_size", 13)
-	sub.add_theme_color_override("font_color", Color("#cfc6b8"))
-	_vbox.add_child(sub)
+	_sub_lbl = Label.new()
+	_sub_lbl.text = "v1.15 · Дуэль у доски"
+	_sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_sub_lbl.add_theme_font_size_override("font_size", 10)
+	_sub_lbl.add_theme_color_override("font_color", Color("#5c4452"))
+	_vbox.add_child(_sub_lbl)
 
 	var sep := HSeparator.new()
 	_vbox.add_child(sep)
 
+	_continue_button = _add_menu_button("ПРОДОЛЖИТЬ", "CONTINUE", false)
 	_add_menu_button("НАЧАТЬ", "STORY", false)
-	_add_menu_button("ОБУЧЕНИЕ", "TUTORIAL", false)
 	_add_menu_button("АРКАДА  (скоро в v2.0)", "ARCADE", true)
 	_add_menu_button("РИТМ  (скоро в v2.1)", "RHYTHM", true)
 	_add_menu_button(CBUiFonts.get_menu_toggle_label(), "TOGGLE_FONT", false)
 	_add_menu_button("ВЫХОД", "QUIT", false)
 
-	var hint := Label.new()
-	hint.text = "W / S + Enter или Клик"
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.add_theme_font_size_override("font_size", 12)
-	hint.add_theme_color_override("font_color", Color("#948c84"))
-	_vbox.add_child(hint)
+	_hint_lbl = Label.new()
+	_hint_lbl.text = "W/S + Enter · Окна перетаскиваются"
+	_hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_hint_lbl.add_theme_font_size_override("font_size", 9)
+	_hint_lbl.add_theme_color_override("font_color", Color("#6b5360"))
+	_vbox.add_child(_hint_lbl)
+
+	var hero_win_size := Vector2(540.0, 540.0)
+	var hero_win_pos := Vector2(maxf(menu_win_pos.x + menu_win_size.x + 36.0, vp_size.x * 0.48), maxf(24.0, (vp_size.y - hero_win_size.y) * 0.5))
+	var hero_bundle: Dictionary = _create_xp_window("HeroWindow", "Вебкамера", hero_win_pos, hero_win_size, Color.BLACK)
+	_hero_window = hero_bundle["window"] as Control
+	_hero_window.z_index = 4
+	_hero_content = hero_bundle["content"] as Control
+	_hero_content.clip_contents = true
 
 	_intro_sprite = CBMainMenuIntro.new()
 	_intro_sprite.name = "MenuIntroSprite"
-	_intro_sprite.z_index = 5
+	_intro_sprite.ensure_visuals()
+	_intro_sprite.custom_minimum_size = Vector2.ZERO
+	_intro_sprite.anchor_left = 0.0
+	_intro_sprite.anchor_top = 0.0
+	_intro_sprite.anchor_right = 1.0
+	_intro_sprite.anchor_bottom = 1.0
+	_intro_sprite.offset_left = 10.0
+	_intro_sprite.offset_top = 10.0
+	_intro_sprite.offset_right = -10.0
+	_intro_sprite.offset_bottom = -10.0
 	_intro_sprite.start_cycle_entered.connect(_on_intro_cycle_entered)
 	_intro_sprite.intro_cutscene_finished.connect(_on_intro_cutscene_finished)
-	_root.add_child(_intro_sprite)
+	_hero_content.add_child(_intro_sprite)
 
-	_invite_panel = PanelContainer.new()
-	_invite_panel.name = "LichInviteDialog"
+	var inv_w: float = minf(660.0, vp_size.x * 0.56)
+	var inv_h: float = 172.0
+	var inv_pos := Vector2((vp_size.x - inv_w) * 0.5, vp_size.y * 0.72)
+	var inv_bundle: Dictionary = _create_xp_window("LichInviteDialog", "Входящее сообщение...", inv_pos, Vector2(inv_w, inv_h))
+	_invite_panel = inv_bundle["window"] as Control
 	_invite_panel.visible = false
-	_invite_panel.z_index = 20
-	_invite_panel.anchor_left = 0.28
-	_invite_panel.anchor_right = 0.72
-	_invite_panel.anchor_top = 0.70
-	_invite_panel.anchor_bottom = 0.90
-	_invite_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	var inv_style := StyleBoxFlat.new()
-	inv_style.bg_color = Color(0.06, 0.04, 0.10, 0.94)
-	inv_style.border_color = Color("#a25ddc")
-	inv_style.set_border_width_all(2)
-	inv_style.set_corner_radius_all(8)
-	inv_style.content_margin_left = 20
-	inv_style.content_margin_right = 20
-	inv_style.content_margin_top = 14
-	inv_style.content_margin_bottom = 14
-	_invite_panel.add_theme_stylebox_override("panel", inv_style)
-	_root.add_child(_invite_panel)
+	_invite_panel.z_index = 25
+	_invite_panel.anchor_left = 0.5
+	_invite_panel.anchor_right = 0.5
+	_invite_panel.anchor_top = 0.72
+	_invite_panel.anchor_bottom = 0.72
+	_invite_panel.offset_left = -inv_w * 0.5
+	_invite_panel.offset_right = inv_w * 0.5
+	_invite_panel.offset_top = 0.0
+	_invite_panel.offset_bottom = inv_h
+	var inv_content: Control = inv_bundle["content"] as Control
 
 	var inv_vbox := VBoxContainer.new()
+	inv_vbox.set_anchors_preset(Control.PRESET_FULL_RECT)
 	inv_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	inv_vbox.add_theme_constant_override("separation", 12)
-	_invite_panel.add_child(inv_vbox)
+	inv_vbox.add_theme_constant_override("separation", 14)
+	inv_content.add_child(inv_vbox)
 
 	var inv_label := Label.new()
 	inv_label.name = "InviteText"
 	inv_label.text = "Лич приглашает Вас в своё подземелье"
 	inv_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	inv_label.add_theme_font_size_override("font_size", 18)
-	inv_label.add_theme_color_override("font_color", Color("#f4f0ea"))
+	inv_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	inv_label.add_theme_font_size_override("font_size", 13)
+	inv_label.add_theme_color_override("font_color", Color("#3b1c32"))
 	inv_vbox.add_child(inv_label)
 
 	var btn_row := HBoxContainer.new()
@@ -175,6 +212,7 @@ func ensure_ui() -> void:
 	_accept_btn.text = "Принять"
 	_accept_btn.custom_minimum_size = Vector2(150.0, 38.0)
 	_accept_btn.add_theme_font_size_override("font_size", 16)
+	_style_xp_button(_accept_btn)
 	_accept_btn.pressed.connect(_on_accept_invite_pressed)
 	btn_row.add_child(_accept_btn)
 
@@ -183,6 +221,7 @@ func ensure_ui() -> void:
 	_decline_btn.text = "Отклонить"
 	_decline_btn.custom_minimum_size = Vector2(150.0, 38.0)
 	_decline_btn.add_theme_font_size_override("font_size", 16)
+	_style_xp_button(_decline_btn)
 	_decline_btn.pressed.connect(_on_decline_invite_pressed)
 	btn_row.add_child(_decline_btn)
 
@@ -198,12 +237,29 @@ func ensure_ui() -> void:
 	_position_intro_for_menu()
 
 
-func _add_menu_button(label_text: String, action_id: String, is_disabled: bool) -> void:
+func _style_xp_button(btn: Button) -> void:
+	btn.add_theme_color_override("font_color", Color("#fff4e4"))
+	btn.add_theme_color_override("font_hover_color", Color("#ffe082"))
+	btn.add_theme_color_override("font_focus_color", Color("#ffe082"))
+	btn.add_theme_color_override("font_pressed_color", Color("#f4b41b"))
+	btn.add_theme_color_override("font_disabled_color", Color("#8a7888"))
+	btn.add_theme_color_override("font_outline_color", Color("#1e121e"))
+	btn.add_theme_constant_override("outline_size", 2)
+	btn.add_theme_stylebox_override("normal", _create_xp_button_style(Color(1.0, 1.0, 1.0, 1.0)))
+	btn.add_theme_stylebox_override("hover", _create_xp_button_style(Color(1.15, 1.10, 1.22, 1.0)))
+	btn.add_theme_stylebox_override("pressed", _create_xp_button_style(Color(0.84, 0.80, 0.90, 1.0)))
+	btn.add_theme_stylebox_override("focus", _create_xp_button_style(Color(1.12, 1.08, 1.18, 1.0)))
+	btn.add_theme_stylebox_override("disabled", _create_xp_button_style(Color(0.65, 0.62, 0.68, 0.75)))
+
+
+func _add_menu_button(label_text: String, action_id: String, is_disabled: bool) -> Button:
 	var btn := Button.new()
 	btn.text = label_text
 	btn.disabled = is_disabled
 	btn.custom_minimum_size = Vector2(0.0, 38.0)
-	btn.add_theme_font_size_override("font_size", 16)
+	btn.add_theme_font_size_override("font_size", 12)
+	_style_xp_button(btn)
+	_all_menu_buttons.append(btn)
 	if not is_disabled:
 		var idx: int = _buttons.size()
 		btn.pressed.connect(func() -> void:
@@ -216,6 +272,168 @@ func _add_menu_button(label_text: String, action_id: String, is_disabled: bool) 
 		_buttons.append(btn)
 		_action_ids.append(action_id)
 	_vbox.add_child(btn)
+	return btn
+
+
+static func _get_xp_upscaled_tex(path: String, cache_is_window: bool) -> ImageTexture:
+	if cache_is_window and _xp_window_tex != null:
+		return _xp_window_tex
+	if not cache_is_window and _xp_button_tex != null:
+		return _xp_button_tex
+	if not ResourceLoader.exists(path):
+		return null
+	var src_tex: Texture2D = load(path) as Texture2D
+	if src_tex == null:
+		return null
+	var img: Image = src_tex.get_image()
+	if img == null or img.is_empty():
+		return null
+	if img.is_compressed():
+		img.decompress()
+	if img.get_format() != Image.FORMAT_RGBA8:
+		img.convert(Image.FORMAT_RGBA8)
+	img.resize(img.get_width() * XP_PIXEL_SCALE, img.get_height() * XP_PIXEL_SCALE, Image.INTERPOLATE_NEAREST)
+	var out_tex := ImageTexture.create_from_image(img)
+	if cache_is_window:
+		_xp_window_tex = out_tex
+	else:
+		_xp_button_tex = out_tex
+	return out_tex
+
+
+func _create_xp_button_style(tint: Color) -> StyleBox:
+	var tex: ImageTexture = _get_xp_upscaled_tex(XP_BUTTON_TEX_PATH, false)
+	if tex == null:
+		var fb := StyleBoxFlat.new()
+		fb.bg_color = Color("#45283c") * tint
+		return fb
+	var sb := StyleBoxTexture.new()
+	sb.texture = tex
+	var m: float = 2.0 * float(XP_PIXEL_SCALE)
+	sb.texture_margin_left = m
+	sb.texture_margin_top = m
+	sb.texture_margin_right = m
+	sb.texture_margin_bottom = m
+	sb.content_margin_left = 12.0
+	sb.content_margin_right = 12.0
+	sb.content_margin_top = 6.0
+	sb.content_margin_bottom = 6.0
+	sb.modulate_color = tint
+	return sb
+
+
+func _create_xp_window(win_name: String, title_text: String, win_pos: Vector2, win_size: Vector2, fill_color: Color = XP_FILL_COLOR) -> Dictionary:
+	var win := Control.new()
+	win.name = win_name
+	win.position = win_pos
+	win.size = win_size
+	win.mouse_filter = Control.MOUSE_FILTER_STOP
+	_root.add_child(win)
+
+	var fill := ColorRect.new()
+	fill.name = "WindowFill"
+	fill.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fill.offset_left = 9.0
+	fill.offset_right = -9.0
+	fill.offset_top = 20.0
+	fill.offset_bottom = -9.0
+	fill.color = fill_color
+	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	win.add_child(fill)
+
+	var frame := NinePatchRect.new()
+	frame.name = "WindowFrame"
+	frame.set_anchors_preset(Control.PRESET_FULL_RECT)
+	frame.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	frame.texture = _get_xp_upscaled_tex(XP_WINDOW_TEX_PATH, true)
+	frame.patch_margin_left = 4 * XP_PIXEL_SCALE
+	frame.patch_margin_top = 7 * XP_PIXEL_SCALE
+	frame.patch_margin_right = 20 * XP_PIXEL_SCALE
+	frame.patch_margin_bottom = 4 * XP_PIXEL_SCALE
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	win.add_child(frame)
+
+	var title_lbl := Label.new()
+	title_lbl.name = "TitleLabel"
+	title_lbl.text = title_text
+	title_lbl.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	title_lbl.offset_left = 12.0
+	title_lbl.offset_top = 1.0
+	title_lbl.offset_right = -64.0
+	title_lbl.offset_bottom = 22.0
+	title_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title_lbl.add_theme_font_size_override("font_size", 12)
+	title_lbl.add_theme_color_override("font_color", XP_FILL_COLOR)
+	title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	win.add_child(title_lbl)
+
+	var content := Control.new()
+	content.name = "WindowContent"
+	content.set_anchors_preset(Control.PRESET_FULL_RECT)
+	content.offset_left = 12.0
+	content.offset_right = -12.0
+	content.offset_top = 24.0
+	content.offset_bottom = -12.0
+	content.mouse_filter = Control.MOUSE_FILTER_PASS
+	win.add_child(content)
+
+	var drag_bar := Control.new()
+	drag_bar.name = "TitleDragBar"
+	drag_bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	drag_bar.offset_bottom = 24.0
+	drag_bar.mouse_filter = Control.MOUSE_FILTER_STOP
+	drag_bar.mouse_default_cursor_shape = Control.CURSOR_MOVE
+	drag_bar.gui_input.connect(_on_window_drag_input.bind(win))
+	win.add_child(drag_bar)
+
+	return {"window": win, "content": content}
+
+
+func _on_window_drag_input(event: InputEvent, win: Control) -> void:
+	if not _active or _intro_running or win == null:
+		return
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.pressed:
+				_drag_window = win
+				_drag_offset = mb.global_position - win.position
+				var other_win: Control = _hero_window if win == _menu_window else _menu_window
+				if other_win != null:
+					other_win.z_index = 4
+				win.z_index = 10
+			elif _drag_window == win:
+				_drag_window = null
+	elif event is InputEventMouseMotion and _drag_window == win:
+		var mm := event as InputEventMouseMotion
+		var vp_size: Vector2 = _get_vp_size()
+		var next_pos: Vector2 = mm.global_position - _drag_offset
+		next_pos.x = clampf(next_pos.x, 0.0, maxf(0.0, vp_size.x - win.size.x))
+		next_pos.y = clampf(next_pos.y, 0.0, maxf(0.0, vp_size.y - win.size.y))
+		win.position = next_pos
+
+
+func _has_active_run() -> bool:
+	if Engine.is_editor_hint() or not is_inside_tree():
+		return false
+	var sm: Node = get_node_or_null("/root/SaveManager")
+	return sm != null and sm.has_method("has_active_run") and bool(sm.has_active_run())
+
+
+func _refresh_continue_visibility() -> void:
+	if _continue_button == null:
+		return
+	var can_continue: bool = _has_active_run()
+	_continue_button.visible = can_continue
+	_continue_button.disabled = not can_continue
+
+
+func _selectable_indices() -> Array[int]:
+	var out: Array[int] = []
+	for i: int in range(_buttons.size()):
+		if _buttons[i].visible and not _buttons[i].disabled:
+			out.append(i)
+	return out
 
 
 func _on_root_resized() -> void:
@@ -224,10 +442,25 @@ func _on_root_resized() -> void:
 
 
 func _position_intro_for_menu() -> void:
-	if _intro_sprite == null:
+	if _menu_window == null or _hero_window == null:
 		return
 	var vp_size: Vector2 = _get_vp_size()
-	_intro_sprite.position = Vector2(vp_size.x * 0.70, vp_size.y * 0.50) - _intro_sprite.size * 0.5
+	var is_px: bool = CBUiFonts.is_pixel_font_enabled()
+	var menu_w: float = clampf(vp_size.x * 0.34, 410.0, 470.0) if is_px else clampf(vp_size.x * 0.27, 320.0, 360.0)
+	var menu_h: float = clampf(vp_size.y * 0.70, 460.0, 520.0) if is_px else clampf(vp_size.y * 0.66, 430.0, 470.0)
+	var menu_win_size := Vector2(menu_w, menu_h)
+	var menu_win_pos := Vector2(maxf(20.0, vp_size.x * 0.045), maxf(20.0, (vp_size.y - menu_h) * 0.5))
+	_menu_window.size = menu_win_size
+	_menu_window.position = menu_win_pos
+
+	var max_hero_w: float = maxf(360.0, vp_size.x - (menu_win_pos.x + menu_w + 48.0))
+	var hero_w: float = minf(max_hero_w, clampf(vp_size.x * 0.54, 480.0, 680.0))
+	var hero_h: float = clampf(vp_size.y * 0.86, 460.0, 620.0)
+	var hero_win_size := Vector2(hero_w, hero_h)
+	var hero_x: float = menu_win_pos.x + menu_w + maxf(28.0, (max_hero_w - hero_w) * 0.5)
+	var hero_win_pos := Vector2(hero_x, maxf(18.0, (vp_size.y - hero_h) * 0.5))
+	_hero_window.size = hero_win_size
+	_hero_window.position = hero_win_pos
 
 
 func _get_vp_size() -> Vector2:
@@ -244,27 +477,31 @@ func show_menu() -> void:
 	_active = true
 	_intro_running = false
 	_choice_locked = false
-	_selected_idx = 0
+	_refresh_continue_visibility()
+	var visible_indices: Array[int] = _selectable_indices()
+	_selected_idx = visible_indices[0] if not visible_indices.is_empty() else 0
 	_root.visible = true
 	_root.modulate.a = 1.0
 
-	if _menu_panel != null:
-		_menu_panel.anchor_left = 0.08
-		_menu_panel.anchor_right = 0.40
-		_menu_panel.anchor_top = 0.18
-		_menu_panel.anchor_bottom = 0.84
-		_menu_panel.offset_left = 0.0
-		_menu_panel.offset_right = 0.0
-		_menu_panel.offset_top = 0.0
-		_menu_panel.offset_bottom = 0.0
-		_menu_panel.modulate.a = 1.0
-		_menu_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	if _menu_window != null:
+		_menu_window.visible = true
+		_menu_window.modulate.a = 1.0
+		_menu_window.z_index = 10
+		_menu_window.mouse_filter = Control.MOUSE_FILTER_STOP
+	if _hero_window != null:
+		_hero_window.visible = true
+		_hero_window.modulate.a = 1.0
+		_hero_window.z_index = 4
+		_hero_window.mouse_filter = Control.MOUSE_FILTER_STOP
+	_drag_window = null
+	_top_window_z = 10
+	_apply_font_layout()
+	_position_intro_for_menu()
 
 	if _intro_sprite != null:
 		_intro_sprite.visible = true
 		_intro_sprite.modulate = Color.WHITE
 		_intro_sprite.reset_to_menu()
-		_position_intro_for_menu()
 
 	if _invite_panel != null:
 		_invite_panel.visible = false
@@ -300,28 +537,44 @@ func _on_hide_fade_done() -> void:
 
 
 func navigate(delta: int) -> void:
-	if not _active or _intro_running or _buttons.is_empty():
+	if not _active or _intro_running:
 		return
-	_selected_idx = posmod(_selected_idx + delta, _buttons.size())
+	var indices: Array[int] = _selectable_indices()
+	if indices.is_empty():
+		return
+	var pos: int = indices.find(_selected_idx)
+	if pos == -1:
+		pos = 0
+	else:
+		pos = posmod(pos + delta, indices.size())
+	_selected_idx = indices[pos]
 	_refresh_selection()
 
 
 func confirm_selected() -> void:
 	if not _active or _intro_running or _buttons.is_empty():
 		return
+	var indices: Array[int] = _selectable_indices()
+	if indices.is_empty():
+		return
+	if not indices.has(_selected_idx):
+		_selected_idx = indices[0]
+		_refresh_selection()
 	_trigger_action(_action_ids[_selected_idx])
 
 
 func _refresh_selection() -> void:
 	for i: int in range(_buttons.size()):
 		var b: Button = _buttons[i]
-		b.modulate = Color("#f4b41b") if i == _selected_idx else Color("#cfc6b8")
+		b.modulate = Color(1.08, 1.04, 0.94, 1.0) if i == _selected_idx else Color(0.88, 0.86, 0.92, 1.0)
 
 
 func _trigger_action(action_id: String) -> void:
 	if not _active or _intro_running:
 		return
 	match action_id:
+		"CONTINUE":
+			continue_run_requested.emit()
 		"STORY":
 			if not is_inside_tree() or DisplayServer.get_name() == "headless":
 				start_story_requested.emit()
@@ -334,29 +587,56 @@ func _trigger_action(action_id: String) -> void:
 			for i: int in range(_action_ids.size()):
 				if _action_ids[i] == "TOGGLE_FONT" and i < _buttons.size():
 					_buttons[i].text = CBUiFonts.get_menu_toggle_label()
+			_apply_font_layout()
+			_position_intro_for_menu()
 		"QUIT":
 			quit_requested.emit()
+
+
+func _apply_font_layout() -> void:
+	var is_px: bool = CBUiFonts.is_pixel_font_enabled()
+	if _title_lbl != null:
+		_title_lbl.add_theme_font_size_override("font_size", 16 if is_px else 22)
+	if _sub_lbl != null:
+		_sub_lbl.add_theme_font_size_override("font_size", 10 if is_px else 13)
+	if _hint_lbl != null:
+		_hint_lbl.add_theme_font_size_override("font_size", 9 if is_px else 12)
+	for b: Button in _all_menu_buttons:
+		if b != null and is_instance_valid(b):
+			b.add_theme_font_size_override("font_size", 12 if is_px else 16)
+	if _invite_panel != null:
+		var vp_size: Vector2 = _get_vp_size()
+		var inv_w: float = minf(660.0, vp_size.x * 0.56) if is_px else minf(560.0, vp_size.x * 0.46)
+		_invite_panel.offset_left = -inv_w * 0.5
+		_invite_panel.offset_right = inv_w * 0.5
+		var inv_txt: Label = _invite_panel.find_child("InviteText", true, false) as Label
+		if inv_txt != null:
+			inv_txt.add_theme_font_size_override("font_size", 13 if is_px else 18)
 
 
 func _start_intro_cutscene() -> void:
 	_intro_running = true
 	_active = false
 	_choice_locked = false
-	if _menu_panel != null:
-		_menu_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_drag_window = null
+	if _menu_window != null:
+		_menu_window.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_menu_window.z_index = 4
+	if _hero_window != null:
+		_hero_window.z_index = 15
 
 	var vp_size: Vector2 = _get_vp_size()
-	var center_pos: Vector2 = vp_size * 0.5 - _intro_sprite.size * 0.5
-	var menu_exit_x: float = -_menu_panel.size.x - 60.0 if _menu_panel != null else -460.0
+	var menu_exit_x: float = -_menu_window.size.x - 60.0 if _menu_window != null else -460.0
 
 	if _intro_tween != null and is_instance_valid(_intro_tween):
 		_intro_tween.kill()
 	_intro_tween = create_tween().set_parallel(true)
-	if _menu_panel != null:
-		_intro_tween.tween_property(_menu_panel, "position:x", menu_exit_x, 0.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
-		_intro_tween.tween_property(_menu_panel, "modulate:a", 0.0, 0.6)
-	if _intro_sprite != null:
-		_intro_tween.tween_property(_intro_sprite, "position", center_pos, 0.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	if _menu_window != null:
+		_intro_tween.tween_property(_menu_window, "position:x", menu_exit_x, 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+		_intro_tween.tween_property(_menu_window, "modulate:a", 0.0, 0.45)
+	if _hero_window != null:
+		_intro_tween.tween_property(_hero_window, "position", Vector2.ZERO, 0.60).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+		_intro_tween.tween_property(_hero_window, "size", vp_size, 0.60).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 	_intro_tween.chain().tween_callback(Callable(self, "_on_intro_centered"))
 
 

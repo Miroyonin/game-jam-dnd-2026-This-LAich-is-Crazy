@@ -136,7 +136,7 @@ static func build_dungeon_drop_intro(arena_center_cell: Vector2i = Vector2i.ZERO
 	})
 	beats.append({
 		"lich": {
-			"slot": "CLOSE_FRONT",
+			"keep_slot": true,
 			"emotion": "angry",
 			"hand_mode": "LOOM_CLAWS",
 			"left_hand": "deformation",
@@ -192,7 +192,7 @@ static func build_boss_intro(arena_center_cell: Vector2i = Vector2i.ZERO) -> Arr
 	})
 	beats.append({
 		"lich": {
-			"slot": "CLOSE_FRONT",
+			"keep_slot": true,
 			"emotion": "angry",
 			"hand_mode": "SLAM_POSE",
 			"left_hand": "smash",

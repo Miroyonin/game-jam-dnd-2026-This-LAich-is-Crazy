@@ -25,9 +25,11 @@ var _stage_director: CBStageDirector = null
 var _cutscene_director: CBCutsceneDirector = null
 var _boss_intro_shown: bool = false
 var _main_menu_ui: CBMainMenuUi = null
+var _pause_menu_ui: CBPauseMenuUi = null
 var _flip_transition: CBFlipTransition = null
 
 var _is_transitioning: bool = false
+var _is_paused: bool = false
 var _pending_collapse_outro: bool = false
 var _last_table_hover_world: Vector3 = Vector3(0.0, 1.2, 0.0)
 var _camera_anchor: Vector2 = Vector2.ZERO
@@ -148,6 +150,13 @@ func _ready() -> void:
 		_stage_director.sequence_finished.connect(_on_director_sequence_finished)
 	if not _input_gateway.contracts_peek_changed.is_connected(_on_contracts_peek_changed):
 		_input_gateway.contracts_peek_changed.connect(_on_contracts_peek_changed)
+	if not _input_gateway.pause_toggle_requested.is_connected(_on_pause_toggle_requested):
+		_input_gateway.pause_toggle_requested.connect(_on_pause_toggle_requested)
+	if _pause_menu_ui != null:
+		if not _pause_menu_ui.resume_requested.is_connected(_on_pause_resume_requested):
+			_pause_menu_ui.resume_requested.connect(_on_pause_resume_requested)
+		if not _pause_menu_ui.main_menu_requested.is_connected(_on_pause_main_menu_requested):
+			_pause_menu_ui.main_menu_requested.connect(_on_pause_main_menu_requested)
 	if not _input_gateway.table_nav_requested.is_connected(_on_table_nav):
 		_input_gateway.table_nav_requested.connect(_on_table_nav)
 	if not _input_gateway.table_select_index_requested.is_connected(_on_table_select_index):
@@ -166,6 +175,12 @@ func _ready() -> void:
 		_contract_table_ui.look_up_requested.connect(_on_table_look_up_requested)
 	if not _contract_table_ui.lich_poked.is_connected(_on_table_lich_poked):
 		_contract_table_ui.lich_poked.connect(_on_table_lich_poked)
+	if not _contract_table_ui.sacrifice_preview_changed.is_connected(_minimal_hud.set_sacrifice_preview_cost):
+		_contract_table_ui.sacrifice_preview_changed.connect(_minimal_hud.set_sacrifice_preview_cost)
+	if not _contract_table_ui.sacrifice_signing_started.is_connected(_minimal_hud.start_sacrifice_signing):
+		_contract_table_ui.sacrifice_signing_started.connect(_minimal_hud.start_sacrifice_signing)
+	if not _contract_table_ui.sacrifice_signing_cancelled.is_connected(_minimal_hud.cancel_sacrifice_signing):
+		_contract_table_ui.sacrifice_signing_cancelled.connect(_minimal_hud.cancel_sacrifice_signing)
 	if not _contract_table_ui.outro_snap_requested.is_connected(_on_table_outro_snap_requested):
 		_contract_table_ui.outro_snap_requested.connect(_on_table_outro_snap_requested)
 	if _contract_table_ui != null:
@@ -285,6 +300,12 @@ func _resolve_children() -> void:
 		_main_menu_ui = CBMainMenuUi.new()
 		_main_menu_ui.name = "MainMenuUi"
 		add_child(_main_menu_ui)
+
+	_pause_menu_ui = get_node_or_null("PauseMenuUi") as CBPauseMenuUi
+	if _pause_menu_ui == null:
+		_pause_menu_ui = CBPauseMenuUi.new()
+		_pause_menu_ui.name = "PauseMenuUi"
+		add_child(_pause_menu_ui)
 
 	_flip_transition = get_node_or_null("FlipTransition") as CBFlipTransition
 	if _flip_transition == null:
@@ -423,6 +444,8 @@ func _on_move_requested(dir: Vector2i) -> void:
 	_arena_view.sync_after_turn(sequencer.state, events)
 	_sfx_player.play_turn_events(events)
 	_sync_lightning_hum()
+	if sequencer.state.stage != CBTypes.Stage.CONTRACT_TABLE and _minimal_hud != null:
+		_minimal_hud.set_sacrifice_preview_cost(0)
 	_minimal_hud.sync_state(sequencer.state, sequencer.get_current_biome_display_name())
 	_minimal_hud.sync_mind_state(sequencer.state)
 	_sync_lightning_hum()
@@ -736,6 +759,8 @@ func _on_interactive_contract_torn() -> void:
 			_show_narrative_phase_intro(ev)
 	_lich_presence.set_orbit_contracts(sequencer.state.rules.signed_contracts)
 	_arena_view.rebuild_from_state(sequencer.state, false)
+	if sequencer.state.stage != CBTypes.Stage.CONTRACT_TABLE and _minimal_hud != null:
+		_minimal_hud.set_sacrifice_preview_cost(0)
 	_minimal_hud.sync_state(sequencer.state, sequencer.get_current_biome_display_name())
 	_minimal_hud.sync_mind_state(sequencer.state)
 	_sync_lightning_hum()
@@ -769,6 +794,8 @@ func _rebuild_all(cascade_in: bool) -> void:
 		_lich_presence.set_orbit_contracts(sequencer.state.rules.signed_contracts)
 	else:
 		_lich_presence.set_orbit_contracts([])
+	if sequencer.state.stage != CBTypes.Stage.CONTRACT_TABLE and _minimal_hud != null:
+		_minimal_hud.set_sacrifice_preview_cost(0)
 	_minimal_hud.sync_state(sequencer.state, sequencer.get_current_biome_display_name())
 	_minimal_hud.sync_mind_state(sequencer.state)
 	_sync_lightning_hum()
@@ -935,6 +962,8 @@ func _on_debug_complete_beacons() -> void:
 			CBTypes.TurnEvent.new(CBTypes.EventType.PORTAL_OPENED, portal_pos, portal_pos)
 		])
 		_sfx_player.play_file("sfx_portal_open.wav")
+		if sequencer.state.stage != CBTypes.Stage.CONTRACT_TABLE and _minimal_hud != null:
+			_minimal_hud.set_sacrifice_preview_cost(0)
 		_minimal_hud.sync_state(sequencer.state, sequencer.get_current_biome_display_name())
 
 
@@ -1360,6 +1389,7 @@ func _on_menu_quit() -> void:
 
 
 func return_to_main_menu() -> void:
+	_set_paused(false)
 	_is_transitioning = true
 	_input_gateway.external_blocked = true
 	_input_gateway.clear_buffer()
@@ -1570,7 +1600,50 @@ func _sweep_into_active_scenario() -> void:
 
 
 func _on_contracts_peek_changed(is_visible: bool) -> void:
+	if _is_paused:
+		return
 	_minimal_hud.set_contracts_peek_visible(is_visible)
+
+
+func _on_pause_toggle_requested() -> void:
+	_set_paused(not _is_paused)
+
+
+func _on_pause_resume_requested() -> void:
+	_set_paused(false)
+
+
+func _on_pause_main_menu_requested() -> void:
+	return_to_main_menu()
+
+
+func _set_paused(paused: bool) -> void:
+	if paused:
+		if _is_transitioning or _is_paused:
+			return
+		if sequencer != null and sequencer.state != null and sequencer.state.stage == CBTypes.Stage.MAIN_MENU:
+			return
+		if _minimal_hud != null:
+			_minimal_hud.set_contracts_peek_visible(false)
+		_is_paused = true
+		if _input_gateway != null:
+			_input_gateway.external_blocked = true
+			_input_gateway.clear_buffer()
+		if _pause_menu_ui != null:
+			_pause_menu_ui.show_pause()
+		if is_inside_tree() and get_tree() != null:
+			get_tree().paused = true
+	else:
+		if not _is_paused and (_pause_menu_ui == null or not _pause_menu_ui.is_pause_open()):
+			return
+		_is_paused = false
+		if _pause_menu_ui != null:
+			_pause_menu_ui.hide_pause()
+		if is_inside_tree() and get_tree() != null:
+			get_tree().paused = false
+		if _input_gateway != null:
+			_input_gateway.external_blocked = false
+			_input_gateway.clear_buffer()
 
 
 func _on_table_nav(delta: int) -> void:
@@ -1635,6 +1708,8 @@ func _on_table_card_selected(card_index: int) -> void:
 	if signed != null and not signed.lich_sign_taunt.is_empty():
 		_lich_presence.show_speech(signed.lich_sign_taunt)
 	_sfx_player.play_file("sfx_counterplay.wav")
+	if sequencer.state.stage != CBTypes.Stage.CONTRACT_TABLE and _minimal_hud != null:
+		_minimal_hud.set_sacrifice_preview_cost(0)
 	_minimal_hud.sync_state(sequencer.state, sequencer.get_current_biome_display_name())
 	_minimal_hud.sync_mind_state(sequencer.state)
 	_sync_lightning_hum()
@@ -1865,6 +1940,8 @@ func _on_table_outro_snap_requested(card_index: int, exit_profile: Dictionary) -
 						_arena_view.visible = true
 					if _lich_presence != null:
 						_lich_presence.visible = true
+					if sequencer.state.stage != CBTypes.Stage.CONTRACT_TABLE and _minimal_hud != null:
+						_minimal_hud.set_sacrifice_preview_cost(0)
 					_minimal_hud.sync_state(sequencer.state, sequencer.get_current_biome_display_name())
 					_minimal_hud.sync_mind_state(sequencer.state)
 					_rebuild_all(false)
@@ -1908,6 +1985,8 @@ func _on_table_outro_snap_requested(card_index: int, exit_profile: Dictionary) -
 		if was_ending:
 			_start_ending_epilogue(ending_holder[0])
 		else:
+			if sequencer.state.stage != CBTypes.Stage.CONTRACT_TABLE and _minimal_hud != null:
+				_minimal_hud.set_sacrifice_preview_cost(0)
 			_minimal_hud.sync_state(sequencer.state, sequencer.get_current_biome_display_name())
 			_minimal_hud.sync_mind_state(sequencer.state)
 			_rebuild_all(false)

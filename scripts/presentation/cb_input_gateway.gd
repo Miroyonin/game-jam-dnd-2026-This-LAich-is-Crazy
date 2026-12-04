@@ -32,6 +32,7 @@ signal table_confirm_requested()
 signal table_look_up_requested(looking_up: bool)
 signal cutscene_confirm_requested()
 signal cutscene_skip_hold_changed(held: bool)
+signal pause_toggle_requested()
 signal menu_nav_requested(delta: int)
 signal menu_confirm_requested()
 signal reload_dialogues_requested()
@@ -69,6 +70,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if key_event.physical_keycode == KEY_ESCAPE and not key_event.is_echo():
 		if input_mode == InputMode.CUTSCENE:
 			cutscene_skip_hold_changed.emit(key_event.is_pressed())
+		elif key_event.is_pressed() and input_mode != InputMode.MENU:
+			pause_toggle_requested.emit()
 		return
 	if not key_event.is_pressed() or key_event.is_echo():
 		return
