@@ -45,7 +45,7 @@ const EVENT_SPECS: Dictionary = {
 	CBTypes.EventType.BOSS_ARENA_MORPHED: {"file": "sfx_sweep.wav", "db": -1.0, "jitter": false, "prio": 3},
 	CBTypes.EventType.BOSS_VICTORY: {"file": "sfx_portal_open.wav", "db": 1.0, "jitter": false, "prio": 4},
 	CBTypes.EventType.RICOCHET_SPAWNED: {"file": "sfx_telegraph.wav", "db": -1.0, "jitter": false, "prio": 2},
-	CBTypes.EventType.RICOCHET_JUMPED: {"file": "sfx_swap.wav", "db": -1.0, "jitter": false, "prio": 2},
+	CBTypes.EventType.RICOCHET_JUMPED: {"file": "sfx_lightning_jump.wav", "db": -0.5, "jitter": true, "prio": 2},
 	CBTypes.EventType.RICOCHET_HIT_ENEMY: {"file": "sfx_enemy_hit.wav", "db": 0.0, "jitter": false, "prio": 3},
 	CBTypes.EventType.INCUBATOR_SPAWNED: {"file": "sfx_summon.wav", "db": -1.0, "jitter": false, "prio": 2},
 	CBTypes.EventType.INCUBATOR_HATCHED: {"file": "sfx_summon.wav", "db": 0.0, "jitter": false, "prio": 2},
@@ -71,12 +71,19 @@ const REQUIRED_FILES: Array[String] = [
 	"sfx_lich_voice_b.wav",
 	"sfx_hand_slam.wav",
 	"sfx_paper_tear.wav",
+	"sfx_lightning_jump.wav",
+	"sfx_lightning_hum.wav",
+	"sfx_lightning_hit.wav",
+	"mouse_click_on.wav",
+	"mouse_click_off.wav",
 ]
 
 var _pool: Array[AudioStreamPlayer] = []
 var _streams: Dictionary = {}
 var _pool_cursor: int = 0
 var _rng := RandomNumberGenerator.new()
+var _lightning_hum_player: AudioStreamPlayer = null
+var _lightning_hum_active: bool = false
 
 
 func _ready() -> void:
@@ -98,6 +105,36 @@ func ensure_initialized() -> void:
 			var stream: AudioStream = _load_wav(SFX_DIR + filename)
 			if stream != null:
 				_streams[filename] = stream
+
+	if _lightning_hum_player == null:
+		_lightning_hum_player = AudioStreamPlayer.new()
+		_lightning_hum_player.name = "LightningHumPlayer"
+		_lightning_hum_player.bus = &"SFX"
+		_lightning_hum_player.volume_db = -14.0
+		var hum_stream: AudioStream = _streams.get("sfx_lightning_hum.wav", null) as AudioStream
+		if hum_stream is AudioStreamWAV:
+			var hum_wav: AudioStreamWAV = hum_stream as AudioStreamWAV
+			hum_wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			hum_wav.loop_begin = 0
+			if hum_wav.loop_end <= 0:
+				hum_wav.loop_end = maxi(1, int(hum_wav.get_length() * float(hum_wav.mix_rate)))
+		_lightning_hum_player.stream = hum_stream
+		add_child(_lightning_hum_player)
+
+
+func set_lightning_hum_active(active: bool) -> void:
+	ensure_initialized()
+	if _lightning_hum_active == active:
+		return
+	_lightning_hum_active = active
+	if _lightning_hum_player == null or not _lightning_hum_player.is_inside_tree():
+		return
+	if active:
+		if not _lightning_hum_player.playing and _lightning_hum_player.stream != null:
+			_lightning_hum_player.play()
+	else:
+		if _lightning_hum_player.playing:
+			_lightning_hum_player.stop()
 
 
 func verify_all_streams_loaded() -> bool:
@@ -122,6 +159,8 @@ func play_turn_events(events: Array[CBTypes.TurnEvent]) -> void:
 		if not EVENT_SPECS.has(ev.type):
 			continue
 		var spec: Dictionary = EVENT_SPECS[ev.type] as Dictionary
+		if ev.type == CBTypes.EventType.PLAYER_DAMAGED and String(ev.extra.get("source", "")) == "ricochet":
+			spec = {"file": "sfx_lightning_hit.wav", "db": 1.0, "jitter": false, "prio": 4}
 		var filename: String = String(spec["file"])
 		var prio: int = int(spec["prio"])
 		if prio >= 3:

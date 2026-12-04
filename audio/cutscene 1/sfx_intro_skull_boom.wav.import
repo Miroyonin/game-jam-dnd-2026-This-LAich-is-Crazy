@@ -1,0 +1,24 @@
+[remap]
+
+importer="wav"
+type="AudioStreamWAV"
+uid="uid://bktnoy248dlf4"
+path="res://.godot/imported/sfx_intro_skull_boom.wav-f13a5bb16676e0be0acd44bcd0287b0b.sample"
+
+[deps]
+
+source_file="res://audio/cutscene 1/sfx_intro_skull_boom.wav"
+dest_files=["res://.godot/imported/sfx_intro_skull_boom.wav-f13a5bb16676e0be0acd44bcd0287b0b.sample"]
+
+[params]
+
+force/8_bit=false
+force/mono=false
+force/max_rate=false
+force/max_rate_hz=44100
+edit/trim=false
+edit/normalize=false
+edit/loop_mode=0
+edit/loop_begin=0
+edit/loop_end=-1
+compress/mode=2

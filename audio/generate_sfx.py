@@ -406,6 +406,122 @@ def gen_paper_tear() -> list[int]:
     return finalize(out, fade_in_ms=2.0, fade_out_ms=12.0, target_peak=0.82)
 
 
+def gen_lightning_jump() -> list[int]:
+    """sfx_lightning_jump (~135 ms): crisp noise-based electric arc when Ricochet jumps."""
+    dur = 0.135
+    n = int(SAMPLE_RATE * dur)
+    noise_hi = LfsrNoise(0x7E13)
+    noise_lo = LfsrNoise(0x2B49)
+    out: list[float] = []
+    for i in range(n):
+        u = i / max(1, n - 1)
+        flicker = 0.65 + 0.35 * math.sin(u * 28.0 * math.pi)
+        snap = noise_hi.sample(lerp(13500.0, 5200.0, u)) * exp_env(u, 4.2) * flicker * 0.72
+        body = noise_lo.sample(lerp(3600.0, 1100.0, u)) * exp_env(u, 2.8) * 0.36
+        out.append(snap + body)
+    return finalize(out, fade_in_ms=1.5, fade_out_ms=14.0, target_peak=0.78)
+
+
+def gen_lightning_hum() -> list[int]:
+    """sfx_lightning_hum (~900 ms): subtle electric tension noise when hero is in lightning threat zone."""
+    dur = 0.900
+    n = int(SAMPLE_RATE * dur)
+    noise_static = LfsrNoise(0x4F21)
+    noise_crackle = LfsrNoise(0x9A07)
+    phase = 0.0
+    out: list[float] = []
+    for i in range(n):
+        u = i / max(1, n - 1)
+        phase += 110.0 / SAMPLE_RATE
+        buzz = (math.sin(phase * 2.0 * math.pi) * 0.18 + math.sin(phase * 4.0 * math.pi) * 0.10)
+        static = noise_static.sample(6200.0) * 0.24
+        spark_gate = 1.0 if (math.sin(u * 19.0 * math.pi) > 0.86) else 0.0
+        crackle = noise_crackle.sample(12000.0) * spark_gate * 0.38
+        out.append(buzz + static + crackle)
+    return finalize(out, fade_in_ms=35.0, fade_out_ms=35.0, target_peak=0.45)
+
+
+def gen_lightning_hit() -> list[int]:
+    """sfx_lightning_hit (~260 ms): heavy noise-based electric strike on hero."""
+    dur = 0.260
+    n = int(SAMPLE_RATE * dur)
+    noise_crack = LfsrNoise(0x6D35)
+    noise_thunder = LfsrNoise(0x1C77)
+    phase = 0.0
+    out: list[float] = []
+    for i in range(n):
+        u = i / max(1, n - 1)
+        freq = lerp(190.0, 44.0, u ** 0.65)
+        phase += freq / SAMPLE_RATE
+        crack = noise_crack.sample(lerp(15000.0, 3200.0, u)) * exp_env(u, 5.2) * 0.78
+        rumble = noise_thunder.sample(lerp(1800.0, 360.0, u)) * exp_env(u, 2.2) * 0.48
+        sub = triangle_4bit(phase) * exp_env(u, 3.0) * 0.42
+        out.append(crack + rumble + sub)
+    return finalize(out, fade_in_ms=1.5, fade_out_ms=22.0, target_peak=0.88)
+
+
+def gen_card_pick() -> list[int]:
+    """sfx_card_pick (~95 ms): soft muted parchment lift & settle."""
+    dur = 0.095
+    n = int(SAMPLE_RATE * dur)
+    noise = LfsrNoise(0x219B)
+    phase = 0.0
+    out: list[float] = []
+    for i in range(n):
+        u = i / max(1, n - 1)
+        phase += lerp(140.0, 82.0, u) / SAMPLE_RATE
+        rustle = noise.sample(lerp(1600.0, 620.0, u)) * exp_env(u, 4.5) * 0.42
+        thump = triangle_4bit(phase) * exp_env(u, 6.0) * 0.35
+        out.append(rustle + thump)
+    return finalize(out, fade_in_ms=2.5, fade_out_ms=14.0, target_peak=0.58)
+
+
+def gen_look_up() -> list[int]:
+    """sfx_look_up (~140 ms): quiet muted cloth/air shift when looking up at the Lich."""
+    dur = 0.140
+    n = int(SAMPLE_RATE * dur)
+    noise = LfsrNoise(0x52C3)
+    out: list[float] = []
+    for i in range(n):
+        u = i / max(1, n - 1)
+        env = math.sin(u * math.pi) * exp_env(u, 1.2)
+        whoosh = noise.sample(lerp(420.0, 980.0, u)) * env * 0.55
+        out.append(whoosh)
+    return finalize(out, fade_in_ms=8.0, fade_out_ms=20.0, target_peak=0.42)
+
+
+def gen_lich_poke() -> list[int]:
+    """sfx_lich_poke (~75 ms): dry muted bony tap when poking the Lich."""
+    dur = 0.075
+    n = int(SAMPLE_RATE * dur)
+    noise = LfsrNoise(0x7A41)
+    phase = 0.0
+    out: list[float] = []
+    for i in range(n):
+        u = i / max(1, n - 1)
+        phase += lerp(290.0, 125.0, u ** 0.7) / SAMPLE_RATE
+        knock = triangle_4bit(phase) * exp_env(u, 7.5) * 0.65
+        click = noise.sample(lerp(1900.0, 700.0, u)) * exp_env(u, 9.0) * 0.35
+        out.append(knock + click)
+    return finalize(out, fade_in_ms=1.5, fade_out_ms=12.0, target_peak=0.62)
+
+
+def gen_blood_seal() -> list[int]:
+    """sfx_blood_seal (~150 ms): low muted wax/blood seal thump."""
+    dur = 0.150
+    n = int(SAMPLE_RATE * dur)
+    noise = LfsrNoise(0x3B8D)
+    phase = 0.0
+    out: list[float] = []
+    for i in range(n):
+        u = i / max(1, n - 1)
+        phase += lerp(112.0, 52.0, u ** 0.8) / SAMPLE_RATE
+        sub = triangle_4bit(phase) * exp_env(u, 3.6) * 0.68
+        squelch = noise.sample(lerp(950.0, 320.0, u)) * exp_env(u, 5.2) * 0.36
+        out.append(sub + squelch)
+    return finalize(out, fade_in_ms=3.0, fade_out_ms=18.0, target_peak=0.66)
+
+
 RECIPES = {
     "sfx_step.wav": gen_step,
     "sfx_bump.wav": gen_bump,
@@ -425,6 +541,13 @@ RECIPES = {
     "sfx_lich_voice_b.wav": gen_lich_voice_b,
     "sfx_hand_slam.wav": gen_hand_slam,
     "sfx_paper_tear.wav": gen_paper_tear,
+    "sfx_lightning_jump.wav": gen_lightning_jump,
+    "sfx_lightning_hum.wav": gen_lightning_hum,
+    "sfx_lightning_hit.wav": gen_lightning_hit,
+    "sfx_card_pick.wav": gen_card_pick,
+    "sfx_look_up.wav": gen_look_up,
+    "sfx_lich_poke.wav": gen_lich_poke,
+    "sfx_blood_seal.wav": gen_blood_seal,
 }
 
 

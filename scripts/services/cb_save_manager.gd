@@ -178,7 +178,7 @@ func _default_settings() -> Dictionary:
 	return {
 		"schema_version": SCHEMA_VERSION,
 		"locale": "ru",
-		"fullscreen": false,
+		"fullscreen": int(ProjectSettings.get_setting("display/window/size/mode", 0)) >= 3,
 		"crt_enabled": true,
 		"pixel_size": 2,
 		"use_pixel_font": true,

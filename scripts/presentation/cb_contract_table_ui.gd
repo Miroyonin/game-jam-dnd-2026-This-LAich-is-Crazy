@@ -170,6 +170,9 @@ var _feather_target_pos: Vector2 = Vector2.ZERO
 var _feather_current_pos: Vector2 = Vector2.ZERO
 var _signing_title_label: Label = null
 var _signing_hint_label: Label = null
+var _table_sfx_player: AudioStreamPlayer = null
+var _quill_player: AudioStreamPlayer = null
+var _table_sfx_cache: Dictionary = {}
 
 # Isolated 3D SubViewport for the Table & LichGazeRig3D
 var _viewport_container: SubViewportContainer = null
@@ -278,6 +281,9 @@ func _process(delta: float) -> void:
 		var inertia_rot: float = clampf((_feather_target_pos.x - _feather_current_pos.x) * 0.22 + vel.x * 0.006, -16.0, 16.0)
 		_feather_cursor.position = _feather_current_pos - FEATHER_HOTSPOT_PX * FEATHER_PIXEL_SCALE
 		_feather_cursor.rotation_degrees = base_rot + inertia_rot
+		_update_quill_sfx(_signing_drawing, vel.length())
+	else:
+		_update_quill_sfx(false, 0.0)
 	if _hand_rig == null:
 		return
 	_hand_anim_time += delta
@@ -1478,6 +1484,7 @@ func _begin_lich_outro(signed_idx: int) -> void:
 
 func _emit_outro_snap(signed_idx: int, profile: Dictionary, force_card: bool) -> void:
 	var has_listeners: bool = not get_signal_connection_list("outro_snap_requested").is_empty()
+	_play_table_sfx("sfx_lich_snap.wav", -1.0)
 	outro_snap_requested.emit(signed_idx, profile)
 	if force_card or not has_listeners:
 		card_selected.emit(signed_idx)
@@ -1558,6 +1565,7 @@ func trigger_poke() -> int:
 	if not _active or not _is_looking_up:
 		return _poke_count
 	_poke_count += 1
+	_play_table_sfx("sfx_lich_poke.wav", -4.0)
 	lich_poked.emit(_poke_count)
 	return _poke_count
 
@@ -1814,6 +1822,7 @@ func _emit_hover_for(idx: int) -> void:
 		return
 	var rect: Rect2 = p.get_global_rect()
 	var center: Vector2 = rect.position + rect.size * 0.5
+	_play_table_sfx("sfx_card_hover.wav", -10.0, true)
 	card_hovered.emit(center, idx)
 
 
@@ -1874,6 +1883,7 @@ func _on_card_gui_input(event: InputEvent, idx: int) -> void:
 
 func _on_look_up_zone_entered() -> void:
 	if _active and not _is_looking_up and not is_signing():
+		_play_table_sfx("sfx_look_up.wav", -10.0)
 		look_up_requested.emit(true)
 
 
@@ -2027,6 +2037,7 @@ func _begin_signing(idx: int) -> void:
 		return
 
 	_signing_active = true
+	_play_table_sfx("sfx_card_pick.wav", -6.0)
 	_signing_burning = false
 	_set_table_phase(TablePhase.SIGNING)
 	_signing_card_idx = idx
@@ -2343,6 +2354,10 @@ func _complete_signing() -> void:
 	if _signing_burning:
 		return
 	_signing_burning = true
+	_update_quill_sfx(false, 0.0)
+	if _signing_is_blood:
+		_play_table_sfx("sfx_blood_seal.wav", -4.0)
+	_play_table_sfx("sfx_contract_burn.wav", -5.0)
 	_signing_drawing = false
 	_set_mouse_hidden(false)
 
@@ -2509,6 +2524,7 @@ func _spawn_contract_particles(card: PanelContainer, cls_col: Color) -> void:
 
 
 func _cleanup_signing_state(keep_dim: bool = false) -> void:
+	_update_quill_sfx(false, 0.0)
 	_set_mouse_hidden(false)
 	_signing_active = false
 	_signing_burning = false
@@ -2548,3 +2564,71 @@ func _cleanup_signing_state(keep_dim: bool = false) -> void:
 		_cursor_dot.visible = false
 	if _hand_rig != null:
 		_hand_rig.visible = true
+
+
+func _ensure_table_sfx() -> void:
+	if _table_sfx_player != null:
+		return
+	_table_sfx_player = AudioStreamPlayer.new()
+	_table_sfx_player.name = "TableSfxPlayer"
+	_table_sfx_player.bus = &"SFX"
+	add_child(_table_sfx_player)
+
+	_quill_player = AudioStreamPlayer.new()
+	_quill_player.name = "QuillScratchPlayer"
+	_quill_player.bus = &"SFX"
+	_quill_player.volume_db = -10.0
+	var q_stream: AudioStream = _load_table_wav("sfx_quill_write.wav")
+	if q_stream is AudioStreamWAV:
+		var q_wav: AudioStreamWAV = q_stream as AudioStreamWAV
+		q_wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		q_wav.loop_begin = 0
+		if q_wav.loop_end <= 0:
+			q_wav.loop_end = maxi(1, int(q_wav.get_length() * float(q_wav.mix_rate)))
+	_quill_player.stream = q_stream
+	add_child(_quill_player)
+
+
+func _load_table_wav(filename: String) -> AudioStream:
+	if _table_sfx_cache.has(filename):
+		return _table_sfx_cache[filename] as AudioStream
+	var res_path: String = "res://audio/sfx/" + filename
+	var stream: AudioStream = null
+	if ResourceLoader.exists(res_path):
+		var res: Resource = ResourceLoader.load(res_path)
+		if res is AudioStream:
+			stream = res as AudioStream
+	if stream == null:
+		var abs_path: String = ProjectSettings.globalize_path(res_path)
+		if FileAccess.file_exists(abs_path):
+			stream = AudioStreamWAV.load_from_file(abs_path)
+	if stream != null:
+		_table_sfx_cache[filename] = stream
+	return stream
+
+
+func _play_table_sfx(filename: String, volume_db: float = -4.0, jitter: bool = false) -> void:
+	if not is_inside_tree():
+		return
+	_ensure_table_sfx()
+	var stream: AudioStream = _load_table_wav(filename)
+	if stream == null or _table_sfx_player == null:
+		return
+	_table_sfx_player.stream = stream
+	_table_sfx_player.volume_db = volume_db
+	_table_sfx_player.pitch_scale = randf_range(0.95, 1.05) if jitter else 1.0
+	_table_sfx_player.play()
+
+
+func _update_quill_sfx(drawing: bool, speed: float) -> void:
+	if not is_inside_tree():
+		return
+	if drawing and speed > 18.0:
+		_ensure_table_sfx()
+		if _quill_player != null and _quill_player.stream != null:
+			_quill_player.pitch_scale = clampf(0.92 + speed / 1200.0, 0.90, 1.18)
+			if not _quill_player.playing:
+				_quill_player.play()
+	else:
+		if _quill_player != null and _quill_player.playing:
+			_quill_player.stop()

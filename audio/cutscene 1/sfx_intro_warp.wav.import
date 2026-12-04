@@ -1,0 +1,24 @@
+[remap]
+
+importer="wav"
+type="AudioStreamWAV"
+uid="uid://bhfkej5cagmtd"
+path="res://.godot/imported/sfx_intro_warp.wav-1ffbcbd12c9403e7197b9dac17bb92f3.sample"
+
+[deps]
+
+source_file="res://audio/cutscene 1/sfx_intro_warp.wav"
+dest_files=["res://.godot/imported/sfx_intro_warp.wav-1ffbcbd12c9403e7197b9dac17bb92f3.sample"]
+
+[params]
+
+force/8_bit=false
+force/mono=false
+force/max_rate=false
+force/max_rate_hz=44100
+edit/trim=false
+edit/normalize=false
+edit/loop_mode=0
+edit/loop_begin=0
+edit/loop_end=-1
+compress/mode=2

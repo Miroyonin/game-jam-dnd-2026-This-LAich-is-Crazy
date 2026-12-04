@@ -1,0 +1,24 @@
+[remap]
+
+importer="wav"
+type="AudioStreamWAV"
+uid="uid://02qjh3e1i72s"
+path="res://.godot/imported/amb_intro_hum.wav-19da1dc4a3f9cad3a3da96de2048cad8.sample"
+
+[deps]
+
+source_file="res://audio/cutscene 1/amb_intro_hum.wav"
+dest_files=["res://.godot/imported/amb_intro_hum.wav-19da1dc4a3f9cad3a3da96de2048cad8.sample"]
+
+[params]
+
+force/8_bit=false
+force/mono=false
+force/max_rate=false
+force/max_rate_hz=44100
+edit/trim=false
+edit/normalize=false
+edit/loop_mode=0
+edit/loop_begin=0
+edit/loop_end=-1
+compress/mode=2

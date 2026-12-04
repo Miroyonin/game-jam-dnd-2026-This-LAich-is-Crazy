@@ -44,6 +44,10 @@ var _current_anim: String = "idle"
 var _last_menu_anim: String = "idle"
 var _anim_time: float = 0.0
 var _frame_idx: int = -1
+var _intro_sfx_player: AudioStreamPlayer = null
+var _intro_hum_player: AudioStreamPlayer = null
+var _intro_audio_cache: Dictionary = {}
+var _last_sfx_frame_key: String = ""
 
 
 func _ready() -> void:
@@ -93,9 +97,82 @@ func ensure_visuals() -> void:
 
 func reset_to_menu() -> void:
 	ensure_visuals()
+	_stop_intro_audio()
 	_mode = Mode.MENU_IDLE
 	_last_menu_anim = "idle"
+	_last_sfx_frame_key = ""
 	_play_anim("idle")
+
+
+func _ensure_intro_audio() -> void:
+	if _intro_sfx_player != null:
+		return
+	_intro_sfx_player = AudioStreamPlayer.new()
+	_intro_sfx_player.name = "IntroCutsceneSfx"
+	_intro_sfx_player.bus = &"SFX"
+	add_child(_intro_sfx_player)
+	_intro_hum_player = AudioStreamPlayer.new()
+	_intro_hum_player.name = "IntroCutsceneHum"
+	_intro_hum_player.bus = &"SFX"
+	_intro_hum_player.volume_db = -8.0
+	add_child(_intro_hum_player)
+
+
+func _stop_intro_audio() -> void:
+	if _intro_sfx_player != null and _intro_sfx_player.playing:
+		_intro_sfx_player.stop()
+	if _intro_hum_player != null and _intro_hum_player.playing:
+		_intro_hum_player.stop()
+
+
+func _play_intro_wav(filename: String, volume_db: float = -2.0, on_hum: bool = false) -> void:
+	if not is_inside_tree():
+		return
+	_ensure_intro_audio()
+	var stream: AudioStream = _intro_audio_cache.get(filename, null) as AudioStream
+	if stream == null:
+		var res_path: String = "res://audio/cutscene 1/" + filename
+		if ResourceLoader.exists(res_path):
+			stream = ResourceLoader.load(res_path) as AudioStream
+		else:
+			var abs_path: String = ProjectSettings.globalize_path(res_path)
+			if FileAccess.file_exists(abs_path):
+				stream = AudioStreamWAV.load_from_file(abs_path)
+		if stream != null:
+			_intro_audio_cache[filename] = stream
+	if stream == null:
+		return
+	var pl: AudioStreamPlayer = _intro_hum_player if on_hum else _intro_sfx_player
+	if pl != null and pl.is_inside_tree():
+		pl.stream = stream
+		pl.volume_db = volume_db
+		pl.play()
+
+
+func _trigger_cutscene_frame_sfx(anim_name: String, frame: int) -> void:
+	var key: String = "%s:%d" % [anim_name, frame]
+	if key == _last_sfx_frame_key:
+		return
+	_last_sfx_frame_key = key
+	if anim_name == "start_game_1" and frame == 0:
+		_play_intro_wav("amb_intro_hum.wav", -8.0, true)
+		_play_intro_wav("sfx_intro_click.wav", -2.0, false)
+	elif anim_name == "game_start_2":
+		if frame == 0:
+			if _intro_hum_player != null and _intro_hum_player.playing:
+				_intro_hum_player.stop()
+			_play_intro_wav("sfx_intro_grab.wav", -1.0, false)
+		elif frame == 4:
+			_play_intro_wav("sfx_intro_suck.wav", -1.0, false)
+		elif frame == 8:
+			_play_intro_wav("sfx_intro_glasses.wav", -3.0, false)
+	elif anim_name == "game_start_3":
+		if frame == 0:
+			_play_intro_wav("sfx_intro_whoosh.wav", -1.0, false)
+		elif frame == 5:
+			_play_intro_wav("sfx_intro_warp.wav", -2.0, false)
+		elif frame == 8:
+			_play_intro_wav("sfx_intro_skull_boom.wav", 0.0, false)
 
 
 func request_start_sequence() -> void:
@@ -131,6 +208,7 @@ func _process(delta: float) -> void:
 
 	if raw_frame != _frame_idx:
 		_apply_frame(raw_frame)
+		_trigger_cutscene_frame_sfx(_current_anim, raw_frame)
 
 	if is_inside_tree() and get_viewport() != null:
 		_update_interactive_layers(spec)

@@ -1,0 +1,24 @@
+[remap]
+
+importer="wav"
+type="AudioStreamWAV"
+uid="uid://bcdosmofyhw7f"
+path="res://.godot/imported/sfx_intro_whoosh.wav-2820aaeb63601ec6e49f9e75b21ec070.sample"
+
+[deps]
+
+source_file="res://audio/cutscene 1/sfx_intro_whoosh.wav"
+dest_files=["res://.godot/imported/sfx_intro_whoosh.wav-2820aaeb63601ec6e49f9e75b21ec070.sample"]
+
+[params]
+
+force/8_bit=false
+force/mono=false
+force/max_rate=false
+force/max_rate_hz=44100
+edit/trim=false
+edit/normalize=false
+edit/loop_mode=0
+edit/loop_begin=0
+edit/loop_end=-1
+compress/mode=2

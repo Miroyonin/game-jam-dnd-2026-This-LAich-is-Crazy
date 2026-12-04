@@ -43,12 +43,31 @@ var _intro_running: bool = false
 var _choice_locked: bool = false
 var _intro_tween: Tween = null
 var _glitch_tween: Tween = null
+var _click_on_player: AudioStreamPlayer = null
+var _click_off_player: AudioStreamPlayer = null
+var _key_player: AudioStreamPlayer = null
+var _key_streams: Array[AudioStream] = []
+var _key_cursor: int = 0
 
 
 func _ready() -> void:
 	layer = 5
 	ensure_ui()
 	hide_menu(false)
+
+
+func _input(event: InputEvent) -> void:
+	if not _active or _intro_running or not is_inside_tree():
+		return
+	if event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			_play_menu_click(mb.pressed)
+	elif event is InputEventKey:
+		var ek: InputEventKey = event as InputEventKey
+		if ek.pressed and not ek.echo:
+			var is_enter: bool = ek.keycode == KEY_ENTER or ek.keycode == KEY_KP_ENTER
+			_play_menu_key(is_enter)
 
 
 func _exit_tree() -> void:
@@ -463,8 +482,96 @@ func _get_vp_size() -> Vector2:
 	return Vector2(1280.0, 720.0)
 
 
+func _ensure_menu_audio() -> void:
+	if _click_on_player != null:
+		return
+	_click_on_player = AudioStreamPlayer.new()
+	_click_on_player.name = "MenuClickOn"
+	_click_on_player.bus = &"SFX"
+	_click_on_player.volume_db = -9.0
+	_click_on_player.stream = _load_menu_audio("res://audio/sfx/mouse_click_on.wav")
+	add_child(_click_on_player)
+
+	_click_off_player = AudioStreamPlayer.new()
+	_click_off_player.name = "MenuClickOff"
+	_click_off_player.bus = &"SFX"
+	_click_off_player.volume_db = -9.0
+	_click_off_player.stream = _load_menu_audio("res://audio/sfx/mouse_click_off.wav")
+	add_child(_click_off_player)
+
+	_key_player = AudioStreamPlayer.new()
+	_key_player.name = "MenuKeyPlayer"
+	_key_player.bus = &"SFX"
+	_key_player.volume_db = -18.0
+	add_child(_key_player)
+
+	_key_streams.clear()
+	for idx: int in range(1, 21):
+		var kp: String = "res://audio/sfx/keys/key_%02d.wav" % idx
+		var ks: AudioStream = _load_menu_audio(kp)
+		if ks != null:
+			_key_streams.append(ks)
+
+
+func _load_menu_audio(res_path: String) -> AudioStream:
+	if ResourceLoader.exists(res_path):
+		var res: Resource = ResourceLoader.load(res_path)
+		if res is AudioStream:
+			return res as AudioStream
+	var abs_path: String = ProjectSettings.globalize_path(res_path)
+	if res_path.ends_with(".wav") and FileAccess.file_exists(abs_path):
+		return AudioStreamWAV.load_from_file(abs_path)
+	return null
+
+
+func _play_menu_click(pressed_down: bool) -> void:
+	_ensure_menu_audio()
+	var pl: AudioStreamPlayer = _click_on_player if pressed_down else _click_off_player
+	if pl != null and pl.stream != null and pl.is_inside_tree():
+		pl.play()
+
+
+func _play_menu_key(is_enter: bool) -> void:
+	_ensure_menu_audio()
+	if _key_player == null or not _key_player.is_inside_tree() or _key_streams.is_empty():
+		return
+	var stream: AudioStream = _key_streams[_key_cursor % _key_streams.size()]
+	_key_cursor = (_key_cursor + 1) % _key_streams.size()
+	_key_player.stream = stream
+	_key_player.volume_db = -12.0 if is_enter else -18.0
+	_key_player.play()
+
+
+func _start_menu_music() -> void:
+	if not is_inside_tree():
+		return
+	var am: Node = get_node_or_null("/root/AudioManager")
+	if am == null:
+		return
+	var stream: AudioStream = _load_menu_audio("res://audio/music/main_menu.wav")
+	if stream == null:
+		return
+	if stream is AudioStreamWAV:
+		var wav: AudioStreamWAV = stream as AudioStreamWAV
+		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		wav.loop_begin = 0
+		if wav.loop_end <= 0:
+			wav.loop_end = maxi(1, int(wav.get_length() * float(wav.mix_rate)))
+	am.call("play_music", stream, 0.6)
+
+
+func _stop_menu_music(fade_sec: float = 0.45) -> void:
+	if not is_inside_tree():
+		return
+	var am: Node = get_node_or_null("/root/AudioManager")
+	if am != null:
+		am.call("stop_music", fade_sec)
+
+
 func show_menu() -> void:
 	ensure_ui()
+	_ensure_menu_audio()
+	_start_menu_music()
 	_kill_menu_tweens()
 	_active = true
 	_intro_running = false
@@ -508,6 +615,7 @@ func hide_menu(fade: bool = true) -> void:
 	_active = false
 	_intro_running = false
 	_choice_locked = false
+	_stop_menu_music(0.35)
 	_kill_menu_tweens()
 	if _invite_panel != null:
 		_invite_panel.visible = false
@@ -586,6 +694,7 @@ func _start_intro_cutscene() -> void:
 	_intro_running = true
 	_active = false
 	_choice_locked = false
+	_stop_menu_music(0.45)
 	_drag_window = null
 	if _menu_window != null:
 		_menu_window.mouse_filter = Control.MOUSE_FILTER_IGNORE

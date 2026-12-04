@@ -422,8 +422,10 @@ func _on_move_requested(dir: Vector2i) -> void:
 
 	_arena_view.sync_after_turn(sequencer.state, events)
 	_sfx_player.play_turn_events(events)
+	_sync_lightning_hum()
 	_minimal_hud.sync_state(sequencer.state, sequencer.get_current_biome_display_name())
 	_minimal_hud.sync_mind_state(sequencer.state)
+	_sync_lightning_hum()
 	_process_lich_feedback(events)
 
 	for ev: CBTypes.TurnEvent in events:
@@ -736,10 +738,24 @@ func _on_interactive_contract_torn() -> void:
 	_arena_view.rebuild_from_state(sequencer.state, false)
 	_minimal_hud.sync_state(sequencer.state, sequencer.get_current_biome_display_name())
 	_minimal_hud.sync_mind_state(sequencer.state)
+	_sync_lightning_hum()
 	_frame_camera(sequencer.state, false)
 	_arena_view.set_camera_orbit(_camera_side, _camera_yaw_deg)
 	_input_gateway.clear_buffer()
 	_input_gateway.input_mode = CBInputGateway.InputMode.ARENA
+
+
+func _sync_lightning_hum() -> void:
+	if _sfx_player == null or sequencer == null or sequencer.state == null:
+		return
+	var st: CBWorldState = sequencer.state
+	var in_combat: bool = st.stage == CBTypes.Stage.ON_GAME or st.stage == CBTypes.Stage.BOSS_FIGHT
+	var threatens: bool = (
+		in_combat
+		and st.active_ricochet != null
+		and bool(st.active_ricochet.get("threatens_player", false))
+	)
+	_sfx_player.set_lightning_hum_active(threatens)
 
 
 func _rebuild_all(cascade_in: bool) -> void:
@@ -755,6 +771,7 @@ func _rebuild_all(cascade_in: bool) -> void:
 		_lich_presence.set_orbit_contracts([])
 	_minimal_hud.sync_state(sequencer.state, sequencer.get_current_biome_display_name())
 	_minimal_hud.sync_mind_state(sequencer.state)
+	_sync_lightning_hum()
 	_frame_camera(sequencer.state, true)
 	_arena_view.set_camera_orbit(_camera_side, _camera_yaw_deg)
 	_sync_contract_table_state(true)
@@ -1620,6 +1637,7 @@ func _on_table_card_selected(card_index: int) -> void:
 	_sfx_player.play_file("sfx_counterplay.wav")
 	_minimal_hud.sync_state(sequencer.state, sequencer.get_current_biome_display_name())
 	_minimal_hud.sync_mind_state(sequencer.state)
+	_sync_lightning_hum()
 	var advanced_after_sign: bool = signed != null and (
 		sequencer.state.round_index != round_before
 		or sequencer.state.stage != stage_before
