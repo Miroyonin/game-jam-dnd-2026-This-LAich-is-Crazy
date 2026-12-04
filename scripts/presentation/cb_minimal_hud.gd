@@ -28,6 +28,9 @@ var _goal_arrow_outline: Polygon2D = null
 var _goal_arrow_poly: Polygon2D = null
 var _goal_arrow_icon: Label = null
 var _arrow_pulse_t: float = 0.0
+var _toast_panel: PanelContainer = null
+var _toast_label: Label = null
+var _toast_tween: Tween = null
 
 
 func _ready() -> void:
@@ -273,7 +276,81 @@ func sync_mind_state(state: CBWorldState) -> void:
 	ensure_ui()
 	if _mind_label == null or state == null or state.mind == null:
 		return
-	_mind_label.text = state.mind.format_debug_summary(state)
+	var text: String = state.mind.format_debug_summary(state)
+	var meta: CBMetaMemory = state.meta
+	if meta != null:
+		var dlg: String = CBLichNarrativeEngine.last_matched_rule_id
+		if dlg.is_empty():
+			dlg = "-"
+		text += "\nMETA: boots=%d runs=%d deaths=%d erases=%d | DLG=%s" % [
+			meta.boot_count,
+			meta.runs_started,
+			meta.deaths_total,
+			meta.erase_attempts,
+			dlg,
+		]
+	_mind_label.text = text
+
+
+func show_achievement_toast(title: String, desc: String) -> void:
+	ensure_toast_ui()
+	var body: String = title
+	if not desc.is_empty():
+		body += "\n" + desc
+	_toast_label.text = "ДОСТИЖЕНИЕ\n" + body
+	_toast_panel.visible = true
+	_toast_panel.modulate.a = 1.0
+	if _toast_tween != null and is_instance_valid(_toast_tween):
+		_toast_tween.kill()
+		_toast_tween = null
+	if DisplayServer.get_name() == "headless" or not is_inside_tree():
+		return
+	_toast_tween = create_tween()
+	_toast_tween.tween_interval(2.3)
+	_toast_tween.tween_property(_toast_panel, "modulate:a", 0.0, 0.5)
+	_toast_tween.tween_callback(func() -> void:
+		if _toast_panel != null:
+			_toast_panel.visible = false
+	)
+
+
+func ensure_toast_ui() -> void:
+	if _toast_panel != null:
+		return
+	_toast_panel = PanelContainer.new()
+	_toast_panel.name = "AchievementToast"
+	_toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toast_panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_toast_panel.offset_left = -380.0
+	_toast_panel.offset_right = -24.0
+	_toast_panel.offset_top = -136.0
+	_toast_panel.offset_bottom = -24.0
+	_toast_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_toast_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_toast_panel.visible = false
+	_toast_panel.z_index = 60
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.08, 0.07, 0.13, 0.94)
+	style.border_color = Color("#f4b41b")
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(6)
+	style.content_margin_left = 12
+	style.content_margin_right = 12
+	style.content_margin_top = 8
+	style.content_margin_bottom = 8
+	_toast_panel.add_theme_stylebox_override("panel", style)
+	add_child(_toast_panel)
+
+	_toast_label = Label.new()
+	_toast_label.name = "AchievementToastLabel"
+	_toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_toast_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toast_label.add_theme_font_size_override("font_size", 15)
+	_toast_label.add_theme_color_override("font_color", Color("#f4b41b"))
+	_toast_label.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.75))
+	_toast_label.add_theme_constant_override("shadow_offset_x", 1)
+	_toast_label.add_theme_constant_override("shadow_offset_y", 1)
+	_toast_panel.add_child(_toast_label)
 
 
 func has_bottom_toast() -> bool:

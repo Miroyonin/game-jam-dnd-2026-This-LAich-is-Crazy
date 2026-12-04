@@ -65,6 +65,7 @@ var chasm_bridge_cells: Array[Vector2i] = []
 var chasm_age: int = 0
 var queued_lich_moves: Array[CBTypes.PendingLichMove] = []
 var mind: CBLichMind = CBLichMind.new()
+var meta: CBMetaMemory = CBMetaMemory.new()
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var rules: CBContractRuleset = CBContractRuleset.new()
 var table_mode: String = ""
@@ -168,6 +169,9 @@ func reset_mind_for_new_run() -> void:
 	biome_max_hp_bonus = 0
 	total_hp_sacrificed = 0
 	mind.reset_for_new_run()
+	if meta != null:
+		meta.start_new_run()
+		meta.seed_mind_habits(mind)
 	rules.clear_for_new_run(self)
 	table_mode = ""
 	table_cards.clear()

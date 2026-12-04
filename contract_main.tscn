@@ -1,4 +1,4 @@
-[gd_scene format=3 uid="uid://bfw8xceayide5"]
+[gd_scene format=3 uid="uid://cqyqixtoyydan"]
 
 [ext_resource type="Script" uid="uid://bwp5w6vih2y33" path="res://scripts/presentation/cb_master_controller.gd" id="1_master"]
 [ext_resource type="Script" uid="uid://cq135vk4r8ojp" path="res://scripts/presentation/cb_input_gateway.gd" id="2_input"]

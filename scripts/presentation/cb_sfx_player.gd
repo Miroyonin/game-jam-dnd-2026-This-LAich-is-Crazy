@@ -89,6 +89,7 @@ func ensure_initialized() -> void:
 		for i: int in range(POOL_SIZE):
 			var player := AudioStreamPlayer.new()
 			player.name = "SfxVoice_%d" % i
+			player.bus = &"SFX"
 			add_child(player)
 			_pool.append(player)
 

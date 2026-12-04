@@ -8,6 +8,7 @@ var _sweep_started: bool = false
 var _sweep_elapsed: float = 0.0
 var _sweep_orphans_base: int = 0
 var _finished: bool = false
+var _v115_tests_done: bool = false
 
 
 func _initialize() -> void:
@@ -115,6 +116,11 @@ func _initialize() -> void:
 func _process(delta: float) -> bool:
 	if _finished or _sweep_instance == null:
 		return true
+
+	if not _v115_tests_done:
+		_v115_tests_done = true
+		_run_all()
+		return false
 
 	if not _sweep_started:
 		_sweep_started = true
@@ -238,6 +244,14 @@ func _test_static_isolation_and_anti_bloat() -> void:
 	var node_regex := RegEx.new()
 	node_regex.compile("\\b(Node|Node3D|Node2D|SceneTree|CanvasLayer|Control)\\b")
 
+	var core_forbidden: Array[String] = [
+		"SaveManager",
+		"AudioManager",
+		"DisplayServer",
+		"TranslationServer",
+		"AudioServer",
+	]
+
 	for path: String in files:
 		var fa: FileAccess = FileAccess.open(path, FileAccess.READ)
 		_assert(fa != null, "Cannot read file: " + path)
@@ -250,6 +264,8 @@ func _test_static_isolation_and_anti_bloat() -> void:
 		if path.find("/scripts/core/") != -1:
 			var m: RegExMatch = node_regex.search(txt)
 			_assert(m == null, "Core script %s references UI/Scene class '%s'" % [path, m.get_string() if m != null else ""])
+			for core_bad: String in core_forbidden:
+				_assert(txt.find(core_bad) == -1, "Core script %s must not reference singleton '%s'" % [path, core_bad])
 
 
 func _test_v1142_tutorial_single_block_and_stage1_bump() -> void:
@@ -5102,6 +5118,287 @@ func _test_lich_balance_and_hazard_weights() -> void:
 	var tvec: Array[float] = [0.5, 0.5, 0.5, 0.5, 0.5, 0.0]
 	var scored: Dictionary = mind._score_candidate(st, cand_rico, tvec, {}, 999, {})
 	_assert(bool(scored.get("rejected", false)), "Zero ricochet_weight in CBLichMindConfig must reject SPAWN_RICOCHET")
+
+
+func _run_all() -> void:
+	_test_v115_meta_memory_roundtrip_and_atomic_save()
+	_test_v115_reset_progress_keeps_erase_attempts_vs_hard_wipe()
+	_test_v115_meta_habit_blending_cap()
+	_test_v115_narrative_engine_priorities_once_placeholders_locale()
+	_test_v115_achievements_unlock_and_feature_toggle()
+	_test_v115_run_save_roundtrip_all_stages()
+	_test_v115_repeat_story_skips_tutorial_when_completed()
+
+
+func _prepare_v115_storage() -> Node:
+	var sm: Node = get_root().get_node_or_null("/root/SaveManager")
+	_assert(sm != null, "SaveManager autoload must exist for v1.15.0 verification tests")
+	if sm == null:
+		return null
+	sm.set_storage_dir_override("user://test_saves_v115/")
+	sm.clear_test_storage()
+	return sm
+
+
+func _test_v115_meta_memory_roundtrip_and_atomic_save() -> void:
+	var sm: Node = _prepare_v115_storage()
+	if sm == null:
+		return
+
+	var meta := CBMetaMemory.new()
+	meta.boot_count = 4
+	meta.runs_started = 7
+	meta.runs_completed = 2
+	meta.erase_attempts = 3
+	meta.tutorial_completed = true
+	meta.deaths_total = 9
+	meta.deaths_this_run = 2
+	meta.table_pokes_total = 5
+	meta.stored_habits["rusher"] = 0.42
+	meta.achievements["cast_breaker"] = 12345
+	meta.seen_dialogues["vow_first_time"] = 2
+	meta.tutorial_outcomes.append("STAGE1_SEAL_BROKEN")
+	sm.set("meta", meta)
+
+	_assert(bool(sm.save_meta()), "SaveManager.save_meta must succeed in isolated storage")
+	sm.set("meta", CBMetaMemory.new())
+	_assert(bool(sm.load_meta()), "SaveManager.load_meta must read the written meta_memory.json")
+
+	var loaded: CBMetaMemory = sm.get("meta") as CBMetaMemory
+	_assert(loaded != null, "SaveManager.meta must be a CBMetaMemory after load")
+	if loaded != null:
+		_assert(loaded.boot_count == 4 and loaded.runs_started == 7 and loaded.runs_completed == 2, "Meta counters must round-trip")
+		_assert(loaded.erase_attempts == 3 and loaded.tutorial_completed, "Meta erase_attempts/tutorial_completed must round-trip")
+		_assert(loaded.deaths_total == 9 and loaded.deaths_this_run == 2, "Meta death counters must round-trip")
+		_assert(loaded.table_pokes_total == 5, "Meta table_pokes_total must round-trip")
+		_assert(absf(float(loaded.stored_habits.get("rusher", 0.0)) - 0.42) < 0.0001, "Meta stored habits must round-trip as floats")
+		_assert(int(loaded.achievements.get("cast_breaker", 0)) == 12345, "Meta achievements must round-trip")
+		_assert(int(loaded.seen_dialogues.get("vow_first_time", 0)) == 2, "Meta seen_dialogues must round-trip")
+		_assert(loaded.tutorial_outcomes.has("STAGE1_SEAL_BROKEN"), "Meta tutorial_outcomes must round-trip")
+
+	_assert(not FileAccess.file_exists("user://test_saves_v115/meta_memory.json.tmp"), "Atomic save must leave zero .tmp files")
+	_assert(not FileAccess.file_exists("user://test_saves_v115/meta_memory.json.bak"), "Atomic save must leave zero .bak files")
+
+	sm.clear_test_storage()
+	_assert(not FileAccess.file_exists("user://test_saves_v115/meta_memory.json"), "clear_test_storage must remove the isolated meta file")
+
+
+func _test_v115_reset_progress_keeps_erase_attempts_vs_hard_wipe() -> void:
+	var sm: Node = _prepare_v115_storage()
+	if sm == null:
+		return
+
+	var meta := CBMetaMemory.new()
+	meta.runs_started = 4
+	meta.runs_completed = 1
+	meta.deaths_total = 6
+	meta.erase_attempts = 2
+	meta.tutorial_completed = true
+	meta.stored_habits["trap_breaker"] = 0.5
+	sm.set("meta", meta)
+	sm.save_meta()
+	sm.save_run({"stage": int(CBTypes.Stage.ON_GAME)})
+	_assert(bool(sm.has_active_run()), "save_run must mark an active run before reset")
+
+	sm.reset_progress()
+	var after_reset: CBMetaMemory = sm.get("meta") as CBMetaMemory
+	_assert(after_reset != null, "reset_progress must leave a valid CBMetaMemory")
+	if after_reset != null:
+		_assert(after_reset.erase_attempts == 3, "reset_progress must increment erase_attempts (keeps erase history)")
+		_assert(after_reset.runs_started == 0 and after_reset.runs_completed == 0, "reset_progress must clear run counters")
+		_assert(after_reset.deaths_total == 0 and after_reset.deaths_this_run == 0, "reset_progress must clear death stats")
+		_assert(not after_reset.tutorial_completed, "reset_progress must clear tutorial_completed")
+		_assert(absf(float(after_reset.stored_habits.get("trap_breaker", -1.0))) < 0.0001, "reset_progress must clear stored habits")
+	_assert(not bool(sm.has_active_run()), "reset_progress must clear the active run slot")
+
+	after_reset.runs_started = 3
+	after_reset.erase_attempts = 4
+	sm.save_meta()
+
+	sm.hard_wipe_all_saves()
+	var after_wipe: CBMetaMemory = sm.get("meta") as CBMetaMemory
+	_assert(after_wipe != null, "hard_wipe_all_saves must leave a valid CBMetaMemory")
+	if after_wipe != null:
+		_assert(after_wipe.erase_attempts == 0, "hard_wipe_all_saves must reset erase_attempts to 0")
+		_assert(after_wipe.runs_started == 0 and after_wipe.deaths_total == 0, "hard_wipe_all_saves must wipe all stats")
+	_assert(not FileAccess.file_exists("user://test_saves_v115/meta_memory.json"), "hard_wipe_all_saves must delete meta_memory.json")
+	_assert(not FileAccess.file_exists("user://test_saves_v115/run_save.json"), "hard_wipe_all_saves must delete run_save.json")
+
+	sm.clear_test_storage()
+
+
+func _test_v115_meta_habit_blending_cap() -> void:
+	var sm: Node = _prepare_v115_storage()
+	if sm == null:
+		return
+
+	var meta := CBMetaMemory.new()
+	meta.blend_habits_from_mind(null)
+	var mind := CBLichMind.new()
+	mind.habit_trap_breaker = 1.0
+	mind.habit_edge_baiter = 1.0
+	mind.habit_rusher = 1.0
+	mind.habit_dodger = 1.0
+	mind.habit_pendulum = 1.0
+	meta.blend_habits_from_mind(mind)
+	for key: String in ["trap_breaker", "edge_baiter", "rusher", "dodger", "pendulum"]:
+		_assert(float(meta.stored_habits.get(key, 0.0)) <= 0.55, "blend_habits_from_mind must keep '%s' <= 0.55" % key)
+
+	var seeded_meta := CBMetaMemory.new()
+	for key2: String in ["trap_breaker", "edge_baiter", "rusher", "dodger", "pendulum"]:
+		seeded_meta.stored_habits[key2] = 1.0
+	var seeded_mind := CBLichMind.new()
+	seeded_meta.seed_mind_habits(seeded_mind)
+	_assert(seeded_mind.habit_trap_breaker <= 0.55, "seed_mind_habits must cap trap_breaker <= 0.55")
+	_assert(seeded_mind.habit_edge_baiter <= 0.55, "seed_mind_habits must cap edge_baiter <= 0.55")
+	_assert(seeded_mind.habit_rusher <= 0.55, "seed_mind_habits must cap rusher <= 0.55")
+	_assert(seeded_mind.habit_dodger <= 0.55, "seed_mind_habits must cap dodger <= 0.55")
+	_assert(seeded_mind.habit_pendulum <= 0.55, "seed_mind_habits must cap pendulum <= 0.55")
+
+	sm.clear_test_storage()
+
+
+func _test_v115_narrative_engine_priorities_once_placeholders_locale() -> void:
+	var sm: Node = _prepare_v115_storage()
+	if sm == null:
+		return
+
+	_assert(CBLichNarrativeEngine.reload_from_disk(), "CBLichNarrativeEngine must load data/lich_dialogues.json")
+
+	var st := CBWorldState.new()
+	st.meta.erase_attempts = 1
+	st.meta.runs_started = 2
+	st.meta.tutorial_completed = true
+	var priority_pick: Dictionary = CBLichNarrativeEngine.pick_dialogue("VOW_INTRO", st, {}, "ru", false)
+	_assert(String(priority_pick.get("id", "")) == "vow_erase_caught", "Highest-priority VOW_INTRO rule must win")
+
+	st.meta.seen_dialogues["vow_erase_caught"] = 1
+	var once_pick: Dictionary = CBLichNarrativeEngine.pick_dialogue("VOW_INTRO", st, {}, "ru", false)
+	_assert(String(once_pick.get("id", "")) == "vow_return_fast", "once rule must be skipped after being seen; next priority must win")
+	_assert(String(once_pick.get("id", "")) != "vow_erase_caught", "once dialogue must never repeat")
+
+	var run_st := CBWorldState.new()
+	run_st.meta.table_pokes_total = 3
+	var per_run_first: Dictionary = CBLichNarrativeEngine.pick_dialogue("TABLE_INTRO", run_st, {}, "ru", true)
+	_assert(String(per_run_first.get("id", "")) == "table_intro_pokes", "once_per_run dialogue must fire the first time in a run")
+	var per_run_second: Dictionary = CBLichNarrativeEngine.pick_dialogue("TABLE_INTRO", run_st, {}, "ru", true)
+	_assert(String(per_run_second.get("id", "")) == "table_intro_default", "once_per_run dialogue must be skipped on repeat within the same run")
+
+	var death_st := CBWorldState.new()
+	death_st.meta.deaths_total = 4
+	death_st.meta.deaths_by_biome["FOREST"] = 2
+	var death_pick: Dictionary = CBLichNarrativeEngine.pick_dialogue("DEATH_RESPAWN", death_st, {}, "ru", false)
+	_assert(String(death_pick.get("id", "")) == "death_three_plus", "DEATH_RESPAWN must select the deaths_total_gte rule")
+	var death_text: String = String(death_pick.get("text", ""))
+	_assert(death_text.find("4") != -1, "{deaths_total} placeholder must be substituted with the real count")
+	_assert(death_text.find("{deaths_total}") == -1, "Raw {deaths_total} placeholder must not leak into dialogue text")
+
+	var fallback_lines: Array[String] = CBLichNarrativeEngine._lines_for({"lines": {"ru": ["RU_ONLY_FALLBACK"]}}, "en")
+	_assert(fallback_lines.size() == 1 and fallback_lines[0] == "RU_ONLY_FALLBACK", "Missing English lines must fall back to Russian (en -> ru)")
+
+	sm.clear_test_storage()
+
+
+func _test_v115_achievements_unlock_and_feature_toggle() -> void:
+	var sm: Node = _prepare_v115_storage()
+	if sm == null:
+		return
+
+	sm.set("achievements_enabled", true)
+	var enabled_meta := CBMetaMemory.new()
+	enabled_meta.blood_contracts_total = 1
+	enabled_meta.casts_broken_total = 3
+	sm.set("meta", enabled_meta)
+	sm.save_meta()
+	var state := CBWorldState.new()
+	var no_events: Array[CBTypes.TurnEvent] = []
+	var unlocked: Array = sm.evaluate_and_unlock_achievements(state, no_events)
+	_assert(unlocked.size() >= 2, "evaluate_and_unlock_achievements must unlock eligible achievements")
+	_assert(enabled_meta.achievements.has("first_blood_pact"), "first_blood_pact must unlock when blood_contracts_total >= 1")
+	_assert(enabled_meta.achievements.has("cast_breaker"), "cast_breaker must unlock when casts_broken_total >= 3")
+
+	var disabled_meta := CBMetaMemory.new()
+	disabled_meta.blood_contracts_total = 1
+	disabled_meta.casts_broken_total = 3
+	sm.set("meta", disabled_meta)
+	sm.set("achievements_enabled", false)
+	var unlocked_disabled: Array = sm.evaluate_and_unlock_achievements(state, no_events)
+	_assert(unlocked_disabled.is_empty(), "achievements_enabled = false must produce a complete no-op")
+	_assert(disabled_meta.achievements.is_empty(), "achievements_enabled = false must not write any achievement")
+	sm.set("achievements_enabled", true)
+
+	sm.clear_test_storage()
+
+
+func _test_v115_run_save_roundtrip_all_stages() -> void:
+	var sm: Node = _prepare_v115_storage()
+	if sm == null:
+		return
+
+	var seq_on := CBGameSequencer.new()
+	seq_on.start_new_game(CBPacingProfile.create_on_game(), 1501, false, false)
+	seq_on.debug_skip_tutorial()
+	seq_on.state.player_hp = maxi(1, seq_on.state.player_max_hp - 1)
+	_assert(bool(sm.save_run(seq_on.to_save_dict())), "save_run must persist an ON_GAME slot")
+	var restored_on := CBGameSequencer.new()
+	_assert(restored_on.from_save_dict(sm.load_run()), "from_save_dict must accept an ON_GAME slot")
+	_assert(restored_on.state.stage == CBTypes.Stage.ON_GAME, "ON_GAME run must round-trip its stage")
+	_assert(restored_on.state.biome == seq_on.state.biome and restored_on.state.round_index == seq_on.state.round_index, "ON_GAME run must round-trip biome and round")
+	_assert(restored_on.state.player_hp == seq_on.state.player_hp, "ON_GAME run must round-trip player_hp")
+
+	var seq_table := CBGameSequencer.new()
+	seq_table.start_new_game(CBPacingProfile.create_on_game(), 1502, false, false)
+	seq_table.debug_skip_tutorial()
+	seq_table.open_draft_contract_table(CBTypes.Stage.ON_GAME)
+	var table_cards_before: int = seq_table.state.table_cards.size()
+	_assert(table_cards_before > 0, "Draft table must deal cards before the CONTRACT_TABLE round-trip")
+	_assert(bool(sm.save_run(seq_table.to_save_dict())), "save_run must persist a CONTRACT_TABLE slot")
+	var restored_table := CBGameSequencer.new()
+	_assert(restored_table.from_save_dict(sm.load_run()), "from_save_dict must accept a CONTRACT_TABLE slot")
+	_assert(restored_table.state.stage == CBTypes.Stage.CONTRACT_TABLE, "CONTRACT_TABLE run must round-trip its stage")
+	_assert(restored_table.state.table_mode == "DRAFT", "CONTRACT_TABLE run must round-trip table_mode")
+	_assert(restored_table.state.table_cards.size() == table_cards_before, "CONTRACT_TABLE run must round-trip every table card")
+
+	var seq_boss := CBGameSequencer.new()
+	seq_boss.start_new_game(CBPacingProfile.create_on_game(), 1503, false, false)
+	seq_boss.debug_jump_to_boss()
+	seq_boss.state.boss_checkpoint_phase = 3
+	_assert(bool(sm.save_run(seq_boss.to_save_dict())), "save_run must persist a BOSS_FIGHT slot")
+	var restored_boss := CBGameSequencer.new()
+	_assert(restored_boss.from_save_dict(sm.load_run()), "from_save_dict must accept a BOSS_FIGHT slot")
+	_assert(restored_boss.state.stage == CBTypes.Stage.BOSS_FIGHT, "BOSS_FIGHT run must round-trip its stage")
+	_assert(restored_boss.state.biome == CBTypes.Biome.BOSS_SANCTUM, "BOSS_FIGHT run must round-trip BOSS_SANCTUM biome")
+	_assert(restored_boss.state.boss_checkpoint_phase == 3, "BOSS_FIGHT run must round-trip boss_checkpoint_phase")
+
+	sm.clear_test_storage()
+
+
+func _test_v115_repeat_story_skips_tutorial_when_completed() -> void:
+	var sm: Node = _prepare_v115_storage()
+	if sm == null:
+		return
+
+	var meta := CBMetaMemory.new()
+	meta.tutorial_completed = true
+	meta.runs_started = 2
+	var seq := CBGameSequencer.new()
+	seq.set_meta_memory(meta)
+	seq.start_story_from_menu(1601, true)
+	_assert(seq.state.stage == CBTypes.Stage.CONTRACT_TABLE and seq.state.table_mode == "VOW", "Repeat story must open the VOW table")
+	seq.sign_contract_at(0)
+	_assert(
+		seq.state.stage == CBTypes.Stage.ON_GAME
+		and seq.state.biome == CBTypes.Biome.FOREST
+		and seq.state.round_index == 1,
+		"VOW -> ON_GAME (Forest 1) must skip the tutorial when tutorial_completed is true"
+	)
+
+	var seq_tutorial := CBGameSequencer.new()
+	seq_tutorial.set_meta_memory(meta)
+	seq_tutorial.start_tutorial_from_menu()
+	_assert(seq_tutorial.state.stage == CBTypes.Stage.TUTORIAL, "start_tutorial_from_menu must still open TUTORIAL")
+
+	sm.clear_test_storage()
 
 
 func _begin_live_sweep_test() -> void:

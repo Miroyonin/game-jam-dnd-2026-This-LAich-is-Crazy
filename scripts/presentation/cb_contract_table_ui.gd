@@ -1143,10 +1143,17 @@ func _run_vow_intro() -> void:
 
 func _start_vow_dialogue() -> void:
 	var tok: int = _phase_token
-	var lines: Array = [
-		{"text": "Очнулся? Не трать время на вопросы.", "tone": CBTypes.VoiceTone.MOCKING, "delay": 10.0},
-		{"text": "Подпиши — и, может быть, выйдешь обратно.", "tone": CBTypes.VoiceTone.MOCKING, "delay": 10.0},
-	]
+	var lines: Array = []
+	var provided: Variant = _last_opts.get("intro_lines", [])
+	if provided is Array and not (provided as Array).is_empty():
+		for item: Variant in (provided as Array):
+			if item is Dictionary:
+				lines.append((item as Dictionary).duplicate(true))
+	else:
+		lines = [
+			{"text": "Очнулся? Не трать время на вопросы.", "tone": CBTypes.VoiceTone.MOCKING, "delay": 10.0},
+			{"text": "Подпиши — и, может быть, выйдешь обратно.", "tone": CBTypes.VoiceTone.MOCKING, "delay": 10.0},
+		]
 	_start_dialogue(lines, func() -> void:
 		if tok == _phase_token:
 			_tilt_to_table(0.16)
@@ -1154,6 +1161,18 @@ func _start_vow_dialogue() -> void:
 
 
 func _run_single_line_intro(table_mode: String) -> void:
+	var tok: int = _phase_token
+	var provided: Variant = _last_opts.get("intro_lines", [])
+	if provided is Array and not (provided as Array).is_empty():
+		var provided_lines: Array = []
+		for item: Variant in (provided as Array):
+			if item is Dictionary:
+				provided_lines.append((item as Dictionary).duplicate(true))
+		_start_dialogue(provided_lines, func() -> void:
+			if tok == _phase_token:
+				_tilt_to_table(0.0)
+		)
+		return
 	var line_text: String = ""
 	var tone: CBTypes.VoiceTone = CBTypes.VoiceTone.MOCKING
 	if table_mode == "ENDING":
@@ -1171,7 +1190,6 @@ func _run_single_line_intro(table_mode: String) -> void:
 				line_text = "Всё ещё стоишь? Выбирай цену."
 			_:
 				line_text = "Передышка. Выбирай условие."
-	var tok: int = _phase_token
 	_start_dialogue([{"text": line_text, "tone": tone, "delay": 10.0}], func() -> void:
 		if tok == _phase_token:
 			_tilt_to_table(0.0)
@@ -1377,23 +1395,32 @@ func _begin_lich_outro(signed_idx: int) -> void:
 
 	var line_text: String = ""
 	var tone: CBTypes.VoiceTone = CBTypes.VoiceTone.MOCKING
-	if _table_mode == "VOW":
-		line_text = "Скреплено. Теперь посмотрим, как ты ходишь."
-		tone = CBTypes.VoiceTone.DRAMATIC
-	else:
-		var hp_cost: int = signed_def.hp_sacrifice_cost if signed_def != null else 0
-		if _poke_count >= 3:
-			line_text = "Дотыкался. Обратно на доску!"
-			tone = CBTypes.VoiceTone.ANNOYED
-		elif hp_cost >= 2:
-			line_text = "Щедрая жертва. Мне нравится."
-			tone = CBTypes.VoiceTone.MOCKING
-		elif hp_cost == 1:
-			line_text = "Честная плата. Поехали."
-			tone = CBTypes.VoiceTone.MOCKING
+	var hp_cost: int = signed_def.hp_sacrifice_cost if signed_def != null else 0
+	var resolved_line: Dictionary = {}
+	var resolver_variant: Variant = _last_opts.get("outro_resolver", null)
+	if resolver_variant is Callable and (resolver_variant as Callable).is_valid():
+		var resolved_value: Variant = (resolver_variant as Callable).call(signed_def)
+		if resolved_value is Dictionary:
+			resolved_line = resolved_value as Dictionary
+	line_text = String(resolved_line.get("text", ""))
+	tone = int(resolved_line.get("tone", int(CBTypes.VoiceTone.MOCKING))) as CBTypes.VoiceTone
+	if line_text.is_empty():
+		if _table_mode == "VOW":
+			line_text = "Скреплено. Теперь посмотрим, как ты ходишь."
+			tone = CBTypes.VoiceTone.DRAMATIC
 		else:
-			line_text = "Скупишься на душу? Ну, как знаешь."
-			tone = CBTypes.VoiceTone.ANNOYED
+			if _poke_count >= 3:
+				line_text = "Дотыкался. Обратно на доску!"
+				tone = CBTypes.VoiceTone.ANNOYED
+			elif hp_cost >= 2:
+				line_text = "Щедрая жертва. Мне нравится."
+				tone = CBTypes.VoiceTone.MOCKING
+			elif hp_cost == 1:
+				line_text = "Честная плата. Поехали."
+				tone = CBTypes.VoiceTone.MOCKING
+			else:
+				line_text = "Скупишься на душу? Ну, как знаешь."
+				tone = CBTypes.VoiceTone.ANNOYED
 
 	_start_dialogue([{"text": line_text, "tone": tone, "delay": 10.0}], func() -> void:
 		if tok != _phase_token:

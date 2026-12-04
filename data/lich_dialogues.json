@@ -1,0 +1,494 @@
+{
+	"schema_version": 1,
+	"rules": [
+		{
+			"id": "vow_erase_caught",
+			"context": "VOW_INTRO",
+			"priority": 100,
+			"once": true,
+			"when": {"meta.erase_attempts_gte": 1},
+			"emotion": "glitch",
+			"voice_tone": "WHISPER",
+			"pose": "NONE",
+			"lines": {
+				"ru": ["Ты пытался стереть меня из своей памяти.", "Я всё равно помню. И буду помнить дольше тебя."],
+				"en": ["You tried to erase me from your memory.", "I remember anyway. And I will remember longer than you."]
+			}
+		},
+		{
+			"id": "vow_return_fast",
+			"context": "VOW_INTRO",
+			"priority": 60,
+			"when": {"meta.runs_started_gte": 2, "meta.tutorial_completed": true},
+			"emotion": "curious",
+			"voice_tone": "MOCKING",
+			"pose": "APPLAUSE_SHRUG",
+			"lines": {
+				"ru": ["Разминка тебе больше не нужна. Подписывай — и продолжим с того места, где ты остановился."],
+				"en": ["No more warm-up for you. Sign, and we continue where you left off."]
+			}
+		},
+		{
+			"id": "vow_first_time",
+			"context": "VOW_INTRO",
+			"priority": 10,
+			"when": {},
+			"emotion": "idle",
+			"voice_tone": "DRAMATIC",
+			"pose": "ACTION_GESTURE",
+			"lines": {
+				"ru": ["А, ещё один герой с пергаментом. Как трогательно.", "Подпиши Обет. Я обещаю быть почти честным."],
+				"en": ["Ah, another hero with parchment. How touching.", "Sign the Vow. I promise to be almost honest."]
+			}
+		},
+		{
+			"id": "vow_outro_blood",
+			"context": "VOW_OUTRO",
+			"priority": 40,
+			"when": {"event.hp_sacrifice_cost_gte": 2},
+			"emotion": "happy",
+			"voice_tone": "DRAMATIC",
+			"pose": "APPLAUSE_SHRUG",
+			"lines": {
+				"ru": ["Кровь на пергаменте. Какой щедрый гость.", "Твоя слабость станет моей любимой главой."],
+				"en": ["Blood on the parchment. Such a generous guest.", "Your weakness will become my favorite chapter."]
+			}
+		},
+		{
+			"id": "vow_outro_standard",
+			"context": "VOW_OUTRO",
+			"priority": 10,
+			"when": {},
+			"emotion": "idle",
+			"voice_tone": "MOCKING",
+			"pose": "SWEEP_CLEAN",
+			"lines": {
+				"ru": ["Подписано. Теперь назад дороги нет — только вперёд, ко мне."],
+				"en": ["Signed. No way back now — only forward, to me."]
+			}
+		},
+		{
+			"id": "tutorial_intro_cautious",
+			"context": "TUTORIAL_INTRO",
+			"priority": 30,
+			"when": {"meta.has_tutorial_outcome": "STAGE1_CAUTIOUS_SWAP"},
+			"emotion": "curious",
+			"voice_tone": "MOCKING",
+			"pose": "NONE",
+			"lines": {
+				"ru": ["Осторожен. Умно. Мне это даже нравится."],
+				"en": ["Cautious. Smart. I almost like it."]
+			}
+		},
+		{
+			"id": "tutorial_intro_first",
+			"context": "TUTORIAL_INTRO",
+			"priority": 10,
+			"when": {},
+			"emotion": "idle",
+			"voice_tone": "DRAMATIC",
+			"pose": "ACTION_GESTURE",
+			"lines": {
+				"ru": ["Добро пожаловать на одинокий блок. Здесь начинается твоя маленькая легенда.", "Покажи мне, на что ты способен. Я подожду. Недолго."],
+				"en": ["Welcome to the lonely block. Here begins your little legend.", "Show me what you can do. I will wait. Not long."]
+			}
+		},
+		{
+			"id": "tutorial_skip_repeat",
+			"context": "TUTORIAL_SKIP_REPEAT",
+			"priority": 50,
+			"when": {"meta.tutorial_completed": true},
+			"emotion": "happy",
+			"voice_tone": "MOCKING",
+			"pose": "APPLAUSE_SHRUG",
+			"lines": {
+				"ru": ["Разминку пропустим. Ты уже знаешь, где тут колючки."],
+				"en": ["Let us skip the warm-up. You already know where the thorns are."]
+			}
+		},
+		{
+			"id": "table_intro_seal_broken",
+			"context": "TABLE_INTRO",
+			"priority": 80,
+			"when": {"meta.has_tutorial_outcome": "STAGE1_SEAL_BROKEN"},
+			"emotion": "curious",
+			"voice_tone": "ANNOYED",
+			"pose": "ACTION_GESTURE",
+			"lines": {
+				"ru": ["Ты сломал мою печать на первом же шаге. Я запомнил."],
+				"en": ["You broke my seal on the very first step. I remember."]
+			}
+		},
+		{
+			"id": "table_intro_hit_log",
+			"context": "TABLE_INTRO",
+			"priority": 80,
+			"when": {"meta.has_tutorial_outcome": "STAGE2_HIT_BY_LOG"},
+			"emotion": "happy",
+			"voice_tone": "MOCKING",
+			"pose": "NONE",
+			"lines": {
+				"ru": ["Тот самый сук. Помнишь? Я — помню."],
+				"en": ["That very log. Remember? I do."]
+			}
+		},
+		{
+			"id": "table_intro_dodged_clean",
+			"context": "TABLE_INTRO",
+			"priority": 70,
+			"when": {"meta.has_tutorial_outcome": "STAGE2_DODGED_CLEAN"},
+			"emotion": "idle",
+			"voice_tone": "ANNOYED",
+			"pose": "NONE",
+			"lines": {
+				"ru": ["Уклонился чисто. Не люблю, когда не люблю."],
+				"en": ["A clean dodge. I dislike it when I dislike it."]
+			}
+		},
+		{
+			"id": "table_intro_penny",
+			"context": "TABLE_INTRO",
+			"priority": 65,
+			"when": {"meta.zero_cost_contracts_this_run_gte": 2},
+			"emotion": "curious",
+			"voice_tone": "MOCKING",
+			"pose": "APPLAUSE_SHRUG",
+			"lines": {
+				"ru": ["Бесплатные контракты. Какой запасливый скупец."],
+				"en": ["Free contracts. What a thrifty miser."]
+			}
+		},
+		{
+			"id": "table_intro_santa",
+			"context": "TABLE_INTRO",
+			"priority": 75,
+			"once": true,
+			"when": {"meta.santa_hat_found": true},
+			"emotion": "happy",
+			"voice_tone": "WHISPER",
+			"pose": "APPLAUSE_SHRUG",
+			"lines": {
+				"ru": ["Праздничная ёлка? В моём подземелье? Я почти польщён."],
+				"en": ["A holiday tree? In my dungeon? I am almost flattered."]
+			}
+		},
+		{
+			"id": "table_intro_pokes",
+			"context": "TABLE_INTRO",
+			"priority": 70,
+			"once_per_run": true,
+			"when": {"meta.table_pokes_total_gte": 3},
+			"emotion": "glitch",
+			"voice_tone": "ANNOYED",
+			"pose": "ACTION_GESTURE",
+			"lines": {
+				"ru": ["{table_pokes_total} раз? Ты действительно не умеешь себя вести."],
+				"en": ["{table_pokes_total} times? You truly have no manners."]
+			}
+		},
+		{
+			"id": "table_intro_mood_catastrophe",
+			"context": "TABLE_INTRO",
+			"priority": 25,
+			"when": {"mind.mood": "CATASTROPHE"},
+			"emotion": "angry",
+			"voice_tone": "DRAMATIC",
+			"pose": "ACTION_GESTURE",
+			"lines": {
+				"ru": ["Я в настроении ломать. Выбирай карту быстро."],
+				"en": ["I am in a breaking mood. Choose your card quickly."]
+			}
+		},
+		{
+			"id": "table_intro_default",
+			"context": "TABLE_INTRO",
+			"priority": 10,
+			"when": {},
+			"emotion": "idle",
+			"voice_tone": "MOCKING",
+			"pose": "SWEEP_CLEAN",
+			"lines": {
+				"ru": ["Садись. Старый стол любит новых гостей с плохими решениями."],
+				"en": ["Sit. The old table loves new guests with bad decisions."]
+			}
+		},
+		{
+			"id": "table_outro_pokes",
+			"context": "TABLE_OUTRO",
+			"priority": 60,
+			"when": {"event.poke_count_gte": 3},
+			"emotion": "angry",
+			"voice_tone": "ANNOYED",
+			"pose": "ACTION_GESTURE",
+			"lines": {
+				"ru": ["Ещё одна тычка — и я перепишу твой контракт мелким шрифтом."],
+				"en": ["One more poke and I shall rewrite your contract in fine print."]
+			}
+		},
+		{
+			"id": "table_outro_blood",
+			"context": "TABLE_OUTRO",
+			"priority": 50,
+			"when": {"event.hp_sacrifice_cost_gte": 2},
+			"emotion": "happy",
+			"voice_tone": "DRAMATIC",
+			"pose": "APPLAUSE_SHRUG",
+			"lines": {
+				"ru": ["Щедрая жертва. Твоё сердце уже мое — осталось дождаться остального."],
+				"en": ["A generous sacrifice. Your heart is already mine — now I wait for the rest."]
+			}
+		},
+		{
+			"id": "table_outro_cost_one",
+			"context": "TABLE_OUTRO",
+			"priority": 40,
+			"when": {"event.hp_sacrifice_cost_eq": 1},
+			"emotion": "curious",
+			"voice_tone": "MOCKING",
+			"pose": "NONE",
+			"lines": {
+				"ru": ["Один удар сердца. Скромно, но я не привередлив."],
+				"en": ["One heartbeat. Modest, but I am not picky."]
+			}
+		},
+		{
+			"id": "table_outro_free",
+			"context": "TABLE_OUTRO",
+			"priority": 30,
+			"when": {"event.hp_sacrifice_cost_eq": 0},
+			"emotion": "curious",
+			"voice_tone": "ANNOYED",
+			"pose": "NONE",
+			"lines": {
+				"ru": ["Ни капли крови? Значит, я возьму плату позже."],
+				"en": ["Not a drop of blood? Then I will take payment later."]
+			}
+		},
+		{
+			"id": "round_start_meta_trap",
+			"context": "ROUND_START",
+			"priority": 55,
+			"once_per_run": true,
+			"when": {"meta.runs_started_gte": 2, "mind.habit_trap_breaker_gte": 0.30},
+			"emotion": "curious",
+			"voice_tone": "MOCKING",
+			"pose": "ACTION_GESTURE",
+			"lines": {
+				"ru": ["Ты снова ломаешь мои схемы. Я предусмотрел это. Почти."],
+				"en": ["You are breaking my schemes again. I planned for this. Almost."]
+			}
+		},
+		{
+			"id": "round_start_meta_rush",
+			"context": "ROUND_START",
+			"priority": 55,
+			"once_per_run": true,
+			"when": {"meta.runs_started_gte": 2, "mind.habit_rusher_gte": 0.30},
+			"emotion": "happy",
+			"voice_tone": "DRAMATIC",
+			"pose": "APPLAUSE_SHRUG",
+			"lines": {
+				"ru": ["Ты всегда спешишь к финишу. Я расставил финиш чуть дальше."],
+				"en": ["You always rush to the finish. I moved the finish a little farther."]
+			}
+		},
+		{
+			"id": "round_start_generic",
+			"context": "ROUND_START",
+			"priority": 10,
+			"when": {},
+			"emotion": "idle",
+			"voice_tone": "MOCKING",
+			"pose": "NONE",
+			"lines": {
+				"ru": ["Новый раунд, старые долги."],
+				"en": ["A new round, old debts."]
+			}
+		},
+		{
+			"id": "death_first",
+			"context": "DEATH_RESPAWN",
+			"priority": 90,
+			"once": true,
+			"when": {"meta.deaths_total_eq": 1},
+			"emotion": "happy",
+			"voice_tone": "DRAMATIC",
+			"pose": "APPLAUSE_SHRUG",
+			"lines": {
+				"ru": ["Первая смерть. Запомни это чувство — я буду напоминать."],
+				"en": ["First death. Remember this feeling — I will remind you."]
+			}
+		},
+		{
+			"id": "death_second",
+			"context": "DEATH_RESPAWN",
+			"priority": 85,
+			"once": true,
+			"when": {"meta.deaths_total_eq": 2},
+			"emotion": "curious",
+			"voice_tone": "MOCKING",
+			"pose": "NONE",
+			"lines": {
+				"ru": ["Вторая. Уже привыкаешь? Не привыкай слишком сильно."],
+				"en": ["Second. Getting used to it? Do not get too comfortable."]
+			}
+		},
+		{
+			"id": "death_three_plus",
+			"context": "DEATH_RESPAWN",
+			"priority": 80,
+			"when": {"meta.deaths_total_gte": 3},
+			"emotion": "idle",
+			"voice_tone": "MOCKING",
+			"pose": "SWEEP_CLEAN",
+			"lines": {
+				"ru": ["Смертей: {deaths_total}. В этом биоме — {biome_deaths}. Я веду учёт."],
+				"en": ["Deaths: {deaths_total}. In this biome — {biome_deaths}. I keep count."]
+			}
+		},
+		{
+			"id": "death_boss_phase",
+			"context": "DEATH_RESPAWN",
+			"priority": 95,
+			"when": {"run.stage": "BOSS_FIGHT", "meta.boss_phase_deaths_gte": 2},
+			"emotion": "angry",
+			"voice_tone": "ANNOYED",
+			"pose": "ACTION_GESTURE",
+			"lines": {
+				"ru": ["Фаза {boss_phase}. Ты умирал здесь {boss_phase_deaths} раз. Я сбился со счёта? Нет."],
+				"en": ["Phase {boss_phase}. You died here {boss_phase_deaths} times. Did I lose count? No."]
+			}
+		},
+		{
+			"id": "boss_phase_clean",
+			"context": "BOSS_PHASE_START",
+			"priority": 70,
+			"when": {"run.stage": "BOSS_FIGHT", "meta.deaths_this_run_eq": 0},
+			"emotion": "curious",
+			"voice_tone": "ANNOYED",
+			"pose": "NONE",
+			"lines": {
+				"ru": ["Ни одной смерти за забег? Скучно. Исправим."],
+				"en": ["Not a single death this run? Boring. Let us fix that."]
+			}
+		},
+		{
+			"id": "boss_phase_many_deaths",
+			"context": "BOSS_PHASE_START",
+			"priority": 65,
+			"when": {"run.stage": "BOSS_FIGHT", "meta.deaths_this_run_gte": 3},
+			"emotion": "happy",
+			"voice_tone": "MOCKING",
+			"pose": "APPLAUSE_SHRUG",
+			"lines": {
+				"ru": ["{deaths_this_run} смертей за забег. Ты настойчив. Это почти трогательно."],
+				"en": ["{deaths_this_run} deaths this run. You are persistent. It is almost touching."]
+			}
+		},
+		{
+			"id": "boss_phase_generic",
+			"context": "BOSS_PHASE_START",
+			"priority": 10,
+			"when": {},
+			"emotion": "idle",
+			"voice_tone": "DRAMATIC",
+			"pose": "ACTION_GESTURE",
+			"lines": {
+				"ru": ["Фаза {boss_phase} Сонета. Слушай внимательно."],
+				"en": ["Phase {boss_phase} of the Sonnet. Listen closely."]
+			}
+		},
+		{
+			"id": "ach_winter",
+			"context": "ACHIEVEMENT_REACT",
+			"priority": 90,
+			"when": {"event.achievement_id": "winter_miracle"},
+			"emotion": "happy",
+			"voice_tone": "WHISPER",
+			"pose": "APPLAUSE_SHRUG",
+			"lines": {
+				"ru": ["Новогоднее чудо. В моём подземелье. Не говори никому."],
+				"en": ["A winter miracle. In my dungeon. Tell no one."]
+			}
+		},
+		{
+			"id": "ach_poke",
+			"context": "ACHIEVEMENT_REACT",
+			"priority": 90,
+			"when": {"event.achievement_id": "poke_the_lich"},
+			"emotion": "angry",
+			"voice_tone": "ANNOYED",
+			"pose": "ACTION_GESTURE",
+			"lines": {
+				"ru": ["Достижение «Не тыкай в хозяина». Ты горд собой?"],
+				"en": ["Achievement unlocked: Do not Poke the Host. Proud of yourself?"]
+			}
+		},
+		{
+			"id": "ach_first_blood",
+			"context": "ACHIEVEMENT_REACT",
+			"priority": 90,
+			"when": {"event.achievement_id": "first_blood_pact"},
+			"emotion": "happy",
+			"voice_tone": "DRAMATIC",
+			"pose": "APPLAUSE_SHRUG",
+			"lines": {
+				"ru": ["Кровь на пергаменте. Теперь ты официально мой."],
+				"en": ["Blood on parchment. Now you are officially mine."]
+			}
+		},
+		{
+			"id": "ach_friendly_fire",
+			"context": "ACHIEVEMENT_REACT",
+			"priority": 90,
+			"when": {"event.achievement_id": "friendly_fire_master"},
+			"emotion": "happy",
+			"voice_tone": "MOCKING",
+			"pose": "NONE",
+			"lines": {
+				"ru": ["Враги убивают друг друга. Экономия на палаче."],
+				"en": ["Enemies killing each other. Saves me an executioner."]
+			}
+		},
+		{
+			"id": "ach_default",
+			"context": "ACHIEVEMENT_REACT",
+			"priority": 10,
+			"when": {},
+			"emotion": "curious",
+			"voice_tone": "MOCKING",
+			"pose": "NONE",
+			"lines": {
+				"ru": ["«{achievement_title}». Запишу это в твоё дело."],
+				"en": ["“{achievement_title}”. I will add it to your file."]
+			}
+		},
+		{
+			"id": "winter_easter_egg",
+			"context": "WINTER_EASTER_EGG",
+			"priority": 100,
+			"once_per_run": true,
+			"when": {"meta.santa_hat_found": true},
+			"emotion": "happy",
+			"voice_tone": "WHISPER",
+			"pose": "APPLAUSE_SHRUG",
+			"lines": {
+				"ru": ["Ёлка в моём лесу? Праздник среди мёртвых деревьев.", "Повесь на неё чью-нибудь надежду."],
+				"en": ["A tree in my forest? A holiday among dead trees.", "Hang someone’s hope on it."]
+			}
+		},
+		{
+			"id": "winter_easter_egg_generic",
+			"context": "WINTER_EASTER_EGG",
+			"priority": 10,
+			"when": {},
+			"emotion": "curious",
+			"voice_tone": "MOCKING",
+			"pose": "NONE",
+			"lines": {
+				"ru": ["Зимняя палитра? Я не наряжался."],
+				"en": ["A winter palette? I did not dress up."]
+			}
+		}
+	]
+}

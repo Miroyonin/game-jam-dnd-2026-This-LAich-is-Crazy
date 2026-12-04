@@ -22,6 +22,7 @@ func ensure_initialized() -> void:
 		_player = AudioStreamPlayer.new()
 		_player.name = "LichVoicePlayer"
 		_player.max_polyphony = 4
+		_player.bus = &"Voice"
 		add_child(_player)
 
 

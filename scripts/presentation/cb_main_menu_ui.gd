@@ -5,12 +5,14 @@ extends CanvasLayer
 
 signal start_story_requested()
 signal start_tutorial_requested()
+signal continue_run_requested()
 signal quit_requested()
 
 var _root: Control = null
 var _vbox: VBoxContainer = null
 var _buttons: Array[Button] = []
 var _action_ids: Array[String] = []
+var _continue_button: Button = null
 var _selected_idx: int = 0
 var _active: bool = false
 var _fade_tween: Tween = null
@@ -70,7 +72,7 @@ func ensure_ui() -> void:
 	_vbox.add_child(title)
 
 	var sub := Label.new()
-	sub.text = "v1.9 · Дуэль у доски"
+	sub.text = "v1.15 · Дуэль у доски"
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.add_theme_font_size_override("font_size", 13)
 	sub.add_theme_color_override("font_color", Color("#cfc6b8"))
@@ -79,6 +81,7 @@ func ensure_ui() -> void:
 	var sep := HSeparator.new()
 	_vbox.add_child(sep)
 
+	_continue_button = _add_menu_button("ПРОДОЛЖИТЬ", "CONTINUE", false)
 	_add_menu_button("НАЧАТЬ", "STORY", false)
 	_add_menu_button("ОБУЧЕНИЕ", "TUTORIAL", false)
 	_add_menu_button("АРКАДА  (скоро в v2.0)", "ARCADE", true)
@@ -94,7 +97,7 @@ func ensure_ui() -> void:
 	_vbox.add_child(hint)
 
 
-func _add_menu_button(label_text: String, action_id: String, is_disabled: bool) -> void:
+func _add_menu_button(label_text: String, action_id: String, is_disabled: bool) -> Button:
 	var btn := Button.new()
 	btn.text = label_text
 	btn.disabled = is_disabled
@@ -112,6 +115,30 @@ func _add_menu_button(label_text: String, action_id: String, is_disabled: bool) 
 		_buttons.append(btn)
 		_action_ids.append(action_id)
 	_vbox.add_child(btn)
+	return btn
+
+
+func _has_active_run() -> bool:
+	if Engine.is_editor_hint() or not is_inside_tree():
+		return false
+	var sm: Node = get_node_or_null("/root/SaveManager")
+	return sm != null and sm.has_method("has_active_run") and bool(sm.has_active_run())
+
+
+func _refresh_continue_visibility() -> void:
+	if _continue_button == null:
+		return
+	var can_continue: bool = _has_active_run()
+	_continue_button.visible = can_continue
+	_continue_button.disabled = not can_continue
+
+
+func _selectable_indices() -> Array[int]:
+	var out: Array[int] = []
+	for i: int in range(_buttons.size()):
+		if _buttons[i].visible and not _buttons[i].disabled:
+			out.append(i)
+	return out
 
 
 func show_menu() -> void:
@@ -120,7 +147,9 @@ func show_menu() -> void:
 		_fade_tween.kill()
 		_fade_tween = null
 	_active = true
-	_selected_idx = 0
+	_refresh_continue_visibility()
+	var visible_indices: Array[int] = _selectable_indices()
+	_selected_idx = visible_indices[0] if not visible_indices.is_empty() else 0
 	_root.visible = true
 	_root.modulate.a = 1.0
 	_refresh_selection()
@@ -144,15 +173,29 @@ func hide_menu(fade: bool = true) -> void:
 
 
 func navigate(delta: int) -> void:
-	if not _active or _buttons.is_empty():
+	if not _active:
 		return
-	_selected_idx = posmod(_selected_idx + delta, _buttons.size())
+	var indices: Array[int] = _selectable_indices()
+	if indices.is_empty():
+		return
+	var pos: int = indices.find(_selected_idx)
+	if pos == -1:
+		pos = 0
+	else:
+		pos = posmod(pos + delta, indices.size())
+	_selected_idx = indices[pos]
 	_refresh_selection()
 
 
 func confirm_selected() -> void:
 	if not _active or _buttons.is_empty():
 		return
+	var indices: Array[int] = _selectable_indices()
+	if indices.is_empty():
+		return
+	if not indices.has(_selected_idx):
+		_selected_idx = indices[0]
+		_refresh_selection()
 	_trigger_action(_action_ids[_selected_idx])
 
 
@@ -166,6 +209,8 @@ func _trigger_action(action_id: String) -> void:
 	if not _active:
 		return
 	match action_id:
+		"CONTINUE":
+			continue_run_requested.emit()
 		"STORY":
 			start_story_requested.emit()
 		"TUTORIAL":

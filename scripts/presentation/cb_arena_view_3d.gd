@@ -3,6 +3,8 @@ extends Node3D
 
 ## 2.5D grid renderer, distant void goals, crumble/grow animations, falling trees/enemies, and hitstop.
 
+signal winter_easter_egg_triggered()
+
 @export var anim_speed_scale: float = 1.0
 
 var anim_config: Dictionary = {
@@ -53,6 +55,9 @@ var _shake_offset: Vector3 = Vector3.ZERO
 var _shake_strength: float = 0.0
 var _pulse_time: float = 0.0
 var _hitstop_timer: float = 0.0
+var _last_rebuild_round: int = -1
+var _last_rebuild_biome: int = -1
+var _last_rebuild_stage: int = -1
 
 
 func _ready() -> void:
@@ -196,9 +201,17 @@ func rebuild_from_state(state: CBWorldState, cascade_in: bool = false) -> void:
 	_collapse_token += 1
 	ensure_layers()
 	kill_all_tweens()
-	if cascade_in:
+	var floor_changed: bool = (
+		_last_rebuild_round != state.round_index
+		or _last_rebuild_biome != int(state.biome)
+		or _last_rebuild_stage != int(state.stage)
+	)
+	if CBForestVisuals.is_winter_active() and floor_changed:
 		CBForestVisuals.reset_winter_palette()
 		CBHeroVisuals.set_santa_hat_visible(_player_node, false)
+	_last_rebuild_round = state.round_index
+	_last_rebuild_biome = int(state.biome)
+	_last_rebuild_stage = int(state.stage)
 	_clear_children(_tiles_root)
 	_clear_children(_actors_root)
 	_clear_children(_telegraphs_root)
@@ -1892,6 +1905,7 @@ func _shake_tree(cell: Vector2i, bump_dir: Vector2i = Vector2i.ZERO) -> void:
 		if is_ny:
 			CBForestVisuals.trigger_winter_palette(self)
 			CBHeroVisuals.set_santa_hat_visible(_player_node, true)
+			winter_easter_egg_triggered.emit()
 
 
 func _ripple_tile(cell: Vector2i) -> void:

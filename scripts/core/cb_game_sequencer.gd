@@ -13,6 +13,11 @@ var pending_next_round_after_contract: bool = false
 var pending_respect_bonus: float = 0.0
 
 
+func set_meta_memory(p_meta: CBMetaMemory) -> void:
+	if p_meta != null:
+		state.meta = p_meta
+
+
 func start_new_game(
 	p_pacing: CBPacingProfile = null,
 	p_seed: int = 104729,
@@ -65,8 +70,19 @@ func open_main_menu() -> void:
 	state.recompute_bounds()
 
 
-func start_story_from_menu() -> void:
-	start_new_game(pacing, base_seed, false, false)
+func start_story_from_menu(p_seed: int = -1, skip_tutorial_if_completed: bool = true) -> void:
+	var use_seed: int = p_seed
+	if use_seed < 0:
+		use_seed = randi() & 0x7fffffff
+		if use_seed == 0:
+			use_seed = 1
+	start_new_game(pacing, use_seed, false, false)
+	if skip_tutorial_if_completed and state.meta != null and state.meta.tutorial_completed:
+		CBForestBuilder.build_forest_round(state, pacing, _round_seed())
+		state.stage = CBTypes.Stage.CONTRACT_TABLE
+		state.table_mode = "VOW"
+		state.table_return_stage = CBTypes.Stage.ON_GAME
+		state.table_cards = [CBContractCatalog.create_vow()]
 
 
 func start_tutorial_from_menu() -> void:
@@ -230,6 +246,8 @@ func apply_transition(transition_id: String) -> Array[CBTypes.TurnEvent]:
 	var events: Array[CBTypes.TurnEvent] = []
 	match transition_id:
 		"SKIP_TUTORIAL":
+			if state.meta != null:
+				state.meta.tutorial_skipped_count += 1
 			ensure_vow_signed()
 			state.biome = CBTypes.Biome.FOREST
 			state.round_index = 1
@@ -238,6 +256,8 @@ func apply_transition(transition_id: String) -> Array[CBTypes.TurnEvent]:
 			events.append(CBTypes.TurnEvent.new(CBTypes.EventType.BOARD_SWEPT))
 		"NEXT_ROUND":
 			if state.stage == CBTypes.Stage.TUTORIAL:
+				if state.meta != null:
+					state.meta.tutorial_completed = true
 				ensure_vow_signed()
 				state.biome = CBTypes.Biome.FOREST
 				state.round_index = 1
@@ -245,6 +265,9 @@ func apply_transition(transition_id: String) -> Array[CBTypes.TurnEvent]:
 				CBForestBuilder.build_forest_round(state, pacing, _round_seed())
 				events.append(CBTypes.TurnEvent.new(CBTypes.EventType.BOARD_SWEPT))
 			elif state.stage == CBTypes.Stage.ON_GAME:
+				if state.meta != null:
+					state.meta.blend_habits_from_mind(state.mind)
+					state.meta.took_damage_in_current_round = false
 				var finished_round: int = state.round_index
 				if should_open_contract_table_after_round(finished_round):
 					open_draft_contract_table(CBTypes.Stage.ON_GAME)
@@ -266,6 +289,9 @@ func apply_transition(transition_id: String) -> Array[CBTypes.TurnEvent]:
 		"JUMP_DUNGEON":
 			events = debug_jump_to_dungeon()
 		"RESPAWN_ROUND":
+			if state.meta != null:
+				state.meta.blend_habits_from_mind(state.mind)
+				state.meta.took_damage_in_current_round = false
 			state.player_hp = state.player_max_hp
 			CBForestBuilder.build_forest_round(state, pacing, _round_seed())
 			events.append(CBTypes.TurnEvent.new(CBTypes.EventType.BOARD_SWEPT))
@@ -275,6 +301,9 @@ func apply_transition(transition_id: String) -> Array[CBTypes.TurnEvent]:
 				active_scenario.setup_grid(state)
 			events.append(CBTypes.TurnEvent.new(CBTypes.EventType.BOARD_SWEPT))
 		"BOSS_CHECKPOINT_RESPAWN":
+			if state.meta != null:
+				state.meta.blend_habits_from_mind(state.mind)
+				state.meta.took_damage_in_current_round = false
 			events = CBBossChoreographer.respawn_at_checkpoint(state)
 		"BOSS_VICTORY":
 			open_ending_table()
@@ -472,6 +501,131 @@ func debug_reset_current_stage() -> void:
 
 func get_current_biome_display_name() -> String:
 	return CBBiomeProfile.for_biome(state.biome).display_name
+
+
+func to_save_dict() -> Dictionary:
+	var signed_ids: Array[String] = []
+	for contract_def: CBContractDef in state.rules.signed_contracts:
+		signed_ids.append(contract_def.id)
+	var table_card_ids: Array[String] = []
+	for card_def: CBContractDef in state.table_cards:
+		table_card_ids.append(card_def.id)
+	return {
+		"schema_version": 1,
+		"stage": int(state.stage),
+		"biome": int(state.biome),
+		"round_index": state.round_index,
+		"base_seed": base_seed,
+		"player_hp": state.player_hp,
+		"player_max_hp": state.player_max_hp,
+		"biome_max_hp_bonus": state.biome_max_hp_bonus,
+		"total_hp_sacrificed": state.total_hp_sacrificed,
+		"signed_contract_ids": signed_ids,
+		"pending_next_round_after_contract": pending_next_round_after_contract,
+		"table_mode": state.table_mode,
+		"table_return_stage": int(state.table_return_stage),
+		"table_card_ids": table_card_ids,
+		"boss_checkpoint_phase": state.boss_checkpoint_phase,
+		"mind_snapshot": {
+			"habit_trap_breaker": state.mind.habit_trap_breaker,
+			"habit_edge_baiter": state.mind.habit_edge_baiter,
+			"habit_rusher": state.mind.habit_rusher,
+			"habit_dodger": state.mind.habit_dodger,
+			"habit_pendulum": state.mind.habit_pendulum,
+			"respect": state.mind.respect,
+			"boldness": state.mind.boldness,
+		},
+	}
+
+
+func from_save_dict(d: Dictionary) -> bool:
+	if d == null:
+		return false
+	if int(d.get("schema_version", 0)) != 1:
+		return false
+	var target_stage: int = int(d.get("stage", -1))
+	if (
+		target_stage != int(CBTypes.Stage.ON_GAME)
+		and target_stage != int(CBTypes.Stage.CONTRACT_TABLE)
+		and target_stage != int(CBTypes.Stage.BOSS_FIGHT)
+	):
+		return false
+
+	active_scenario = null
+	pending_next_round_after_scenario = false
+	pending_respect_bonus = 0.0
+	state.active_scenario_id = ""
+	state.active_sequence_id = ""
+	state.selected_ending_id = ""
+
+	base_seed = int(d.get("base_seed", base_seed))
+	state.rng.seed = base_seed
+	state.biome = int(d.get("biome", int(state.biome)))
+	state.round_index = maxi(1, int(d.get("round_index", 1)))
+	state.biome_max_hp_bonus = int(d.get("biome_max_hp_bonus", 0))
+	state.total_hp_sacrificed = int(d.get("total_hp_sacrificed", 0))
+	pending_next_round_after_contract = bool(d.get("pending_next_round_after_contract", false))
+
+	state.rules.signed_contracts.clear()
+	state.rules.suspended_for_boss = false
+	var signed_ids: Variant = d.get("signed_contract_ids", [])
+	if signed_ids is Array:
+		for id_value: Variant in (signed_ids as Array):
+			var contract_def: CBContractDef = _find_contract_by_id(String(id_value))
+			if contract_def != null:
+				state.rules.signed_contracts.append(contract_def)
+	state.rules.recompute(state)
+
+	var snapshot_value: Variant = d.get("mind_snapshot", {})
+	var snapshot: Dictionary = {}
+	if snapshot_value is Dictionary:
+		snapshot = snapshot_value as Dictionary
+
+	var saved_stage: int = target_stage
+	if saved_stage == int(CBTypes.Stage.ON_GAME):
+		CBForestBuilder.build_forest_round(state, pacing, _round_seed())
+		state.player_hp = clampi(int(d.get("player_hp", state.player_max_hp)), 1, state.player_max_hp)
+	elif saved_stage == int(CBTypes.Stage.CONTRACT_TABLE):
+		CBForestBuilder.build_forest_round(state, pacing, _round_seed())
+		state.stage = CBTypes.Stage.CONTRACT_TABLE
+		state.table_mode = String(d.get("table_mode", ""))
+		state.table_return_stage = int(d.get("table_return_stage", int(CBTypes.Stage.ON_GAME)))
+		state.table_cards.clear()
+		var card_ids: Variant = d.get("table_card_ids", [])
+		if card_ids is Array:
+			for card_id_value: Variant in (card_ids as Array):
+				var card_def: CBContractDef = _find_contract_by_id(String(card_id_value))
+				if card_def != null:
+					state.table_cards.append(card_def)
+		state.player_hp = clampi(int(d.get("player_hp", state.player_max_hp)), 1, state.player_max_hp)
+	else:
+		CBBossChoreographer.enter_boss_sanctum(state, false)
+		state.boss_checkpoint_phase = clampi(int(d.get("boss_checkpoint_phase", 1)), 1, 5)
+		CBBossChoreographer.respawn_at_checkpoint(state)
+
+	if not snapshot.is_empty():
+		state.mind.habit_trap_breaker = clampf(float(snapshot.get("habit_trap_breaker", 0.0)), 0.0, 1.0)
+		state.mind.habit_edge_baiter = clampf(float(snapshot.get("habit_edge_baiter", 0.0)), 0.0, 1.0)
+		state.mind.habit_rusher = clampf(float(snapshot.get("habit_rusher", 0.0)), 0.0, 1.0)
+		state.mind.habit_dodger = clampf(float(snapshot.get("habit_dodger", 0.0)), 0.0, 1.0)
+		state.mind.habit_pendulum = clampf(float(snapshot.get("habit_pendulum", 0.0)), 0.0, 1.0)
+		state.mind.respect = clampf(float(snapshot.get("respect", 0.0)), 0.0, 1.0)
+		state.mind.boldness = clampf(float(snapshot.get("boldness", state.mind.boldness)), 0.0, 1.0)
+	return true
+
+
+func _find_contract_by_id(contract_id: String) -> CBContractDef:
+	if contract_id.is_empty():
+		return null
+	if contract_id == "vow_origin":
+		return CBContractCatalog.create_vow()
+	for playable: CBContractDef in CBContractCatalog.get_all_playable():
+		if playable.id == contract_id:
+			return playable
+	for ending_card: CBContractDef in CBEndingCatalog.create_ending_cards():
+		if ending_card.id == contract_id:
+			return ending_card
+	return null
 
 
 func _round_seed() -> int:

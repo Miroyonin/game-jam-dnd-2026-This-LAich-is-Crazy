@@ -34,6 +34,8 @@ signal cutscene_confirm_requested()
 signal cutscene_skip_hold_changed(held: bool)
 signal menu_nav_requested(delta: int)
 signal menu_confirm_requested()
+signal reload_dialogues_requested()
+signal hard_wipe_saves_requested()
 
 const MAX_BUFFER: int = 1
 const DEFAULT_GUARD_SECONDS: float = 0.14
@@ -93,6 +95,13 @@ func _unhandled_input(event: InputEvent) -> void:
 				debug_cycle_mind_preset_requested.emit()
 			else:
 				debug_toggle_mind_requested.emit()
+			return
+		KEY_F6:
+			reload_dialogues_requested.emit()
+			return
+		KEY_F12:
+			if key_event.ctrl_pressed and key_event.shift_pressed:
+				hard_wipe_saves_requested.emit()
 			return
 		KEY_F7:
 			debug_open_table_requested.emit()
