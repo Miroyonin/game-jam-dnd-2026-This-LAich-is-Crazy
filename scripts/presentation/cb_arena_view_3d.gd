@@ -199,15 +199,29 @@ func set_camera_orbit(camera_side: int, yaw_deg: float) -> void:
 	_sync_proximity_occlusion(_last_player_pos)
 
 
+func _apply_orbit_z_offset(node: Node3D, yaw_deg: float) -> void:
+	if node == null or not node.has_meta("prop_z_offset"):
+		return
+	var z_off: float = float(node.get_meta("prop_z_offset"))
+	var orbit_off: Vector3 = Vector3(0.0, 0.0, z_off).rotated(Vector3.UP, deg_to_rad(yaw_deg))
+	node.position.x = orbit_off.x
+	node.position.z = orbit_off.z
+
+
 func _apply_orbit_to_tile_node(tile_n: Node3D, yaw_deg: float) -> void:
 	var tree_v: Node3D = tile_n.get_node_or_null("TreeVisual") as Node3D
 	if tree_v != null:
 		var prop_m: Node3D = CBForestVisuals.get_prop_mesh_node(tree_v)
 		if prop_m != null:
 			prop_m.rotation_degrees.y = yaw_deg
+			_apply_orbit_z_offset(prop_m, yaw_deg)
 		var halo: Node3D = tree_v.get_node_or_null("BrazierHalo") as Node3D
 		if halo != null:
 			halo.rotation_degrees.y = yaw_deg
+			_apply_orbit_z_offset(halo, yaw_deg)
+		var embers: Node3D = tree_v.get_node_or_null("BrazierEmberParticles") as Node3D
+		if embers != null:
+			_apply_orbit_z_offset(embers, yaw_deg)
 	var rays: Node3D = tile_n.get_node_or_null("BeaconGodrays") as Node3D
 	if rays != null:
 		rays.rotation_degrees.y = yaw_deg

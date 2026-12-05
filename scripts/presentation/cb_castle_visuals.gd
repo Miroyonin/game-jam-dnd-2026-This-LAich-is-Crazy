@@ -30,6 +30,7 @@ const CASTLE_PROP_SHADER_PATH: String = "res://shaders/cb_castle_prop.gdshader"
 const BRAZIER_LIGHT_SHADER_PATH: String = "res://shaders/cb_brazier_fakelight.gdshader"
 const CASTLE_DECOR_CHANCE: float = 0.30
 const DUNGEON_DECOR_CHANCE: float = 0.34
+const PROP_CENTER_Z_OFFSET: float = 0.26
 
 static var _floor_shader: Shader = null
 static var _castle_tileset_tex: Texture2D = null
@@ -539,6 +540,8 @@ static func add_castle_prop_visuals(tree_root: Node3D, prop_spec: Dictionary, us
 	prop_mesh.name = "CastleProp"
 	prop_mesh.mesh = _castle_prop_mesh
 	prop_mesh.material_override = _get_castle_prop_material(col, mask_mode, phase, use_dungeon_palette)
+	prop_mesh.position = Vector3(0.0, 0.0, PROP_CENTER_Z_OFFSET)
+	prop_mesh.set_meta("prop_z_offset", PROP_CENTER_Z_OFFSET)
 	prop_mesh.rotation_order = EULER_ORDER_YXZ
 	prop_mesh.rotation_degrees = Vector3(CBForestVisuals.PROP_TILT_DEG, 0.0, 0.0)
 	var s: float = float(prop_spec.get("scale", 1.0))
@@ -559,13 +562,17 @@ static func add_castle_prop_visuals(tree_root: Node3D, prop_spec: Dictionary, us
 		var halo := MeshInstance3D.new()
 		halo.name = "BrazierHalo"
 		halo.mesh = _brazier_halo_mesh
-		halo.position = Vector3(0.0, 0.62, 0.04)
+		halo.position = Vector3(0.0, 0.62, 0.04 + PROP_CENTER_Z_OFFSET)
+		halo.set_meta("prop_z_offset", 0.04 + PROP_CENTER_Z_OFFSET)
 		halo.rotation_degrees = Vector3(CBForestVisuals.PROP_TILT_DEG, 0.0, 0.0)
 		halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		halo.material_override = _get_brazier_light_material(phase, 0.42)
 		tree_root.add_child(halo)
 
-		tree_root.add_child(create_brazier_ember_particles())
+		var embers: CPUParticles3D = create_brazier_ember_particles()
+		embers.position.z = 0.02 + PROP_CENTER_Z_OFFSET
+		embers.set_meta("prop_z_offset", 0.02 + PROP_CENTER_Z_OFFSET)
+		tree_root.add_child(embers)
 
 
 static func create_brazier_ember_particles() -> CPUParticles3D:
@@ -702,6 +709,8 @@ static func add_dungeon_prop_visuals(tree_root: Node3D, prop_spec: Dictionary) -
 	prop_mesh.name = "DungeonProp"
 	prop_mesh.mesh = _castle_prop_mesh
 	prop_mesh.material_override = _get_dungeon_prop_material(col, phase)
+	prop_mesh.position = Vector3(0.0, 0.0, PROP_CENTER_Z_OFFSET)
+	prop_mesh.set_meta("prop_z_offset", PROP_CENTER_Z_OFFSET)
 	prop_mesh.rotation_order = EULER_ORDER_YXZ
 	prop_mesh.rotation_degrees = Vector3(CBForestVisuals.PROP_TILT_DEG, 0.0, 0.0)
 	var s: float = float(prop_spec.get("scale", 1.0))
