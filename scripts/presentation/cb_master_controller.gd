@@ -24,6 +24,7 @@ var _lich_voice: CBLichVoice = null
 var _stage_director: CBStageDirector = null
 var _cutscene_director: CBCutsceneDirector = null
 var _boss_intro_shown: bool = false
+var _current_music_track: String = ""
 var _main_menu_ui: CBMainMenuUi = null
 var _pause_menu_ui: CBPauseMenuUi = null
 var _flip_transition: CBFlipTransition = null
@@ -449,6 +450,7 @@ func _on_move_requested(dir: Vector2i) -> void:
 	_minimal_hud.sync_state(sequencer.state, sequencer.get_current_biome_display_name())
 	_minimal_hud.sync_mind_state(sequencer.state)
 	_sync_lightning_hum()
+	_sync_biome_music()
 	_process_lich_feedback(events)
 
 	for ev: CBTypes.TurnEvent in events:
@@ -766,6 +768,7 @@ func _on_interactive_contract_torn() -> void:
 	_minimal_hud.sync_state(sequencer.state, sequencer.get_current_biome_display_name())
 	_minimal_hud.sync_mind_state(sequencer.state)
 	_sync_lightning_hum()
+	_sync_biome_music()
 	_frame_camera(sequencer.state, false)
 	_arena_view.set_camera_orbit(_camera_side, _camera_yaw_deg)
 	_input_gateway.clear_buffer()
@@ -785,6 +788,45 @@ func _sync_lightning_hum() -> void:
 	_sfx_player.set_lightning_hum_active(threatens)
 
 
+func _sync_biome_music() -> void:
+	if not is_inside_tree() or sequencer == null or sequencer.state == null:
+		return
+	var st: CBWorldState = sequencer.state
+	if st.stage == CBTypes.Stage.MAIN_MENU:
+		_current_music_track = ""
+		return
+	var am: Node = get_node_or_null("/root/AudioManager")
+	if am == null:
+		return
+	var want_track: String = ""
+	if (st.stage == CBTypes.Stage.ON_GAME or st.stage == CBTypes.Stage.TUTORIAL) and st.biome == CBTypes.Biome.FOREST:
+		want_track = "res://audio/music/Forest.wav"
+	if want_track == _current_music_track:
+		return
+	_current_music_track = want_track
+	if want_track.is_empty():
+		am.call("stop_music", 0.6)
+		return
+	var stream: AudioStream = null
+	if ResourceLoader.exists(want_track):
+		var res: Resource = ResourceLoader.load(want_track)
+		if res is AudioStream:
+			stream = res as AudioStream
+	if stream == null:
+		var abs_path: String = ProjectSettings.globalize_path(want_track)
+		if FileAccess.file_exists(abs_path):
+			stream = AudioStreamWAV.load_from_file(abs_path)
+	if stream == null:
+		return
+	if stream is AudioStreamWAV:
+		var wav: AudioStreamWAV = stream as AudioStreamWAV
+		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		wav.loop_begin = 0
+		if wav.loop_end <= 0:
+			wav.loop_end = maxi(1, int(wav.get_length() * float(wav.mix_rate)))
+	am.call("play_music", stream, 0.8)
+
+
 func _rebuild_all(cascade_in: bool) -> void:
 	_arena_view.rebuild_from_state(sequencer.state, cascade_in)
 	if sequencer.state.stage != CBTypes.Stage.BOSS_FIGHT:
@@ -801,6 +843,7 @@ func _rebuild_all(cascade_in: bool) -> void:
 	_minimal_hud.sync_state(sequencer.state, sequencer.get_current_biome_display_name())
 	_minimal_hud.sync_mind_state(sequencer.state)
 	_sync_lightning_hum()
+	_sync_biome_music()
 	_frame_camera(sequencer.state, true)
 	_arena_view.set_camera_orbit(_camera_side, _camera_yaw_deg)
 	_sync_contract_table_state(true)
@@ -1715,6 +1758,7 @@ func _on_table_card_selected(card_index: int) -> void:
 	_minimal_hud.sync_state(sequencer.state, sequencer.get_current_biome_display_name())
 	_minimal_hud.sync_mind_state(sequencer.state)
 	_sync_lightning_hum()
+	_sync_biome_music()
 	var advanced_after_sign: bool = signed != null and (
 		sequencer.state.round_index != round_before
 		or sequencer.state.stage != stage_before
@@ -1743,6 +1787,7 @@ func _on_table_card_selected(card_index: int) -> void:
 
 func _finish_contract_table_close() -> void:
 	_sync_contract_table_state(false)
+	_sync_biome_music()
 	_auto_save_run()
 	_is_transitioning = false
 	_input_gateway.external_blocked = false
