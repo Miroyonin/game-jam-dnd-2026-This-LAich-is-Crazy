@@ -167,12 +167,6 @@
 							"y": 4,
 							"archetype": 0,
 							"hp": 2
-						},
-						{
-							"x": 0,
-							"y": -5,
-							"archetype": 3,
-							"hp": 2
 						}
 					],
 					"cutscene": []
@@ -237,29 +231,6 @@
 				{
 					"turn": 4,
 					"lich_moves": [
-						{
-							"move": "SPAWN_INCUBATOR",
-							"target_mode": "ABSOLUTE",
-							"offset": [
-								0,
-								0
-							],
-							"target_a": [
-								0,
-								4
-							],
-							"target_b": [
-								0,
-								4
-							],
-							"dir": [
-								0,
-								0
-							],
-							"cells": [],
-							"countdown": 1,
-							"params": {}
-						},
 						{
 							"move": "HAND_SLAM",
 							"target_mode": "LOCK_PLAYER",

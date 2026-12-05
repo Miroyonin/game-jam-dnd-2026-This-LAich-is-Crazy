@@ -354,12 +354,10 @@
 			},
 			"adaptive": {
 				"enabled": true,
-				"cooldown_turns": 3,
+				"cooldown_turns": 5,
 				"max_concurrent_telegraphs": 2,
 				"pool": [
-					"LOCK_PLAYER_SLAM_3X3",
-					"SPAWN_RICOCHET",
-					"SPAWN_INCUBATOR"
+					"LOCK_PLAYER_SLAM_3X3"
 				]
 			}
 		},

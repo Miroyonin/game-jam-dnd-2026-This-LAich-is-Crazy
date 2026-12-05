@@ -675,8 +675,12 @@ static func _apply_tile_entry(
 	)
 	var tile: int = int(entry.get("tile", 0))
 	if tile < 0:
+		if pos == state.player_pos:
+			return
 		state.grid.erase(pos)
 	else:
+		if not CBWorldState.is_passable_tile(tile) and (pos == state.player_pos or state.get_enemy_at(pos) != null):
+			return
 		state.set_tile(pos, tile)
 
 
