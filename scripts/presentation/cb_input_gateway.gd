@@ -77,51 +77,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 
 	match key_event.physical_keycode:
-		KEY_R:
-			if input_mode != InputMode.MENU:
-				debug_reset_requested.emit()
-			return
-		KEY_F1:
-			debug_complete_beacons_requested.emit()
-			return
-		KEY_F2:
-			debug_skip_tutorial_requested.emit()
-			return
-		KEY_F3:
-			debug_jump_castle_requested.emit()
-			return
-		KEY_F4:
-			debug_jump_dungeon_requested.emit()
-			return
-		KEY_F5:
-			if key_event.shift_pressed:
-				debug_cycle_mind_preset_requested.emit()
-			else:
-				debug_toggle_mind_requested.emit()
-			return
-		KEY_F6:
-			reload_dialogues_requested.emit()
-			return
-		KEY_F12:
-			if key_event.ctrl_pressed and key_event.shift_pressed:
-				hard_wipe_saves_requested.emit()
-			return
-		KEY_F7:
-			debug_open_table_requested.emit()
-			return
-		KEY_F8:
-			if key_event.ctrl_pressed:
-				debug_start_collapse_requested.emit()
-			elif key_event.shift_pressed:
-				debug_start_bridge_requested.emit()
-			else:
-				debug_test_cutscene_requested.emit()
-			return
-		KEY_F9:
-			if key_event.shift_pressed:
-				debug_boss_next_phase_requested.emit()
-			else:
-				debug_jump_boss_requested.emit()
+		KEY_R, KEY_F1, KEY_F2, KEY_F3, KEY_F4, KEY_F5, KEY_F6, KEY_F7, KEY_F8, KEY_F9, KEY_F12:
 			return
 
 	if input_mode == InputMode.MENU:

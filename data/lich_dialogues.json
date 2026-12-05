@@ -1586,110 +1586,78 @@
 			}
 		},
 		{
-			"id": "death_milestone_5",
-			"context": "DEATH_RESPAWN",
-			"priority": 95,
-			"once": true,
-			"when": {
-				"meta.deaths_total_eq": 5
-			},
-			"emotion": "happy",
-			"voice_tone": 0,
-			"pose": "APPLAUSE_SHRUG",
-			"lines": {
-				"ru": [
-					"Пять смертей! Юбилей. Мне испечь костяной торт?"
-				],
-				"en": [
-					"Five deaths! An anniversary. Should I bake a bone cake?"
-				]
-			}
-		},
-		{
-			"id": "death_milestone_10",
-			"context": "DEATH_RESPAWN",
-			"priority": 96,
-			"once": true,
-			"when": {
-				"meta.deaths_total_eq": 10
-			},
-			"emotion": "happy",
-			"voice_tone": 2,
-			"pose": "APPLAUSE_SHRUG",
-			"lines": {
-				"ru": [
-					"Десять! ОтЛИЧное упорство. Я начинаю к тебе привязываться."
-				],
-				"en": [
-					"Ten! LICH-erally unstoppable stubbornness. I'm getting attached."
-				]
-			}
-		},
-		{
 			"id": "death_generic_leaving",
 			"context": "DEATH_RESPAWN",
-			"priority": 25,
-			"when": {},
+			"priority": 72,
+			"when": {
+				"meta.deaths_total_gte": 2
+			},
 			"emotion": "happy",
 			"voice_tone": 0,
 			"pose": "NONE",
 			"lines": {
 				"ru": [
-					"Уже уходишь? Мы ещё не закончили."
+					"Смерть №{deaths_total}. Уже уходишь? Мы ещё не закончили."
 				],
 				"en": [
-					"Leaving already? We aren't done yet."
+					"Death #{deaths_total}. Leaving already? We aren't done."
 				]
 			}
 		},
 		{
 			"id": "death_generic_welcome_back",
 			"context": "DEATH_RESPAWN",
-			"priority": 25,
-			"when": {},
+			"priority": 72,
+			"when": {
+				"meta.deaths_total_gte": 2
+			},
 			"emotion": "idle",
 			"voice_tone": 0,
 			"pose": "NONE",
 			"lines": {
 				"ru": [
-					"С возвращением. Соскучился по мне?"
+					"Уже {deaths_total} раз. С возвращением — соскучился?"
 				],
 				"en": [
-					"Welcome back. Missed me?"
+					"{deaths_total} times already. Welcome back — missed me?"
 				]
 			}
 		},
 		{
 			"id": "death_generic_not_so_fast",
 			"context": "DEATH_RESPAWN",
-			"priority": 25,
-			"when": {},
+			"priority": 72,
+			"when": {
+				"meta.deaths_total_gte": 2
+			},
 			"emotion": "happy",
 			"voice_tone": 0,
 			"pose": "ACTION_GESTURE",
 			"lines": {
 				"ru": [
-					"Не так быстро. Ещё раз."
+					"Счётчик: {deaths_total}. Не так быстро, ещё раз."
 				],
 				"en": [
-					"Not so fast. Again."
+					"Counter: {deaths_total}. Not so fast, again."
 				]
 			}
 		},
 		{
 			"id": "death_generic_laugh",
 			"context": "DEATH_RESPAWN",
-			"priority": 25,
-			"when": {},
+			"priority": 72,
+			"when": {
+				"meta.deaths_total_gte": 2
+			},
 			"emotion": "happy",
 			"voice_tone": 2,
 			"pose": "APPLAUSE_SHRUG",
 			"lines": {
 				"ru": [
-					"ХАХАХАХА! ОтЛИЧный финал. Давай по новой."
+					"ХАХАХАХА! {deaths_total}-й откат. Давай по новой."
 				],
 				"en": [
-					"HAHAHAHA! A LICH-endary ending. Take two."
+					"HAHAHAHA! Reset #{deaths_total}. Take it from the top."
 				]
 			}
 		},

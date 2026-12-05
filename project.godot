@@ -11,8 +11,11 @@ config_version=5
 [application]
 
 config/name="Game-jam-DND-2027"
-run/main_scene="res://contract_main.tscn"
+run/main_scene="res://boot_loader.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
+boot_splash/bg_color=Color(0.0470588, 0.0431373, 0.0823529, 1)
+boot_splash/image="res://assets/ui/loading_lich_boot.png"
+boot_splash/fullsize=true
 config/icon="res://icon.svg"
 
 [autoload]
