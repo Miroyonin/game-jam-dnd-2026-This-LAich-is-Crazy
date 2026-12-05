@@ -653,10 +653,12 @@ func show_menu() -> void:
 
 func hide_menu(fade: bool = true) -> void:
 	ensure_ui()
+	var was_open: bool = _active or _intro_running
 	_active = false
 	_intro_running = false
 	_choice_locked = false
-	_stop_menu_music(0.35)
+	if was_open:
+		_stop_menu_music(0.35)
 	_kill_menu_tweens()
 	if _settings_window != null:
 		_settings_window.visible = false

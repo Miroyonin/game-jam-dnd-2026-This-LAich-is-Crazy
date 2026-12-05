@@ -502,6 +502,7 @@ func _sync_contract_seals(state: CBWorldState) -> void:
 
 func set_sacrifice_preview_cost(cost: int) -> void:
 	if _sacrifice_signing_active:
+		return
 	var clamped: int = maxi(0, cost)
 	if _sacrifice_preview_cost == clamped:
 		return

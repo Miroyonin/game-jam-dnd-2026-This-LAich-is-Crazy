@@ -807,6 +807,8 @@ func _sync_biome_music() -> void:
 		want_track = "res://audio/music/Forest.wav"
 	elif st.stage == CBTypes.Stage.ON_GAME and st.biome == CBTypes.Biome.CASTLE:
 		want_track = "res://audio/music/castle.wav"
+	elif st.stage == CBTypes.Stage.ON_GAME and st.biome == CBTypes.Biome.DUNGEON:
+		want_track = "res://audio/music/dungeon.wav"
 	if want_track == _current_music_track:
 		return
 	_current_music_track = want_track
