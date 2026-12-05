@@ -154,20 +154,14 @@ func ensure_ui() -> void:
 	_banner_panel.name = "DramaticBanner"
 	_banner_panel.visible = false
 	_banner_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_banner_panel.anchor_left = 0.18
-	_banner_panel.anchor_right = 0.82
-	_banner_panel.anchor_top = 0.78
-	_banner_panel.anchor_bottom = 0.90
-	var b_style := StyleBoxFlat.new()
-	b_style.bg_color = Color(0.07, 0.05, 0.11, 0.92)
-	b_style.border_color = Color("#a25ddc")
-	b_style.set_border_width_all(2)
-	b_style.set_corner_radius_all(8)
-	b_style.content_margin_left = 18
-	b_style.content_margin_right = 18
-	b_style.content_margin_top = 10
-	b_style.content_margin_bottom = 10
-	_banner_panel.add_theme_stylebox_override("panel", b_style)
+	_banner_panel.anchor_left = 0.08
+	_banner_panel.anchor_right = 0.92
+	_banner_panel.anchor_top = 0.92
+	_banner_panel.anchor_bottom = 0.92
+	_banner_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_banner_panel.custom_minimum_size = Vector2(0.0, 84.0)
+	_banner_panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_banner_panel.add_theme_stylebox_override("panel", CBUiFonts.create_dialog_panel_style(20.0, 14.0))
 	add_child(_banner_panel)
 
 	_banner_rtl = RichTextLabel.new()
@@ -176,7 +170,7 @@ func ensure_ui() -> void:
 	_banner_rtl.fit_content = true
 	_banner_rtl.scroll_active = false
 	_banner_rtl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_banner_rtl.add_theme_font_size_override("normal_font_size", 21)
+	_banner_rtl.add_theme_font_size_override("normal_font_size", 16)
 	_banner_rtl.add_theme_color_override("default_color", Color("#f4f0ea"))
 	_banner_panel.add_child(_banner_rtl)
 
@@ -213,17 +207,9 @@ func ensure_ui() -> void:
 	_bubble_panel.name = "DirectorSpeechBubble"
 	_bubble_panel.visible = false
 	_bubble_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_bubble_panel.custom_minimum_size = Vector2(372.0, 48.0)
-	var bubble_style := StyleBoxFlat.new()
-	bubble_style.bg_color = Color(0.07, 0.05, 0.11, 0.94)
-	bubble_style.border_color = Color("#a25ddc")
-	bubble_style.set_border_width_all(2)
-	bubble_style.set_corner_radius_all(10)
-	bubble_style.content_margin_left = 16
-	bubble_style.content_margin_right = 16
-	bubble_style.content_margin_top = 10
-	bubble_style.content_margin_bottom = 14
-	_bubble_panel.add_theme_stylebox_override("panel", bubble_style)
+	_bubble_panel.custom_minimum_size = Vector2(460.0, 48.0)
+	_bubble_panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_bubble_panel.add_theme_stylebox_override("panel", CBUiFonts.create_dialog_panel_style(18.0, 14.0))
 	add_child(_bubble_panel)
 
 	_bubble_rtl = RichTextLabel.new()
@@ -232,7 +218,7 @@ func ensure_ui() -> void:
 	_bubble_rtl.fit_content = true
 	_bubble_rtl.scroll_active = false
 	_bubble_rtl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_bubble_rtl.custom_minimum_size = Vector2(340.0, 24.0)
+	_bubble_rtl.custom_minimum_size = Vector2(424.0, 24.0)
 	_bubble_rtl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bubble_rtl.add_theme_font_size_override("normal_font_size", 15)
 	_bubble_rtl.add_theme_color_override("default_color", Color("#f4f0ea"))

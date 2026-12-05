@@ -7,6 +7,7 @@ extends CanvasLayer
 signal start_story_requested()
 signal start_tutorial_requested()
 signal continue_run_requested()
+signal reset_saves_requested()
 signal quit_requested()
 
 const XP_WINDOW_TEX_PATH: String = "res://assets/ui/windows_xp_ui.png"
@@ -18,8 +19,16 @@ static var _xp_window_tex: ImageTexture = null
 static var _xp_button_tex: ImageTexture = null
 
 var _root: Control = null
+var _windows_container: Control = null
 var _menu_window: Control = null
 var _hero_window: Control = null
+var _settings_window: Control = null
+var _settings_title_lbl: Label = null
+var _settings_font_btn: Button = null
+var _settings_sound_btn: Button = null
+var _settings_reset_btn: Button = null
+var _settings_close_btn: Button = null
+var _reset_confirm_armed: bool = false
 var _hero_content: Control = null
 var _menu_panel: PanelContainer = null
 var _vbox: VBoxContainer = null
@@ -108,12 +117,17 @@ func ensure_ui() -> void:
 	bg_black.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(bg_black)
 
+	_windows_container = Control.new()
+	_windows_container.name = "WindowsContainer"
+	_windows_container.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_windows_container.mouse_filter = Control.MOUSE_FILTER_PASS
+	_root.add_child(_windows_container)
+
 	var vp_size: Vector2 = _get_vp_size()
 	var menu_win_size := Vector2(390.0, 490.0)
 	var menu_win_pos := Vector2(maxf(24.0, vp_size.x * 0.06), maxf(24.0, (vp_size.y - menu_win_size.y) * 0.5))
 	var menu_bundle: Dictionary = _create_xp_window("MenuWindow", "Подземелье.exe...", menu_win_pos, menu_win_size)
 	_menu_window = menu_bundle["window"] as Control
-	_menu_window.z_index = 10
 	var menu_content: Control = menu_bundle["content"] as Control
 
 	_menu_panel = PanelContainer.new()
@@ -140,21 +154,14 @@ func ensure_ui() -> void:
 	_title_lbl.add_theme_color_override("font_color", Color("#3b1c32"))
 	_vbox.add_child(_title_lbl)
 
-	_sub_lbl = Label.new()
-	_sub_lbl.text = "v1.15 · Дуэль у доски"
-	_sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_sub_lbl.add_theme_font_size_override("font_size", 10)
-	_sub_lbl.add_theme_color_override("font_color", Color("#5c4452"))
-	_vbox.add_child(_sub_lbl)
-
 	var sep := HSeparator.new()
 	_vbox.add_child(sep)
 
 	_continue_button = _add_menu_button("ПРОДОЛЖИТЬ", "CONTINUE", false)
 	_add_menu_button("НАЧАТЬ", "STORY", false)
-	_add_menu_button("АРКАДА  (скоро в v2.0)", "ARCADE", true)
-	_add_menu_button("РИТМ  (скоро в v2.1)", "RHYTHM", true)
-	_add_menu_button(CBUiFonts.get_menu_toggle_label(), "TOGGLE_FONT", false)
+	_add_menu_button("АРКАДА (недоступно)", "ARCADE", true)
+	_add_menu_button("РИТМ (недоступно)", "RHYTHM", true)
+	_add_menu_button("НАСТРОЙКИ", "SETTINGS", false)
 	_add_menu_button("ВЫХОД", "QUIT", false)
 
 	_hint_lbl = Label.new()
@@ -169,7 +176,6 @@ func ensure_ui() -> void:
 	var hero_win_pos := Vector2(maxf(menu_win_pos.x + menu_win_size.x + 36.0, vp_size.x * 0.48), maxf(24.0, (vp_size.y - hero_win_size.y) * 0.5))
 	var hero_bundle: Dictionary = _create_xp_window("HeroWindow", "Вебкамера", hero_win_pos, hero_win_size, Color.BLACK)
 	_hero_window = hero_bundle["window"] as Control
-	_hero_window.z_index = 4
 	_hero_content = hero_bundle["content"] as Control
 	_hero_content.clip_contents = true
 
@@ -189,13 +195,15 @@ func ensure_ui() -> void:
 	_intro_sprite.intro_cutscene_finished.connect(_on_intro_cutscene_finished)
 	_hero_content.add_child(_intro_sprite)
 
+	_build_settings_window(vp_size)
+
 	var inv_w: float = minf(660.0, vp_size.x * 0.56)
 	var inv_h: float = 172.0
 	var inv_pos := Vector2((vp_size.x - inv_w) * 0.5, vp_size.y * 0.72)
-	var inv_bundle: Dictionary = _create_xp_window("LichInviteDialog", "Входящее сообщение...", inv_pos, Vector2(inv_w, inv_h))
+	var inv_bundle: Dictionary = _create_xp_window("LichInviteDialog", "Входящее сообщение...", inv_pos, Vector2(inv_w, inv_h), XP_FILL_COLOR, _root)
 	_invite_panel = inv_bundle["window"] as Control
 	_invite_panel.visible = false
-	_invite_panel.z_index = 25
+	_invite_panel.z_index = 50
 	_invite_panel.anchor_left = 0.5
 	_invite_panel.anchor_right = 0.5
 	_invite_panel.anchor_top = 0.72
@@ -249,7 +257,7 @@ func ensure_ui() -> void:
 	_fade_black_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_fade_black_rect.color = Color(0.0, 0.0, 0.0, 0.0)
 	_fade_black_rect.visible = false
-	_fade_black_rect.z_index = 40
+	_fade_black_rect.z_index = 70
 	_fade_black_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_fade_black_rect)
 
@@ -341,13 +349,18 @@ func _create_xp_button_style(tint: Color) -> StyleBox:
 	return sb
 
 
-func _create_xp_window(win_name: String, title_text: String, win_pos: Vector2, win_size: Vector2, fill_color: Color = XP_FILL_COLOR) -> Dictionary:
+func _create_xp_window(win_name: String, title_text: String, win_pos: Vector2, win_size: Vector2, fill_color: Color = XP_FILL_COLOR, parent_node: Control = null) -> Dictionary:
 	var win := Control.new()
 	win.name = win_name
 	win.position = win_pos
 	win.size = win_size
 	win.mouse_filter = Control.MOUSE_FILTER_STOP
-	_root.add_child(win)
+	var target_parent: Control = parent_node if parent_node != null else _windows_container
+	if target_parent == null:
+		target_parent = _root
+	target_parent.add_child(win)
+	if target_parent == _windows_container:
+		win.gui_input.connect(_on_window_body_input.bind(win))
 
 	var fill := ColorRect.new()
 	fill.name = "WindowFill"
@@ -408,6 +421,26 @@ func _create_xp_window(win_name: String, title_text: String, win_pos: Vector2, w
 	return {"window": win, "content": content}
 
 
+func _bring_window_to_front(win: Control) -> void:
+	if win == null or _windows_container == null or win.get_parent() != _windows_container:
+		return
+	win.move_to_front()
+	var z_step: int = 0
+	for ch: Node in _windows_container.get_children():
+		if ch is Control:
+			(ch as Control).z_index = z_step
+			z_step += 10
+
+
+func _on_window_body_input(event: InputEvent, win: Control) -> void:
+	if not _active or _intro_running or win == null:
+		return
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
+			_bring_window_to_front(win)
+
+
 func _on_window_drag_input(event: InputEvent, win: Control) -> void:
 	if not _active or _intro_running or win == null:
 		return
@@ -417,10 +450,7 @@ func _on_window_drag_input(event: InputEvent, win: Control) -> void:
 			if mb.pressed:
 				_drag_window = win
 				_drag_offset = mb.global_position - win.position
-				var other_win: Control = _hero_window if win == _menu_window else _menu_window
-				if other_win != null:
-					other_win.z_index = 4
-				win.z_index = 10
+				_bring_window_to_front(win)
 			elif _drag_window == win:
 				_drag_window = null
 	elif event is InputEventMouseMotion and _drag_window == win:
@@ -593,13 +623,15 @@ func show_menu() -> void:
 	if _menu_window != null:
 		_menu_window.visible = true
 		_menu_window.modulate.a = 1.0
-		_menu_window.z_index = 10
 		_menu_window.mouse_filter = Control.MOUSE_FILTER_STOP
 	if _hero_window != null:
 		_hero_window.visible = true
 		_hero_window.modulate.a = 1.0
-		_hero_window.z_index = 4
 		_hero_window.mouse_filter = Control.MOUSE_FILTER_STOP
+	if _settings_window != null:
+		_settings_window.visible = false
+	_bring_window_to_front(_hero_window)
+	_bring_window_to_front(_menu_window)
 	_drag_window = null
 	_top_window_z = 10
 	_apply_font_layout()
@@ -621,13 +653,13 @@ func show_menu() -> void:
 
 func hide_menu(fade: bool = true) -> void:
 	ensure_ui()
-	var was_open: bool = _active or _intro_running
 	_active = false
 	_intro_running = false
 	_choice_locked = false
-	if was_open:
-		_stop_menu_music(0.35)
+	_stop_menu_music(0.35)
 	_kill_menu_tweens()
+	if _settings_window != null:
+		_settings_window.visible = false
 	if _invite_panel != null:
 		_invite_panel.visible = false
 	if _fade_black_rect != null:
@@ -692,15 +724,125 @@ func _trigger_action(action_id: String) -> void:
 			_start_intro_cutscene()
 		"TUTORIAL":
 			start_tutorial_requested.emit()
-		"TOGGLE_FONT":
-			CBUiFonts.set_pixel_font_enabled(not CBUiFonts.is_pixel_font_enabled(), get_tree())
-			for i: int in range(_action_ids.size()):
-				if _action_ids[i] == "TOGGLE_FONT" and i < _buttons.size():
-					_buttons[i].text = CBUiFonts.get_menu_toggle_label()
-			_apply_font_layout()
-			_position_intro_for_menu()
+		"SETTINGS":
+			_toggle_settings_window()
 		"QUIT":
 			quit_requested.emit()
+
+
+func _build_settings_window(vp_size: Vector2) -> void:
+	var set_size := Vector2(430.0, 270.0)
+	var set_pos := Vector2(maxf(32.0, (vp_size.x - set_size.x) * 0.5), maxf(32.0, (vp_size.y - set_size.y) * 0.5))
+	var set_bundle: Dictionary = _create_xp_window("SettingsWindow", "Настройки.exe", set_pos, set_size)
+	_settings_window = set_bundle["window"] as Control
+	_settings_window.visible = false
+	var set_content: Control = set_bundle["content"] as Control
+
+	var pad := PanelContainer.new()
+	pad.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pad.mouse_filter = Control.MOUSE_FILTER_PASS
+	var empty_sb := StyleBoxEmpty.new()
+	empty_sb.content_margin_left = 18
+	empty_sb.content_margin_right = 18
+	empty_sb.content_margin_top = 12
+	empty_sb.content_margin_bottom = 14
+	pad.add_theme_stylebox_override("panel", empty_sb)
+	set_content.add_child(pad)
+
+	var svbox := VBoxContainer.new()
+	svbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	svbox.add_theme_constant_override("separation", 10)
+	pad.add_child(svbox)
+
+	_settings_title_lbl = Label.new()
+	_settings_title_lbl.text = "НАСТРОЙКИ"
+	_settings_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_settings_title_lbl.add_theme_font_size_override("font_size", 16)
+	_settings_title_lbl.add_theme_color_override("font_color", Color("#3b1c32"))
+	svbox.add_child(_settings_title_lbl)
+
+	svbox.add_child(HSeparator.new())
+
+	_settings_font_btn = _create_settings_button(CBUiFonts.get_menu_toggle_label(), _on_settings_font_pressed)
+	svbox.add_child(_settings_font_btn)
+
+	_settings_sound_btn = _create_settings_button(_get_sound_label(), _on_settings_sound_pressed)
+	svbox.add_child(_settings_sound_btn)
+
+	_settings_reset_btn = _create_settings_button("СБРОСИТЬ СОХРАНЕНИЕ", _on_settings_reset_pressed)
+	svbox.add_child(_settings_reset_btn)
+
+	_settings_close_btn = _create_settings_button("ЗАКРЫТЬ", func() -> void:
+		_reset_confirm_armed = false
+		_refresh_settings_labels()
+		if _settings_window != null:
+			_settings_window.visible = false
+	)
+	svbox.add_child(_settings_close_btn)
+
+
+func _create_settings_button(label_text: String, callback: Callable) -> Button:
+	var btn := Button.new()
+	btn.text = label_text
+	btn.custom_minimum_size = Vector2(0.0, 38.0)
+	btn.add_theme_font_size_override("font_size", 12)
+	_style_xp_button(btn)
+	btn.pressed.connect(callback)
+	return btn
+
+
+func _get_sound_label() -> String:
+	return "ЗВУК: ВЫКЛ" if AudioServer.is_bus_mute(0) else "ЗВУК: ВКЛ"
+
+
+func _refresh_settings_labels() -> void:
+	if _settings_font_btn != null:
+		_settings_font_btn.text = CBUiFonts.get_menu_toggle_label()
+	if _settings_sound_btn != null:
+		_settings_sound_btn.text = _get_sound_label()
+	if _settings_reset_btn != null:
+		_settings_reset_btn.text = "ТОЧНО СБРОСИТЬ?" if _reset_confirm_armed else "СБРОСИТЬ СОХРАНЕНИЕ"
+
+
+func _toggle_settings_window() -> void:
+	if _settings_window == null:
+		return
+	var opening: bool = not _settings_window.visible
+	_reset_confirm_armed = false
+	_settings_window.visible = opening
+	if opening:
+		_refresh_settings_labels()
+		_apply_font_layout()
+		var vp_size: Vector2 = _get_vp_size()
+		_settings_window.position = Vector2(
+			maxf(16.0, (vp_size.x - _settings_window.size.x) * 0.5),
+			maxf(16.0, (vp_size.y - _settings_window.size.y) * 0.5)
+		)
+		_bring_window_to_front(_settings_window)
+
+
+func _on_settings_font_pressed() -> void:
+	CBUiFonts.set_pixel_font_enabled(not CBUiFonts.is_pixel_font_enabled(), get_tree())
+	_refresh_settings_labels()
+	_apply_font_layout()
+	_position_intro_for_menu()
+
+
+func _on_settings_sound_pressed() -> void:
+	AudioServer.set_bus_mute(0, not AudioServer.is_bus_mute(0))
+	_refresh_settings_labels()
+
+
+func _on_settings_reset_pressed() -> void:
+	if not _reset_confirm_armed:
+		_reset_confirm_armed = true
+		_refresh_settings_labels()
+		return
+	_reset_confirm_armed = false
+	_refresh_settings_labels()
+	if _settings_window != null:
+		_settings_window.visible = false
+	reset_saves_requested.emit()
 
 
 func _apply_font_layout() -> void:
@@ -714,6 +856,13 @@ func _apply_font_layout() -> void:
 	for b: Button in _all_menu_buttons:
 		if b != null and is_instance_valid(b):
 			b.add_theme_font_size_override("font_size", 12 if is_px else 16)
+	if _settings_window != null:
+		_settings_window.size = Vector2(430.0, 320.0) if is_px else Vector2(360.0, 300.0)
+	if _settings_title_lbl != null:
+		_settings_title_lbl.add_theme_font_size_override("font_size", 16 if is_px else 22)
+	for sb: Button in [_settings_font_btn, _settings_sound_btn, _settings_reset_btn, _settings_close_btn]:
+		if sb != null and is_instance_valid(sb):
+			sb.add_theme_font_size_override("font_size", 12 if is_px else 16)
 	if _invite_panel != null:
 		var vp_size: Vector2 = _get_vp_size()
 		var inv_w: float = minf(660.0, vp_size.x * 0.56) if is_px else minf(560.0, vp_size.x * 0.46)
@@ -730,11 +879,12 @@ func _start_intro_cutscene() -> void:
 	_choice_locked = false
 	_stop_menu_music(0.45)
 	_drag_window = null
+	if _settings_window != null:
+		_settings_window.visible = false
 	if _menu_window != null:
 		_menu_window.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_menu_window.z_index = 4
 	if _hero_window != null:
-		_hero_window.z_index = 15
+		_bring_window_to_front(_hero_window)
 
 	var vp_size: Vector2 = _get_vp_size()
 	var menu_exit_x: float = -_menu_window.size.x - 60.0 if _menu_window != null else -460.0

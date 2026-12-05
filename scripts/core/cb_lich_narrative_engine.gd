@@ -68,16 +68,20 @@ static func pick_dialogue(
 		return {}
 
 	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		var pa: int = int(a.get("priority", 0))
-		var pb: int = int(b.get("priority", 0))
-		if pa != pb:
-			return pa > pb
 		var ida: String = String(a.get("id", ""))
 		var idb: String = String(b.get("id", ""))
+		var run_a: int = 1 if state.meta.seen_this_run.has(ida) else 0
+		var run_b: int = 1 if state.meta.seen_this_run.has(idb) else 0
+		if run_a != run_b:
+			return run_a < run_b
 		var sa: int = int(state.meta.seen_dialogues.get(ida, 0))
 		var sb: int = int(state.meta.seen_dialogues.get(idb, 0))
 		if sa != sb:
 			return sa < sb
+		var pa: int = int(a.get("priority", 0))
+		var pb: int = int(b.get("priority", 0))
+		if pa != pb:
+			return pa > pb
 		var salt: int = state.turn_index + state.meta.runs_started
 		return _stable_hash(ida, salt) < _stable_hash(idb, salt)
 	)

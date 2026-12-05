@@ -7,28 +7,31 @@ const ENDING_SLOTS: Array[Dictionary] = [
 	{
 		"id": "ending_slot_a",
 		"title": "ИСПОЛНЕНИЕ ЖЕЛАНИЯ",
-		"desc_bbcode": "[color=#f4b41b]Финал: Золотой пепел[/color]\nЛич сдерживает клятву Первого контракта и исполняет твоё заветное желание. Печать сгорает дотла.",
+		"desc_bbcode": "[color=#f4b41b]Финал: Золотой пепел[/color]\nЛич сдерживает слово. Твоё желание исполнено, а Первый контракт сгорает дотла.",
 		"epilogue_lines": [
 			{"text": "...Пусть будет так, как ты пожелал.", "tone": CBTypes.VoiceTone.WHISPER},
-			{"text": "Пергамент осыпается золотым пеплом.", "tone": CBTypes.VoiceTone.DRAMATIC},
+			{"text": "Пергамент осыпается золотым пеплом, и врата открываются.", "tone": CBTypes.VoiceTone.DRAMATIC},
+			{"text": "Сделка исполнена. Прощай, смертный.", "tone": CBTypes.VoiceTone.WHISPER},
 		],
 	},
 	{
 		"id": "ending_slot_b",
-		"title": "ЛАЗЕЙКА В КОНТРАКТЕ",
-		"desc_bbcode": "[color=#73eff7]Финал: Обходной путь[/color]\nТы обращаешь мелкий шрифт против самого Лича и вырываешь свободу, не заплатив по счетам.",
+		"title": "СОЮЗ С ЛИЧЕМ",
+		"desc_bbcode": "[color=#73eff7]Финал: Против хтонических багов[/color]\nТы желаешь остаться с лИИчем, чтобы вместе охранять цифровой данж и бороться с хтоническими багами.",
 		"epilogue_lines": [
-			{"text": "Любопытный выбор. Даже после конца ты ищешь обходной путь.", "tone": CBTypes.VoiceTone.MOCKING},
-			{"text": "Сделка закрыта. Врата открыты.", "tone": CBTypes.VoiceTone.DRAMATIC},
+			{"text": "Остаться со мной? Неожиданно... и весьма кстати.", "tone": CBTypes.VoiceTone.MOCKING},
+			{"text": "В одиночку с этими хтоническими багами в коде данжа не справиться.", "tone": CBTypes.VoiceTone.WHISPER},
+			{"text": "Что ж, напарник — бери перо, работы ещё много.", "tone": CBTypes.VoiceTone.DRAMATIC},
 		],
 	},
 	{
 		"id": "ending_slot_c",
 		"title": "ПУСТОЙ ЧЕРТОГ",
-		"desc_bbcode": "[color=#a25ddc]Финал: Отказ от награды[/color]\nТы разрываешь саму идею сделки и уходишь прочь, оставляя Лича наедине с безмолвной доской.",
+		"desc_bbcode": "[color=#a25ddc]Финал: Отказ от награды[/color]\nТы разрываешь сделку и уходишь без награды, оставляя лИИча наедине с пустой доской.",
 		"epilogue_lines": [
-			{"text": "Ты оставляешь меня одного среди пустых плит...", "tone": CBTypes.VoiceTone.WHISPER},
-			{"text": "Чертог затихает до следующего контракта.", "tone": CBTypes.VoiceTone.WHISPER},
+			{"text": "Ты уходишь с пустыми руками и оставляешь меня одного...", "tone": CBTypes.VoiceTone.WHISPER},
+			{"text": "Никакой награды. Никакой сделки.", "tone": CBTypes.VoiceTone.WHISPER},
+			{"text": "Чертог затихает до следующего заблудшего игрока.", "tone": CBTypes.VoiceTone.DRAMATIC},
 		],
 	},
 ]

@@ -581,10 +581,12 @@ func ensure_ui() -> void:
 	# Intro dialogue panel (Lich voice blips + typing)
 	_intro_dialogue_panel = PanelContainer.new()
 	_intro_dialogue_panel.name = "IntroDialoguePanel"
-	_intro_dialogue_panel.anchor_left = 0.20
-	_intro_dialogue_panel.anchor_right = 0.80
-	_intro_dialogue_panel.anchor_top = 0.78
-	_intro_dialogue_panel.anchor_bottom = 0.91
+	_intro_dialogue_panel.anchor_left = 0.08
+	_intro_dialogue_panel.anchor_right = 0.92
+	_intro_dialogue_panel.anchor_top = 0.94
+	_intro_dialogue_panel.anchor_bottom = 0.94
+	_intro_dialogue_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_intro_dialogue_panel.custom_minimum_size = Vector2(0.0, 84.0)
 	_intro_dialogue_panel.offset_left = 0.0
 	_intro_dialogue_panel.offset_right = 0.0
 	_intro_dialogue_panel.offset_top = 0.0
@@ -592,16 +594,8 @@ func ensure_ui() -> void:
 	_intro_dialogue_panel.visible = false
 	_intro_dialogue_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_intro_dialogue_panel.z_index = 31
-	var intro_style := StyleBoxFlat.new()
-	intro_style.bg_color = Color(0.055, 0.043, 0.078, 0.93)
-	intro_style.border_color = Color("#a25ddc")
-	intro_style.set_border_width_all(2)
-	intro_style.set_corner_radius_all(8)
-	intro_style.content_margin_left = 16
-	intro_style.content_margin_right = 16
-	intro_style.content_margin_top = 10
-	intro_style.content_margin_bottom = 10
-	_intro_dialogue_panel.add_theme_stylebox_override("panel", intro_style)
+	_intro_dialogue_panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_intro_dialogue_panel.add_theme_stylebox_override("panel", CBUiFonts.create_dialog_panel_style(18.0, 14.0))
 	_root.add_child(_intro_dialogue_panel)
 
 	_intro_dialogue_rtl = RichTextLabel.new()
@@ -611,7 +605,7 @@ func ensure_ui() -> void:
 	_intro_dialogue_rtl.scroll_active = false
 	_intro_dialogue_rtl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_intro_dialogue_rtl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_intro_dialogue_rtl.add_theme_font_size_override("normal_font_size", 18)
+	_intro_dialogue_rtl.add_theme_font_size_override("normal_font_size", 14)
 	_intro_dialogue_rtl.add_theme_color_override("default_color", Color("#f4f0ea"))
 	_intro_dialogue_panel.add_child(_intro_dialogue_rtl)
 
@@ -1199,8 +1193,10 @@ func _start_vow_dialogue() -> void:
 				lines.append((item as Dictionary).duplicate(true))
 	else:
 		lines = [
-			{"text": "Очнулся? Не трать время на вопросы.", "tone": CBTypes.VoiceTone.MOCKING, "delay": 10.0},
-			{"text": "Подпиши — и, может быть, выйдешь обратно.", "tone": CBTypes.VoiceTone.MOCKING, "delay": 10.0},
+			{"text": "Мухаххаха, наивный смертный, ты попал прямо в мою ловушку!", "tone": CBTypes.VoiceTone.DRAMATIC, "delay": 10.0},
+			{"text": "Я — великий и могучий лИИч, мастер этого цифрового данжа.", "tone": CBTypes.VoiceTone.DRAMATIC, "delay": 10.0},
+			{"text": "Предлагаю тебе заключить со мной сделку: ты пройдешь через всё моё подземелье, а взамен я дарую тебе свободу.", "tone": CBTypes.VoiceTone.MOCKING, "delay": 10.0},
+			{"text": "Вот так вот всё просто. Контракт на столе.", "tone": CBTypes.VoiceTone.MOCKING, "delay": 10.0},
 		]
 	_start_dialogue(lines, func() -> void:
 		if tok == _phase_token:
@@ -1457,25 +1453,34 @@ func _begin_lich_outro(signed_idx: int) -> void:
 			resolved_line = resolved_value as Dictionary
 	line_text = String(resolved_line.get("text", ""))
 	tone = int(resolved_line.get("tone", int(CBTypes.VoiceTone.MOCKING))) as CBTypes.VoiceTone
-	if line_text.is_empty():
-		if _table_mode == "VOW":
-			line_text = "Скреплено. Теперь посмотрим, как ты ходишь."
-			tone = CBTypes.VoiceTone.DRAMATIC
-		else:
-			if _poke_count >= 3:
-				line_text = "Дотыкался. Обратно на доску!"
-				tone = CBTypes.VoiceTone.ANNOYED
-			elif hp_cost >= 2:
-				line_text = "Щедрая жертва. Мне нравится."
-				tone = CBTypes.VoiceTone.MOCKING
-			elif hp_cost == 1:
-				line_text = "Честная плата. Поехали."
-				tone = CBTypes.VoiceTone.MOCKING
+	var outro_lines: Array = []
+	var raw_lines: Variant = resolved_line.get("lines", [])
+	if raw_lines is Array and not (raw_lines as Array).is_empty():
+		for item_l: Variant in (raw_lines as Array):
+			var s_l: String = String(item_l)
+			if not s_l.is_empty():
+				outro_lines.append({"text": s_l, "tone": tone, "delay": 10.0})
+	if outro_lines.is_empty():
+		if line_text.is_empty():
+			if _table_mode == "VOW":
+				line_text = "Скреплено. Теперь ты играешь по правилам моего цифрового данжа."
+				tone = CBTypes.VoiceTone.DRAMATIC
 			else:
-				line_text = "Скупишься на душу? Ну, как знаешь."
-				tone = CBTypes.VoiceTone.ANNOYED
+				if _poke_count >= 3:
+					line_text = "Дотыкался. Обратно на доску!"
+					tone = CBTypes.VoiceTone.ANNOYED
+				elif hp_cost >= 2:
+					line_text = "Щедрая жертва. Мне нравится."
+					tone = CBTypes.VoiceTone.MOCKING
+				elif hp_cost == 1:
+					line_text = "Честная плата. Поехали."
+					tone = CBTypes.VoiceTone.MOCKING
+				else:
+					line_text = "Скупишься на душу? Ну, как знаешь."
+					tone = CBTypes.VoiceTone.ANNOYED
+		outro_lines.append({"text": line_text, "tone": tone, "delay": 10.0})
 
-	_start_dialogue([{"text": line_text, "tone": tone, "delay": 10.0}], func() -> void:
+	_start_dialogue(outro_lines, func() -> void:
 		if tok != _phase_token:
 			return
 		if _table_3d != null:

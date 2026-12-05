@@ -24,8 +24,18 @@
 			"voice_tone": "MOCKING",
 			"pose": "APPLAUSE_SHRUG",
 			"lines": {
-				"ru": ["Разминка тебе больше не нужна. Подписывай — и продолжим с того места, где ты остановился."],
-				"en": ["No more warm-up for you. Sign, and we continue where you left off."]
+				"ru": [
+					"Мухаххаха, наивный смертный, ты попал прямо в мою ловушку!",
+					"Я — великий и могучий лИИч, мастер этого цифрового данжа.",
+					"Предлагаю тебе заключить со мной сделку: ты пройдешь через всё моё подземелье, а взамен я дарую тебе свободу.",
+					"Вот так вот всё просто. Контракт на столе."
+				],
+				"en": [
+					"Mwahaha, naive mortal, you walked straight into my trap!",
+					"I am the great and mighty lAIch, master of this digital dungeon.",
+					"Here is our deal: clear my entire dungeon, and I will grant you freedom.",
+					"That simple. The contract is on the table."
+				]
 			}
 		},
 		{
@@ -37,8 +47,18 @@
 			"voice_tone": "DRAMATIC",
 			"pose": "ACTION_GESTURE",
 			"lines": {
-				"ru": ["А, ещё один герой с пергаментом. Как трогательно.", "Подпиши Обет. Я обещаю быть почти честным."],
-				"en": ["Ah, another hero with parchment. How touching.", "Sign the Vow. I promise to be almost honest."]
+				"ru": [
+					"Мухаххаха, наивный смертный, ты попал прямо в мою ловушку!",
+					"Я — великий и могучий лИИч, мастер этого цифрового данжа.",
+					"Предлагаю тебе заключить со мной сделку: ты пройдешь через всё моё подземелье, а взамен я дарую тебе свободу.",
+					"Вот так вот всё просто. Контракт на столе."
+				],
+				"en": [
+					"Mwahaha, naive mortal, you walked straight into my trap!",
+					"I am the great and mighty lAIch, master of this digital dungeon.",
+					"Here is our deal: clear my entire dungeon, and I will grant you freedom.",
+					"That simple. The contract is on the table."
+				]
 			}
 		},
 		{

@@ -194,25 +194,16 @@ func ensure_visuals() -> void:
 	_speech_panel.theme = CBUiFonts.get_shared_theme()
 	_speech_panel.visible = false
 	_speech_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_speech_panel.custom_minimum_size = Vector2(360.0, 36.0)
-
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.11, 0.09, 0.16, 0.90)
-	style.border_color = Color("#a25ddc")
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(8)
-	style.content_margin_left = 12
-	style.content_margin_right = 12
-	style.content_margin_top = 6
-	style.content_margin_bottom = 6
-	_speech_panel.add_theme_stylebox_override("panel", style)
+	_speech_panel.custom_minimum_size = Vector2(460.0, 36.0)
+	_speech_panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_speech_panel.add_theme_stylebox_override("panel", CBUiFonts.create_dialog_panel_style(16.0, 12.0))
 	_speech_layer.add_child(_speech_panel)
 
 	_speech_label = RichTextLabel.new()
 	_speech_label.bbcode_enabled = true
 	_speech_label.fit_content = true
 	_speech_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_speech_label.custom_minimum_size = Vector2(336.0, 0.0)
+	_speech_label.custom_minimum_size = Vector2(428.0, 0.0)
 	_speech_label.scroll_active = false
 	_speech_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_speech_label.add_theme_font_size_override("normal_font_size", 14)

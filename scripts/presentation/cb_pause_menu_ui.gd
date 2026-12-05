@@ -5,14 +5,15 @@ extends CanvasLayer
 
 signal resume_requested()
 signal main_menu_requested()
+signal reset_saves_requested()
 
 const XP_WINDOW_TEX_PATH: String = "res://assets/ui/windows_xp_ui.png"
 const XP_BUTTON_TEX_PATH: String = "res://assets/ui/windows_xp_button.png"
 const PAUSE_VHS_SHADER_PATH: String = "res://shaders/cb_pause_vhs_2d.gdshader"
 const XP_PIXEL_SCALE: int = 3
 const XP_FILL_COLOR: Color = Color("#f4eae0")
-const WINDOW_SIZE_PIXEL: Vector2 = Vector2(440.0, 340.0)
-const WINDOW_SIZE_SANS: Vector2 = Vector2(360.0, 320.0)
+const WINDOW_SIZE_PIXEL: Vector2 = Vector2(440.0, 380.0)
+const WINDOW_SIZE_SANS: Vector2 = Vector2(360.0, 360.0)
 
 static var _xp_window_tex: ImageTexture = null
 static var _xp_button_tex: ImageTexture = null
@@ -28,6 +29,8 @@ var _hint_lbl: Label = null
 var _all_buttons: Array[Button] = []
 var _font_toggle_btn: Button = null
 var _sound_toggle_btn: Button = null
+var _reset_saves_btn: Button = null
+var _reset_confirm_armed: bool = false
 var _active: bool = false
 var _drag_active: bool = false
 var _drag_offset: Vector2 = Vector2.ZERO
@@ -126,6 +129,7 @@ func ensure_ui() -> void:
 
 	_font_toggle_btn = _add_xp_button(_settings_page, CBUiFonts.get_menu_toggle_label(), _on_toggle_font_pressed)
 	_sound_toggle_btn = _add_xp_button(_settings_page, _get_sound_label(), _on_toggle_sound_pressed)
+	_reset_saves_btn = _add_xp_button(_settings_page, "СБРОСИТЬ СОХРАНЕНИЕ", _on_reset_saves_pressed)
 	_add_xp_button(_settings_page, "НАЗАД", func() -> void:
 		_show_settings_page(false)
 	)
@@ -170,6 +174,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _show_settings_page(show_settings: bool) -> void:
+	_reset_confirm_armed = false
 	if _main_page != null:
 		_main_page.visible = not show_settings
 	if _settings_page != null:
@@ -182,6 +187,8 @@ func _refresh_settings_labels() -> void:
 		_font_toggle_btn.text = CBUiFonts.get_menu_toggle_label()
 	if _sound_toggle_btn != null:
 		_sound_toggle_btn.text = _get_sound_label()
+	if _reset_saves_btn != null:
+		_reset_saves_btn.text = "ТОЧНО СБРОСИТЬ?" if _reset_confirm_armed else "СБРОСИТЬ СОХРАНЕНИЕ"
 
 
 func _get_sound_label() -> String:
@@ -212,6 +219,16 @@ func _apply_font_layout() -> void:
 func _on_toggle_sound_pressed() -> void:
 	AudioServer.set_bus_mute(0, not AudioServer.is_bus_mute(0))
 	_refresh_settings_labels()
+
+
+func _on_reset_saves_pressed() -> void:
+	if not _reset_confirm_armed:
+		_reset_confirm_armed = true
+		_refresh_settings_labels()
+		return
+	_reset_confirm_armed = false
+	_refresh_settings_labels()
+	reset_saves_requested.emit()
 
 
 func _center_window() -> void:

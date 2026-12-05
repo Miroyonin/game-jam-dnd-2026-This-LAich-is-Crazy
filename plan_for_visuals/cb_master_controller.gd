@@ -24,6 +24,7 @@ var _lich_voice: CBLichVoice = null
 var _stage_director: CBStageDirector = null
 var _cutscene_director: CBCutsceneDirector = null
 var _boss_intro_shown: bool = false
+var _current_music_track: String = ""
 var _main_menu_ui: CBMainMenuUi = null
 var _pause_menu_ui: CBPauseMenuUi = null
 var _flip_transition: CBFlipTransition = null
@@ -120,6 +121,8 @@ func _ready() -> void:
 		_main_menu_ui.quit_requested.connect(_on_menu_quit)
 	if not _main_menu_ui.continue_run_requested.is_connected(_on_menu_continue_run):
 		_main_menu_ui.continue_run_requested.connect(_on_menu_continue_run)
+	if not _main_menu_ui.reset_saves_requested.is_connected(_on_hard_wipe_saves_requested):
+		_main_menu_ui.reset_saves_requested.connect(_on_hard_wipe_saves_requested)
 	if not _input_gateway.reload_dialogues_requested.is_connected(_on_reload_dialogues_requested):
 		_input_gateway.reload_dialogues_requested.connect(_on_reload_dialogues_requested)
 	if not _input_gateway.hard_wipe_saves_requested.is_connected(_on_hard_wipe_saves_requested):
@@ -157,6 +160,8 @@ func _ready() -> void:
 			_pause_menu_ui.resume_requested.connect(_on_pause_resume_requested)
 		if not _pause_menu_ui.main_menu_requested.is_connected(_on_pause_main_menu_requested):
 			_pause_menu_ui.main_menu_requested.connect(_on_pause_main_menu_requested)
+		if not _pause_menu_ui.reset_saves_requested.is_connected(_on_hard_wipe_saves_requested):
+			_pause_menu_ui.reset_saves_requested.connect(_on_hard_wipe_saves_requested)
 	if not _input_gateway.table_nav_requested.is_connected(_on_table_nav):
 		_input_gateway.table_nav_requested.connect(_on_table_nav)
 	if not _input_gateway.table_select_index_requested.is_connected(_on_table_select_index):
@@ -443,10 +448,13 @@ func _on_move_requested(dir: Vector2i) -> void:
 
 	_arena_view.sync_after_turn(sequencer.state, events)
 	_sfx_player.play_turn_events(events)
+	_sync_lightning_hum()
 	if sequencer.state.stage != CBTypes.Stage.CONTRACT_TABLE and _minimal_hud != null:
 		_minimal_hud.set_sacrifice_preview_cost(0)
 	_minimal_hud.sync_state(sequencer.state, sequencer.get_current_biome_display_name())
 	_minimal_hud.sync_mind_state(sequencer.state)
+	_sync_lightning_hum()
+	_sync_biome_music()
 	_process_lich_feedback(events)
 
 	for ev: CBTypes.TurnEvent in events:
@@ -469,6 +477,8 @@ func _on_move_requested(dir: Vector2i) -> void:
 			_pending_collapse_outro = true
 			_input_gateway.input_mode = CBInputGateway.InputMode.CUTSCENE
 			_input_gateway.clear_buffer()
+			_sfx_player.play_file("sfx_hero_fall.wav", 0.0)
+			_arena_view.play_hero_fall_with_tile(sequencer.state.player_pos, 0.85)
 			var outro_steps: Array[Dictionary] = (
 				CBScriptedSequence.build_dungeon_collapse_outro_full()
 				if transition_id == "COLLAPSE_FULL"
@@ -761,13 +771,67 @@ func _on_interactive_contract_torn() -> void:
 		_minimal_hud.set_sacrifice_preview_cost(0)
 	_minimal_hud.sync_state(sequencer.state, sequencer.get_current_biome_display_name())
 	_minimal_hud.sync_mind_state(sequencer.state)
+	_sync_lightning_hum()
+	_sync_biome_music()
 	_frame_camera(sequencer.state, false)
 	_arena_view.set_camera_orbit(_camera_side, _camera_yaw_deg)
 	_input_gateway.clear_buffer()
 	_input_gateway.input_mode = CBInputGateway.InputMode.ARENA
 
 
-func _rebuild_all(cascade_in: bool) -> void:
+func _sync_lightning_hum() -> void:
+	if _sfx_player == null or sequencer == null or sequencer.state == null:
+		return
+	var st: CBWorldState = sequencer.state
+	var in_combat: bool = st.stage == CBTypes.Stage.ON_GAME or st.stage == CBTypes.Stage.BOSS_FIGHT
+	var threatens: bool = (
+		in_combat
+		and st.active_ricochet != null
+		and bool(st.active_ricochet.get("threatens_player", false))
+	)
+	_sfx_player.set_lightning_hum_active(threatens)
+
+
+func _sync_biome_music() -> void:
+	if not is_inside_tree() or sequencer == null or sequencer.state == null:
+		return
+	var st: CBWorldState = sequencer.state
+	if st.stage == CBTypes.Stage.MAIN_MENU:
+		_current_music_track = ""
+		return
+	var am: Node = get_node_or_null("/root/AudioManager")
+	if am == null:
+		return
+	var want_track: String = ""
+	if (st.stage == CBTypes.Stage.ON_GAME or st.stage == CBTypes.Stage.TUTORIAL) and st.biome == CBTypes.Biome.FOREST:
+		want_track = "res://audio/music/Forest.wav"
+	if want_track == _current_music_track:
+		return
+	_current_music_track = want_track
+	if want_track.is_empty():
+		am.call("stop_music", 0.6)
+		return
+	var stream: AudioStream = null
+	if ResourceLoader.exists(want_track):
+		var res: Resource = ResourceLoader.load(want_track)
+		if res is AudioStream:
+			stream = res as AudioStream
+	if stream == null:
+		var abs_path: String = ProjectSettings.globalize_path(want_track)
+		if FileAccess.file_exists(abs_path):
+			stream = AudioStreamWAV.load_from_file(abs_path)
+	if stream == null:
+		return
+	if stream is AudioStreamWAV:
+		var wav: AudioStreamWAV = stream as AudioStreamWAV
+		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		wav.loop_begin = 0
+		if wav.loop_end <= 0:
+			wav.loop_end = maxi(1, int(wav.get_length() * float(wav.mix_rate)))
+	am.call("play_music", stream, 0.8)
+
+
+func _rebuild_all(cascade_in: bool, allow_table_intro: bool = false) -> void:
 	_arena_view.rebuild_from_state(sequencer.state, cascade_in)
 	if sequencer.state.stage != CBTypes.Stage.BOSS_FIGHT:
 		_lich_presence.reset_to_default_state()
@@ -782,9 +846,11 @@ func _rebuild_all(cascade_in: bool) -> void:
 		_minimal_hud.set_sacrifice_preview_cost(0)
 	_minimal_hud.sync_state(sequencer.state, sequencer.get_current_biome_display_name())
 	_minimal_hud.sync_mind_state(sequencer.state)
+	_sync_lightning_hum()
+	_sync_biome_music()
 	_frame_camera(sequencer.state, true)
 	_arena_view.set_camera_orbit(_camera_side, _camera_yaw_deg)
-	_sync_contract_table_state(true)
+	_sync_contract_table_state(not allow_table_intro, allow_table_intro)
 	if _main_menu_ui != null:
 		if sequencer.state.stage == CBTypes.Stage.MAIN_MENU:
 			_main_menu_ui.show_menu()
@@ -945,9 +1011,9 @@ func _on_debug_complete_beacons() -> void:
 			CBTypes.TurnEvent.new(CBTypes.EventType.PORTAL_OPENED, portal_pos, portal_pos)
 		])
 		_sfx_player.play_file("sfx_portal_open.wav")
-	if sequencer.state.stage != CBTypes.Stage.CONTRACT_TABLE and _minimal_hud != null:
-		_minimal_hud.set_sacrifice_preview_cost(0)
-	_minimal_hud.sync_state(sequencer.state, sequencer.get_current_biome_display_name())
+		if sequencer.state.stage != CBTypes.Stage.CONTRACT_TABLE and _minimal_hud != null:
+			_minimal_hud.set_sacrifice_preview_cost(0)
+		_minimal_hud.sync_state(sequencer.state, sequencer.get_current_biome_display_name())
 
 
 func _on_debug_skip_tutorial() -> void:
@@ -1267,6 +1333,7 @@ func _resolve_table_outro_line(signed_def: CBContractDef) -> Dictionary:
 		return {}
 	return {
 		"text": String(picked.get("text", "")),
+		"lines": picked.get("lines", []),
 		"tone": int(picked.get("voice_tone", int(CBTypes.VoiceTone.MOCKING))),
 	}
 
@@ -1318,7 +1385,7 @@ func _on_menu_start_story() -> void:
 	if _is_transitioning:
 		return
 	if _main_menu_ui != null:
-		_main_menu_ui.hide_menu(true)
+		_main_menu_ui.hide_menu(false)
 	if _lich_presence != null:
 		_lich_presence.reset_to_default_state()
 	var sm: Node = _get_save_manager()
@@ -1328,7 +1395,7 @@ func _on_menu_start_story() -> void:
 	if _lich_presence != null:
 		_lich_presence.frame_for_board(sequencer.state, true)
 		_lich_presence.sync_pose_from_state(sequencer.state)
-	_rebuild_all(false)
+	_rebuild_all(false, true)
 
 
 func _on_menu_continue_run() -> void:
@@ -1695,6 +1762,8 @@ func _on_table_card_selected(card_index: int) -> void:
 		_minimal_hud.set_sacrifice_preview_cost(0)
 	_minimal_hud.sync_state(sequencer.state, sequencer.get_current_biome_display_name())
 	_minimal_hud.sync_mind_state(sequencer.state)
+	_sync_lightning_hum()
+	_sync_biome_music()
 	var advanced_after_sign: bool = signed != null and (
 		sequencer.state.round_index != round_before
 		or sequencer.state.stage != stage_before
@@ -1723,6 +1792,7 @@ func _on_table_card_selected(card_index: int) -> void:
 
 func _finish_contract_table_close() -> void:
 	_sync_contract_table_state(false)
+	_sync_biome_music()
 	_auto_save_run()
 	_is_transitioning = false
 	_input_gateway.external_blocked = false
@@ -1801,7 +1871,7 @@ func _on_table_lich_poked(poke_count: int) -> void:
 		set_table_look_up(false, not is_inside_tree())
 
 
-func _sync_contract_table_state(immediate: bool = false) -> void:
+func _sync_contract_table_state(immediate: bool = false, direct_to_table_intro: bool = false) -> void:
 	if _flip_tween != null and is_instance_valid(_flip_tween):
 		_flip_tween.kill()
 		_flip_tween = null
@@ -1817,7 +1887,7 @@ func _sync_contract_table_state(immediate: bool = false) -> void:
 			_contract_table_ui.set_gaze_mood(sequencer.state.mind.mood, 0)
 		var do_instant: bool = immediate or DisplayServer.get_name() == "headless" or not is_inside_tree()
 		var enter_prof: Dictionary = CBFlipTransition.resolve_enter_profile(sequencer.state, sequencer.state.table_mode)
-		var can_fade: bool = _flip_transition != null and not _flip_transition.is_transitioning()
+		var can_fade: bool = (not direct_to_table_intro) and (not do_instant) and _flip_transition != null and not _flip_transition.is_transitioning()
 		if can_fade:
 			_flip_transition.play_fade(
 				enter_prof,
@@ -1846,7 +1916,7 @@ func _sync_contract_table_state(immediate: bool = false) -> void:
 					sequencer.state.table_cards,
 					sequencer.state.table_mode,
 					sequencer.state.player_max_hp,
-					_make_table_opts(true)
+					_make_table_opts(do_instant)
 				)
 	else:
 		var was_table_open: bool = _contract_table_ui != null and _contract_table_ui._active
@@ -1860,7 +1930,7 @@ func _sync_contract_table_state(immediate: bool = false) -> void:
 		):
 			target_mode = CBInputGateway.InputMode.CUTSCENE
 		_input_gateway.input_mode = target_mode
-		var can_fade: bool = _flip_transition != null and not _flip_transition.is_transitioning()
+		var can_fade: bool = (not direct_to_table_intro) and (not do_instant) and _flip_transition != null and not _flip_transition.is_transitioning()
 		if can_fade:
 			_flip_transition.play_fade(
 				CBFlipTransition.make_profile("CALM"),

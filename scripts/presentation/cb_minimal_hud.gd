@@ -400,6 +400,12 @@ func sync_state(state: CBWorldState, biome_display_name: String) -> void:
 		_hud_margin.visible = false
 		return
 	_hud_margin.visible = true
+	if state.stage != CBTypes.Stage.CONTRACT_TABLE or (_last_max_hp > 0 and state.player_max_hp != _last_max_hp):
+		_sacrifice_signing_active = false
+		_sacrifice_preview_cost = 0
+		if _sacrifice_fade_tween != null and is_instance_valid(_sacrifice_fade_tween):
+			_sacrifice_fade_tween.kill()
+			_sacrifice_fade_tween = null
 	_refresh_hp_hearts(state)
 
 	var target_ratio: float = clampf(float(state.player_hp) / maxf(1.0, float(state.player_max_hp)), 0.0, 1.0)
@@ -495,8 +501,9 @@ func _sync_contract_seals(state: CBWorldState) -> void:
 
 
 func set_sacrifice_preview_cost(cost: int) -> void:
+	if _sacrifice_signing_active:
 	var clamped: int = maxi(0, cost)
-	if _sacrifice_preview_cost == clamped and not _sacrifice_signing_active:
+	if _sacrifice_preview_cost == clamped:
 		return
 	_sacrifice_preview_cost = clamped
 	if _last_state_ref != null and _hp_hearts_box != null:

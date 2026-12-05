@@ -121,6 +121,8 @@ func _ready() -> void:
 		_main_menu_ui.quit_requested.connect(_on_menu_quit)
 	if not _main_menu_ui.continue_run_requested.is_connected(_on_menu_continue_run):
 		_main_menu_ui.continue_run_requested.connect(_on_menu_continue_run)
+	if not _main_menu_ui.reset_saves_requested.is_connected(_on_hard_wipe_saves_requested):
+		_main_menu_ui.reset_saves_requested.connect(_on_hard_wipe_saves_requested)
 	if not _input_gateway.reload_dialogues_requested.is_connected(_on_reload_dialogues_requested):
 		_input_gateway.reload_dialogues_requested.connect(_on_reload_dialogues_requested)
 	if not _input_gateway.hard_wipe_saves_requested.is_connected(_on_hard_wipe_saves_requested):
@@ -158,6 +160,8 @@ func _ready() -> void:
 			_pause_menu_ui.resume_requested.connect(_on_pause_resume_requested)
 		if not _pause_menu_ui.main_menu_requested.is_connected(_on_pause_main_menu_requested):
 			_pause_menu_ui.main_menu_requested.connect(_on_pause_main_menu_requested)
+		if not _pause_menu_ui.reset_saves_requested.is_connected(_on_hard_wipe_saves_requested):
+			_pause_menu_ui.reset_saves_requested.connect(_on_hard_wipe_saves_requested)
 	if not _input_gateway.table_nav_requested.is_connected(_on_table_nav):
 		_input_gateway.table_nav_requested.connect(_on_table_nav)
 	if not _input_gateway.table_select_index_requested.is_connected(_on_table_select_index):
@@ -829,7 +833,7 @@ func _sync_biome_music() -> void:
 	am.call("play_music", stream, 0.8)
 
 
-func _rebuild_all(cascade_in: bool) -> void:
+func _rebuild_all(cascade_in: bool, allow_table_intro: bool = false) -> void:
 	_arena_view.rebuild_from_state(sequencer.state, cascade_in)
 	if sequencer.state.stage != CBTypes.Stage.BOSS_FIGHT:
 		_lich_presence.reset_to_default_state()
@@ -848,7 +852,7 @@ func _rebuild_all(cascade_in: bool) -> void:
 	_sync_biome_music()
 	_frame_camera(sequencer.state, true)
 	_arena_view.set_camera_orbit(_camera_side, _camera_yaw_deg)
-	_sync_contract_table_state(true)
+	_sync_contract_table_state(not allow_table_intro, allow_table_intro)
 	if _main_menu_ui != null:
 		if sequencer.state.stage == CBTypes.Stage.MAIN_MENU:
 			_main_menu_ui.show_menu()
@@ -1331,6 +1335,7 @@ func _resolve_table_outro_line(signed_def: CBContractDef) -> Dictionary:
 		return {}
 	return {
 		"text": String(picked.get("text", "")),
+		"lines": picked.get("lines", []),
 		"tone": int(picked.get("voice_tone", int(CBTypes.VoiceTone.MOCKING))),
 	}
 
@@ -1382,7 +1387,7 @@ func _on_menu_start_story() -> void:
 	if _is_transitioning:
 		return
 	if _main_menu_ui != null:
-		_main_menu_ui.hide_menu(true)
+		_main_menu_ui.hide_menu(false)
 	if _lich_presence != null:
 		_lich_presence.reset_to_default_state()
 	var sm: Node = _get_save_manager()
@@ -1392,7 +1397,7 @@ func _on_menu_start_story() -> void:
 	if _lich_presence != null:
 		_lich_presence.frame_for_board(sequencer.state, true)
 		_lich_presence.sync_pose_from_state(sequencer.state)
-	_rebuild_all(false)
+	_rebuild_all(false, true)
 
 
 func _on_menu_continue_run() -> void:
@@ -1868,7 +1873,7 @@ func _on_table_lich_poked(poke_count: int) -> void:
 		set_table_look_up(false, not is_inside_tree())
 
 
-func _sync_contract_table_state(immediate: bool = false) -> void:
+func _sync_contract_table_state(immediate: bool = false, direct_to_table_intro: bool = false) -> void:
 	if _flip_tween != null and is_instance_valid(_flip_tween):
 		_flip_tween.kill()
 		_flip_tween = null
@@ -1884,7 +1889,7 @@ func _sync_contract_table_state(immediate: bool = false) -> void:
 			_contract_table_ui.set_gaze_mood(sequencer.state.mind.mood, 0)
 		var do_instant: bool = immediate or DisplayServer.get_name() == "headless" or not is_inside_tree()
 		var enter_prof: Dictionary = CBFlipTransition.resolve_enter_profile(sequencer.state, sequencer.state.table_mode)
-		var can_fade: bool = _flip_transition != null and not _flip_transition.is_transitioning()
+		var can_fade: bool = (not direct_to_table_intro) and (not do_instant) and _flip_transition != null and not _flip_transition.is_transitioning()
 		if can_fade:
 			_flip_transition.play_fade(
 				enter_prof,
@@ -1913,7 +1918,7 @@ func _sync_contract_table_state(immediate: bool = false) -> void:
 					sequencer.state.table_cards,
 					sequencer.state.table_mode,
 					sequencer.state.player_max_hp,
-					_make_table_opts(true)
+					_make_table_opts(do_instant)
 				)
 	else:
 		var was_table_open: bool = _contract_table_ui != null and _contract_table_ui._active
@@ -1927,7 +1932,7 @@ func _sync_contract_table_state(immediate: bool = false) -> void:
 		):
 			target_mode = CBInputGateway.InputMode.CUTSCENE
 		_input_gateway.input_mode = target_mode
-		var can_fade: bool = _flip_transition != null and not _flip_transition.is_transitioning()
+		var can_fade: bool = (not direct_to_table_intro) and (not do_instant) and _flip_transition != null and not _flip_transition.is_transitioning()
 		if can_fade:
 			_flip_transition.play_fade(
 				CBFlipTransition.make_profile("CALM"),
