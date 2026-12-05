@@ -140,6 +140,8 @@ var _look_down_zone: Control = null
 var _poke_button: TextureButton = null
 var _is_looking_up: bool = false
 var _poke_count: int = 0
+var _poke_ejections_this_visit: int = 0
+var _poke_lock_active: bool = false
 var _fade_tween: Tween = null
 var _cam_tween: Tween = null
 
@@ -764,6 +766,9 @@ func show_cards(cards: Array[CBContractDef], table_mode: String, player_max_hp: 
 		_look_down_zone.visible = false
 	if _poke_button != null:
 		_poke_button.visible = false
+	_poke_count = 0
+	_poke_ejections_this_visit = 0
+	_poke_lock_active = false
 
 	if table_mode == "VOW":
 		_title_label.text = CBLocale.pick("ПЕРВЫЙ ОБЕТ ЛИЧА", "THE LICH'S FIRST VOW")
@@ -1014,6 +1019,9 @@ func hide_cards() -> void:
 		_hand_bubble_panel.visible = false
 	if _poke_button != null:
 		_poke_button.visible = false
+	_poke_count = 0
+	_poke_ejections_this_visit = 0
+	_poke_lock_active = false
 	if _look_down_zone != null:
 		_look_down_zone.visible = false
 	_clear_cards()
@@ -1077,6 +1085,9 @@ func _on_table_select_ready() -> void:
 		_look_down_zone.visible = false
 	if _poke_button != null:
 		_poke_button.visible = false
+	_poke_count = 0
+	_poke_ejections_this_visit = 0
+	_poke_lock_active = false
 	if _title_label != null:
 		_title_label.visible = true
 	if _hint_label != null:
@@ -1097,6 +1108,9 @@ func _begin_lich_intro(table_mode: String) -> void:
 		_look_down_zone.visible = false
 	if _poke_button != null:
 		_poke_button.visible = false
+	_poke_count = 0
+	_poke_ejections_this_visit = 0
+	_poke_lock_active = false
 	if _title_label != null:
 		_title_label.visible = false
 	if _hint_label != null:
@@ -1440,6 +1454,9 @@ func _begin_lich_outro(signed_idx: int) -> void:
 		_look_down_zone.visible = false
 	if _poke_button != null:
 		_poke_button.visible = false
+	_poke_count = 0
+	_poke_ejections_this_visit = 0
+	_poke_lock_active = false
 	if _tooltip_panel != null:
 		_tooltip_panel.visible = false
 	if _title_label != null:
@@ -1498,6 +1515,8 @@ func _begin_lich_outro(signed_idx: int) -> void:
 			if not s_l.is_empty():
 				outro_lines.append({"text": s_l, "tone": tone, "delay": 10.0})
 	if outro_lines.is_empty():
+		if line_text.is_empty() and signed_def != null and not signed_def.get_localized_taunt().is_empty():
+			line_text = signed_def.get_localized_taunt()
 		if line_text.is_empty():
 			if _table_mode == "VOW":
 				line_text = CBLocale.pick("Скреплено. Теперь ты играешь по правилам моего цифрового данжа.", "Sealed. Now you play by the rules of my digital dungeon.")
@@ -1538,12 +1557,50 @@ func _emit_outro_snap(signed_idx: int, profile: Dictionary, force_card: bool) ->
 		card_selected.emit(signed_idx)
 
 
+func show_poke_dialogue(
+	text: String,
+	tone: CBTypes.VoiceTone,
+	hold_sec: float = 1.65,
+	on_done: Callable = Callable(),
+	lock_poke: bool = false
+) -> void:
+	if text.is_empty():
+		if on_done.is_valid():
+			on_done.call()
+		return
+	if not _is_looking_up:
+		if on_done.is_valid():
+			on_done.call()
+		return
+	_poke_lock_active = lock_poke
+	if lock_poke:
+		_poke_ejections_this_visit += 1
+		if _poke_button != null:
+			_poke_button.visible = false
+		if _look_down_zone != null:
+			_look_down_zone.visible = false
+	var tok: int = _phase_token
+	var done_fired: Array[bool] = [false]
+	var wrapped_done := func() -> void:
+		if done_fired[0]:
+			return
+		done_fired[0] = true
+		_poke_lock_active = false
+		if tok == _phase_token and on_done.is_valid():
+			on_done.call()
+	_start_dialogue([{"text": text, "tone": tone, "delay": hold_sec}], wrapped_done)
+
+
 func set_looking_up(looking_up: bool, instant: bool = false) -> void:
 	if not _active or _table_content == null or is_signing():
 		return
 	if _table_phase == TablePhase.LICH_INTRO or _table_phase == TablePhase.LICH_OUTRO:
 		return
 	_is_looking_up = looking_up
+	if not looking_up:
+		_poke_count = 0
+		_poke_lock_active = false
+		_dialogue_clear()
 	_kill_fade_tween()
 	_kill_cam_tween()
 	if _look_up_zone != null:
@@ -1984,6 +2041,24 @@ func _kill_cam_tween() -> void:
 func _input(event: InputEvent) -> void:
 	if (_table_phase == TablePhase.LICH_INTRO or _table_phase == TablePhase.LICH_OUTRO) and _dialogue_active_line:
 		if _is_dialogue_skip_event(event):
+			_on_dialogue_skip()
+			if is_inside_tree() and get_viewport() != null:
+				get_viewport().set_input_as_handled()
+			return
+	if _is_looking_up and _dialogue_active_line and _table_phase == TablePhase.TABLE_SELECT:
+		var skip_poke: bool = false
+		if event is InputEventKey:
+			var ke_p: InputEventKey = event as InputEventKey
+			if ke_p.pressed and not ke_p.echo and (ke_p.keycode == KEY_SPACE or ke_p.keycode == KEY_ENTER or ke_p.keycode == KEY_KP_ENTER):
+				skip_poke = true
+		elif event is InputEventMouseButton:
+			var mb_p: InputEventMouseButton = event as InputEventMouseButton
+			if mb_p.pressed and mb_p.button_index == MOUSE_BUTTON_LEFT:
+				if _poke_lock_active:
+					skip_poke = true
+				elif _poke_button == null or not _poke_button.visible or not _poke_button.get_global_rect().has_point(mb_p.position):
+					skip_poke = true
+		if skip_poke:
 			_on_dialogue_skip()
 			if is_inside_tree() and get_viewport() != null:
 				get_viewport().set_input_as_handled()

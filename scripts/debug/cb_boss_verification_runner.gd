@@ -45,6 +45,11 @@ func _run_all() -> void:
 	_test_v1162_cutscene_silences_stage_director_banner()
 	_test_v1162_lock_player_pattern_zero_dodge_degradation()
 	_test_v1162_no_mid_phase_teleport_across_patterns()
+	_test_v117_no_unmotivated_taunts_in_core()
+	_test_v117_table_poke_speaks_before_eject_and_triggers_anger()
+	_test_v117_contract_specific_table_and_combat_reactions()
+	_test_v117_death_respawn_no_spam_counter()
+	_test_v117_combat_speech_budget_throttle()
 
 
 func _assert(cond: bool, msg: String) -> void:
@@ -1418,3 +1423,143 @@ func _test_v1162_no_mid_phase_teleport_across_patterns() -> void:
 		_assert(st.player_pos == shifted, "Phase %d second-pattern arena application must not teleport the player" % phase)
 		checked += 1
 	_assert(checked >= 5, "No mid-phase teleport check must exercise all 5 live phases, checked=%d" % checked)
+
+
+func _test_v117_no_unmotivated_taunts_in_core() -> void:
+	_assert(CBLichTaunts.get_bluff_taunt(0) == "", "get_bluff_taunt must return empty string")
+	_assert(CBLichTaunts.get_trickster_taunt("TRICKSTER_CLEAR_PATH", 0) == "", "TRICKSTER_CLEAR_PATH taunt must be empty")
+	_assert(CBLichTaunts.get_trickster_taunt("TRICKSTER_FINISH_ENEMY", 0) == "", "TRICKSTER_FINISH_ENEMY taunt must be empty")
+	_assert(CBLichTaunts.get_trigger_taunt("STRAIGHT_RUSH", 0) == "", "get_trigger_taunt must be empty")
+	_assert(CBLichTaunts.get_dodge_streak_taunt(-1) == "", "get_dodge_streak_taunt must be empty")
+	_assert(CBLichTaunts.get_for_cause(CBTypes.CauseId.CAUSE_CASTLE_SHIFT, 0) == "", "CAUSE_CASTLE_SHIFT taunt must be empty")
+	_assert(not CBLichTaunts.get_for_cause(CBTypes.CauseId.CAUSE_TRAPPED, 0).is_empty(), "CAUSE_TRAPPED taunt must remain non-empty")
+
+
+func _test_v117_table_poke_speaks_before_eject_and_triggers_anger() -> void:
+	CBLichNarrativeEngine.reload_from_disk()
+	var st := CBWorldState.new()
+	st.meta = CBMetaMemory.new()
+	st.mind = CBLichMind.new()
+	for poke_i: int in range(1, 6):
+		var is_eject: bool = poke_i >= 5
+		var picked: Dictionary = CBLichNarrativeEngine.pick_dialogue("TABLE_POKE", st, {
+			"poke_count": poke_i,
+			"ejection_count": 0,
+			"is_eject": is_eject,
+		}, "ru")
+		_assert(not String(picked.get("text", "")).is_empty(), "TABLE_POKE %d must return non-empty text" % poke_i)
+	st.mind.apply_table_poke_anger(1)
+	_assert(st.mind.table_anger_level == 1, "First poke ejection must set table_anger_level=1")
+	_assert(st.mind.table_anger_turns_left == 6, "First poke ejection must set table_anger_turns_left=6")
+
+	var rep_warn: Dictionary = CBLichNarrativeEngine.pick_dialogue("TABLE_POKE", st, {
+		"poke_count": 1,
+		"ejection_count": 1,
+		"is_eject": false,
+	}, "ru")
+	_assert(String(rep_warn.get("id", "")) == "poke_repeat_warn", "Repeat poke 1 must match poke_repeat_warn")
+	var rep_eject: Dictionary = CBLichNarrativeEngine.pick_dialogue("TABLE_POKE", st, {
+		"poke_count": 2,
+		"ejection_count": 1,
+		"is_eject": true,
+	}, "ru")
+	_assert(String(rep_eject.get("id", "")) == "poke_repeat_eject", "Repeat poke 2 must match poke_repeat_eject")
+	st.mind.apply_table_poke_anger(2)
+	_assert(st.mind.table_anger_level == 2, "Second poke ejection must raise table_anger_level to 2")
+
+
+func _test_v117_contract_specific_table_and_combat_reactions() -> void:
+	CBLichNarrativeEngine.reload_from_disk()
+	var st := CBWorldState.new()
+	st.meta = CBMetaMemory.new()
+	var outro: Dictionary = CBLichNarrativeEngine.pick_dialogue("TABLE_OUTRO", st, {
+		"contract_id": "master_hand",
+		"hp_sacrifice_cost": 0,
+	}, "ru")
+	_assert(String(outro.get("id", "")) == "outro_master_hand", "master_hand TABLE_OUTRO must match outro_master_hand")
+
+	var c1: Dictionary = CBLichNarrativeEngine.pick_dialogue("COMBAT_REACT", st, {
+		"react_kind": "CONTRACT_MASTER_HAND",
+	}, "ru")
+	_assert(String(c1.get("id", "")) == "react_master_hand", "First CONTRACT_MASTER_HAND must match react_master_hand")
+	var c2: Dictionary = CBLichNarrativeEngine.pick_dialogue("COMBAT_REACT", st, {
+		"react_kind": "CONTRACT_MASTER_HAND",
+	}, "ru")
+	_assert(c2.is_empty(), "Second CONTRACT_MASTER_HAND in same run must be silent (once_per_run)")
+
+
+func _test_v117_death_respawn_no_spam_counter() -> void:
+	CBLichNarrativeEngine.reload_from_disk()
+	var st := CBWorldState.new()
+	st.meta = CBMetaMemory.new()
+	st.stage = CBTypes.Stage.ON_GAME
+	st.meta.last_death_cause = "ENEMY"
+
+	st.meta.deaths_total = 1
+	var d1: Dictionary = CBLichNarrativeEngine.pick_dialogue("DEATH_RESPAWN", st, {}, "ru")
+	_assert(String(d1.get("id", "")) == "death_first", "1st death must match death_first")
+
+	st.meta.deaths_total = 2
+	var d2: Dictionary = CBLichNarrativeEngine.pick_dialogue("DEATH_RESPAWN", st, {}, "ru")
+	_assert(String(d2.get("id", "")) == "death_cause_enemy", "2nd death with ENEMY must match death_cause_enemy")
+
+	st.meta.deaths_total = 3
+	var d3: Dictionary = CBLichNarrativeEngine.pick_dialogue("DEATH_RESPAWN", st, {}, "ru")
+	_assert(d3.is_empty(), "3rd death with already seen ENEMY cause must be silent")
+
+	st.meta.deaths_total = 4
+	var d4: Dictionary = CBLichNarrativeEngine.pick_dialogue("DEATH_RESPAWN", st, {}, "ru")
+	_assert(d4.is_empty(), "4th death with already seen ENEMY cause must be silent")
+
+	st.meta.deaths_total = 5
+	var d5: Dictionary = CBLichNarrativeEngine.pick_dialogue("DEATH_RESPAWN", st, {}, "ru")
+	_assert(String(d5.get("id", "")) == "death_five", "5th death must match death_five milestone")
+
+
+func _test_v117_combat_speech_budget_throttle() -> void:
+	var packed: PackedScene = load("res://contract_main.tscn") as PackedScene
+	_assert(packed != null, "contract_main.tscn must load for speech budget check")
+	if packed == null:
+		return
+	var orphans_before: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	var ctrl: CBMasterController = packed.instantiate() as CBMasterController
+	get_root().add_child(ctrl)
+	ctrl._ready()
+	ctrl.sequencer.start_new_game(CBPacingProfile.create_on_game(), 777, true, false)
+	ctrl.sequencer.state.stage = CBTypes.Stage.ON_GAME
+	ctrl.sequencer.state.turn_index = 1
+	ctrl._combat_speech_cd_sec = 0.0
+	ctrl._combat_speech_last_turn = -100
+
+	var ev1 := CBTypes.TurnEvent.new(
+		CBTypes.EventType.ENEMY_FELL_ABYSS,
+		Vector2i.ZERO,
+		Vector2i.ZERO,
+		Vector2i.ZERO,
+		1,
+		CBTypes.CauseId.NONE
+	)
+	ctrl._process_lich_feedback([ev1])
+	var first_speech: String = ctrl._lich_presence.current_speech
+	_assert(not first_speech.is_empty(), "First combat reaction must speak")
+	_assert(ctrl._combat_speech_cd_sec > 0.0, "First combat reaction must arm _combat_speech_cd_sec")
+
+	ctrl.sequencer.state.turn_index = 2
+	ctrl._lich_presence.current_speech = ""
+	var ev2 := CBTypes.TurnEvent.new(
+		CBTypes.EventType.TREE_HIT_ENEMY,
+		Vector2i.ZERO,
+		Vector2i.ZERO,
+		Vector2i.ZERO,
+		2,
+		CBTypes.CauseId.NONE
+	)
+	ctrl._process_lich_feedback([ev2])
+	_assert(ctrl._lich_presence.current_speech.is_empty(), "Second combat reaction within cooldown/turn limit must be throttled")
+
+	_assert(CBLichNarrativeEngine.reload_from_disk(), "reload_from_disk() must succeed on updated lich_dialogues.json")
+
+	get_root().remove_child(ctrl)
+	ctrl.free()
+	var orphans_after: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	_assert(orphans_after == orphans_before, "Combat speech budget test must leak 0 orphan nodes, delta=%d" % (orphans_after - orphans_before))

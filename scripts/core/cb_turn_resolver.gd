@@ -183,7 +183,7 @@ static func step_player(
 						dir,
 						-1,
 						CBTypes.CauseId.NONE,
-						CBLichTaunts.get_special("SUMMON_BLOCKED"),
+						"",
 						{"was_cd1": was_cd1_sum}
 					))
 			elif state.pending_lich_move != null and state.pending_lich_move.move == CBTypes.LichMove.SWAP_BLOCKS:
@@ -197,7 +197,7 @@ static func step_player(
 						dir,
 						-1,
 						CBTypes.CauseId.NONE,
-						CBLichTaunts.get_special("SWAP_BLOCKED"),
+						"",
 						{"was_cd1": was_cd1_sw}
 					))
 			elif state.pending_lich_move != null and state.pending_lich_move.move == CBTypes.LichMove.PLACE_TRAP:
@@ -211,7 +211,7 @@ static func step_player(
 						dir,
 						-1,
 						CBTypes.CauseId.NONE,
-						CBLichTaunts.get_special("TRAP_BLOCKED"),
+						"",
 						{"was_cd1": was_cd1_tr}
 					))
 
@@ -847,13 +847,10 @@ static func step_world(
 				state.pending_lich_move = next_mv
 				if CBTypes.is_dangerous_move(next_mv.move):
 					new_dangerous_telegraph = true
-				var bark_cd: int = state.mind.config.bark_cooldown_turns if state.mind.config != null else 3
+				var bark_cd: int = state.mind.config.bark_cooldown_turns if state.mind.config != null else 8
 				var is_high_prio: bool = (
 					next_mv.cause_id == CBTypes.CauseId.CAUSE_TRAPPED
 					or state.mind.pending_high_prio_taunt
-					or bool(next_mv.params.get("restore_window", false))
-					or bool(next_mv.params.get("expand_chasm", false))
-					or next_mv.move == CBTypes.LichMove.SPLIT_TEAR
 				)
 				state.mind.pending_high_prio_taunt = false
 				var taunt_text: String = ""
@@ -862,14 +859,6 @@ static func step_world(
 					if not state.mind.pending_reasoning_taunt.is_empty():
 						taunt_text = state.mind.pending_reasoning_taunt
 						state.mind.pending_reasoning_taunt = ""
-					elif bool(next_mv.params.get("restore_window", false)):
-						taunt_text = CBLichTaunts.get_special("ABYSS_SLAM")
-					elif bool(next_mv.params.get("expand_chasm", false)):
-						taunt_text = CBLichTaunts.get_special("ABYSS_WIDEN")
-					elif next_mv.move == CBTypes.LichMove.SPLIT_TEAR:
-						taunt_text = CBLichTaunts.get_special("SPLIT_APART")
-					elif next_mv.cause_id == CBTypes.CauseId.CAUSE_FREE_ROAM_OR_STALL and state.turns_since_progress >= pacing.stall_pressure_turns:
-						taunt_text = CBLichTaunts.get_special("STALL_PRESSURE")
 					if not taunt_text.is_empty():
 						state.mind.turns_since_bark = 0
 				events.append(CBTypes.TurnEvent.new(
@@ -884,7 +873,7 @@ static func step_world(
 			elif not state.mind.pending_reasoning_taunt.is_empty():
 				var obs_taunt: String = state.mind.pending_reasoning_taunt
 				state.mind.pending_reasoning_taunt = ""
-				var bark_cd2: int = state.mind.config.bark_cooldown_turns if state.mind.config != null else 3
+				var bark_cd2: int = state.mind.config.bark_cooldown_turns if state.mind.config != null else 8
 				if state.mind.turns_since_bark >= bark_cd2:
 					state.mind.turns_since_bark = 0
 					events.append(CBTypes.TurnEvent.new(
@@ -922,7 +911,7 @@ static func step_world(
 				Vector2i.ZERO,
 				-1,
 				CBTypes.CauseId.CAUSE_BOSS_PHASE,
-				CBLocale.pick("Падение... но контракт ещё держит тебя.", "A fall... yet the contract still holds you.")
+				""
 			))
 			end_transition = "BOSS_CHECKPOINT_RESPAWN"
 			new_dangerous_telegraph = false
@@ -934,7 +923,7 @@ static func step_world(
 				Vector2i.ZERO,
 				-1,
 				CBTypes.CauseId.NONE,
-				CBLichTaunts.get_special("PLAYER_DIED")
+				""
 			))
 			end_transition = "RESTART_SCENARIO"
 			new_dangerous_telegraph = false
@@ -946,7 +935,7 @@ static func step_world(
 				Vector2i.ZERO,
 				-1,
 				CBTypes.CauseId.NONE,
-				CBLichTaunts.get_special("PLAYER_DIED")
+				""
 			))
 			end_transition = "RESPAWN_ROUND"
 			new_dangerous_telegraph = false
@@ -1175,7 +1164,7 @@ static func _destroy_obstacle_at(
 		if ev_old.type == CBTypes.EventType.OBSTACLE_DESTROYED and not ev_old.taunt.is_empty():
 			has_taunt = true
 			break
-	var taunt_txt: String = CBLichTaunts.get_special("OBSTACLE_SMASHED") if (enemy_id != -1 and not has_taunt and state.turn_index % 3 == 0) else ""
+	var taunt_txt: String = ""
 	events.append(CBTypes.TurnEvent.new(
 		CBTypes.EventType.OBSTACLE_DESTROYED,
 		cell,
@@ -1217,7 +1206,7 @@ static func _trigger_spike_trap_on_enemy(
 		Vector2i.ZERO,
 		enemy.id,
 		CBTypes.CauseId.NONE,
-		CBLichTaunts.get_special("TRAP_HIT_ENEMY")
+		""
 	))
 	if enemy.hp <= 0:
 		events.append(CBTypes.TurnEvent.new(
@@ -1301,7 +1290,7 @@ static func _apply_enemy_friendly_fire(
 		kb_dir,
 		victim.id,
 		CBTypes.CauseId.NONE,
-		CBLichTaunts.get_special("ENEMY_FRIENDLY_FIRE"),
+		"",
 		{
 			"attacker_id": attacker.id,
 			"victim_id": victim.id,
@@ -1490,7 +1479,7 @@ static func _execute_lich_move(
 					Vector2i.ZERO,
 					-1,
 					mv.cause_id,
-					CBLichTaunts.get_special("SWAP_BLOCKED")
+					""
 				))
 			elif hit_enemy or hit_goal:
 				events.append(CBTypes.TurnEvent.new(
@@ -1557,7 +1546,7 @@ static func _execute_lich_move(
 							mv.dir,
 							hit_e.id,
 							mv.cause_id,
-							CBLichTaunts.get_special("TREE_HIT_ENEMY")
+							""
 						))
 						if hit_e.hp <= 0:
 							state.remove_enemy(hit_e)
@@ -1658,7 +1647,7 @@ static func _execute_lich_move(
 					Vector2i.ZERO,
 					-1,
 					mv.cause_id,
-					CBLichTaunts.get_special("TRAP_BLOCKED")
+					""
 				))
 			elif state.grid.has(mv.target_a) and state.get_tile(mv.target_a) == int(CBTypes.TileType.FLOOR) and state.get_enemy_at(mv.target_a) == null:
 				state.set_tile(mv.target_a, int(CBTypes.TileType.SPIKE_TRAP))
@@ -2118,7 +2107,7 @@ static func _execute_compress_arena(
 				mv.dir,
 				enemy.id,
 				mv.cause_id,
-				CBLichTaunts.get_special("COMPRESS_CRUSH"),
+				"",
 				{"hp": enemy.hp, "max_hp": enemy.max_hp}
 			))
 			if enemy.hp <= 0:
@@ -2613,7 +2602,7 @@ static func _execute_shift_row(
 								ldir,
 								e_stay.id,
 								mv.cause_id,
-								CBLichTaunts.get_special("TREE_HIT_ENEMY")
+								""
 							))
 							if e_stay.hp <= 0:
 								state.remove_enemy(e_stay)

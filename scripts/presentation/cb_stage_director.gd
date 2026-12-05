@@ -244,6 +244,7 @@ func ensure_ui() -> void:
 	_bubble_next_hint.add_theme_font_size_override("font_size", 15)
 	_bubble_next_hint.add_theme_color_override("font_color", Color("#a25ddc"))
 	add_child(_bubble_next_hint)
+	_sync_dialogue_fonts()
 
 	_glitch_overlay = ColorRect.new()
 	_glitch_overlay.name = "DirectorGlitchOverlay"
@@ -334,6 +335,7 @@ func set_skip_hint_visible(is_visible: bool, progress: float = 0.0) -> void:
 
 func show_director_bubble(text: String, cps: float = 36.0, wait_input: bool = true, on_char_blip: Callable = Callable()) -> void:
 	ensure_ui()
+	_sync_dialogue_fonts()
 	_bubble_full_text = text
 	_bubble_rtl.text = text
 	_bubble_plain_text = _bubble_rtl.get_parsed_text()
@@ -700,6 +702,7 @@ func _advance_step(tok: int) -> void:
 
 
 func _show_banner(text: String, tone: CBTypes.VoiceTone, wait_confirm: bool) -> void:
+	_sync_dialogue_fonts()
 	_banner_rtl.text = text
 	_type_plain_text = _banner_rtl.get_parsed_text()
 	_type_tone = tone
@@ -719,6 +722,26 @@ func _show_banner(text: String, tone: CBTypes.VoiceTone, wait_confirm: bool) -> 
 	else:
 		_banner_rtl.visible_characters = -1
 		_typing_active = false
+
+
+func _sync_dialogue_fonts() -> void:
+	var th: Theme = CBUiFonts.get_shared_theme()
+	var is_px: bool = CBUiFonts.is_pixel_font_enabled()
+	if _banner_panel != null:
+		_banner_panel.theme = th
+	if _bubble_panel != null:
+		_bubble_panel.theme = th
+	if _skip_box != null:
+		_skip_box.theme = th
+	if _bubble_next_hint != null:
+		_bubble_next_hint.theme = th
+		_bubble_next_hint.add_theme_font_size_override("font_size", 12 if is_px else 16)
+	if _tear_container != null:
+		_tear_container.theme = th
+	if _banner_rtl != null:
+		_banner_rtl.add_theme_font_size_override("normal_font_size", 13 if is_px else 18)
+	if _bubble_rtl != null:
+		_bubble_rtl.add_theme_font_size_override("normal_font_size", 12 if is_px else 17)
 
 
 func _update_bubble_screen_position() -> void:

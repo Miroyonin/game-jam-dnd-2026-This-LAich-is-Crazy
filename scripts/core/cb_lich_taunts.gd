@@ -4,58 +4,10 @@ extends RefCounted
 ## Concise (2-6 words) trickster-director reactions keyed strictly by CauseId or special trigger.
 
 
-static func get_for_cause(cause_id: CBTypes.CauseId, turn_index: int = 0) -> String:
+static func get_for_cause(cause_id: CBTypes.CauseId, _turn_index: int = 0) -> String:
 	match cause_id:
 		CBTypes.CauseId.CAUSE_TRAPPED:
 			return CBLocale.pick("Упс, замуровал. Сейчас открою.", "Oops, walled you in. Opening it.")
-		CBTypes.CauseId.CAUSE_TREE_LINE:
-			if turn_index % 2 == 0:
-				return CBLocale.pick("Встал на линии — лови!", "Stepped on the line — catch!")
-			return CBLocale.pick("Прямо на пути, смертный.", "Right in the path, mortal.")
-		CBTypes.CauseId.CAUSE_BEACON_GUARD:
-			if turn_index % 2 == 0:
-				return CBLocale.pick("Слишком легко идёшь. Встречай гостя.", "Too easy. Meet a guest.")
-			return CBLocale.pick("Маяк под охраной.", "The beacon is guarded.")
-		CBTypes.CauseId.CAUSE_FREE_ROAM_OR_STALL:
-			if turn_index % 2 == 0:
-				return CBLocale.pick("Куда разогнался? Сворачивай.", "Where are you rushing? Turn back.")
-			return CBLocale.pick("Прямых дорог не держим.", "No straight roads here.")
-		CBTypes.CauseId.CAUSE_CASTLE_SHIFT:
-			if turn_index % 2 == 0:
-				return CBLocale.pick("Полы в Замке не стоят на месте.", "Castle floors never stay still.")
-			return CBLocale.pick("Посмотрим, куда тебя увезёт.", "Let's see where it takes you.")
-		CBTypes.CauseId.CAUSE_TRAP_PATH:
-			if turn_index % 2 == 0:
-				return CBLocale.pick("Осторожнее под ноги.", "Watch your step.")
-			return CBLocale.pick("Подарок на дороге.", "A gift on the road.")
-		CBTypes.CauseId.CAUSE_DUNGEON_TEAR:
-			if turn_index % 2 == 0:
-				return CBLocale.pick("Пол уходит из-под ног.", "The floor slips away.")
-			return CBLocale.pick("Посмотрим, как перепрыгнешь.", "Let's see you jump that.")
-		CBTypes.CauseId.CAUSE_DUNGEON_COMPRESS:
-			if turn_index % 2 == 0:
-				return CBLocale.pick("Хлоп! Береги рёбра.", "Snap! Watch your ribs.")
-			return CBLocale.pick("Пора захлопнуть трещину.", "Time to slam the rift shut.")
-		CBTypes.CauseId.CAUSE_FOREST_WALL:
-			if turn_index % 2 == 0:
-				return CBLocale.pick("Преградим прямую тропу.", "Let's block the straight path.")
-			return CBLocale.pick("Пара деревьев — и в обход!", "A couple trees — take the detour!")
-		CBTypes.CauseId.CAUSE_CASTLE_SPLIT:
-			if turn_index % 2 == 0:
-				return CBLocale.pick("Разъезжаемся! Держи равновесие.", "Splitting apart! Keep your balance.")
-			return CBLocale.pick("Рвём Замок пополам.", "Tearing the Castle in half.")
-		CBTypes.CauseId.CAUSE_GUARD_ROOM:
-			if turn_index % 2 == 0:
-				return CBLocale.pick("Добро пожаловать в зал со стражем.", "Welcome to the guard hall.")
-			return CBLocale.pick("Стены и клинок — сыграем?", "Walls and a blade — shall we play?")
-		CBTypes.CauseId.CAUSE_ABYSS_CASCADE:
-			if turn_index % 2 == 0:
-				return CBLocale.pick("Разлом растёт! Беги к краю.", "The rift grows! Run to the edge.")
-			return CBLocale.pick("Слишком тесно? Сейчас проверим.", "Too cramped? Let's test that.")
-		CBTypes.CauseId.CAUSE_MIND_TACTIC:
-			if turn_index % 2 == 0:
-				return CBLocale.pick("Знаю, куда ты шагаешь.", "I know where you're stepping.")
-			return CBLocale.pick("Просчитано. Твой ход.", "Calculated. Your move.")
 		_:
 			return ""
 
@@ -144,64 +96,17 @@ static func get_special(key: String) -> String:
 			return ""
 
 
-static func get_bluff_taunt(turn_index: int = 0) -> String:
-	var pool: Array[String] = [
-		CBLocale.pick("Дёрнулся.", "Flinched."),
-		CBLocale.pick("Испугался?", "Scared?"),
-		CBLocale.pick("Я ещё ничего не делал.", "I haven't done anything yet."),
-	]
-	return pool[posmod(turn_index, pool.size())]
+static func get_bluff_taunt(_turn_index: int = 0) -> String:
+	return ""
 
 
-static func get_trickster_taunt(trickster_id: String, turn_index: int = 0) -> String:
-	match trickster_id:
-		"TRICKSTER_CLEAR_PATH":
-			if turn_index % 2 == 0:
-				return CBLocale.pick("Буксуешь? Проходи.", "Stuck? Go on through.")
-			return CBLocale.pick("Убрал за тебя.", "Cleared it for you.")
-		"TRICKSTER_FINISH_ENEMY":
-			if turn_index % 2 == 0:
-				return CBLocale.pick("Долго возишься.", "Taking too long.")
-			return CBLocale.pick("Сам уберу.", "I'll finish it myself.")
-		"TRICKSTER_RESPECT_PAUSE":
-			if turn_index % 2 == 0:
-				return CBLocale.pick("Красиво столкнул.", "Nice shove.")
-			return CBLocale.pick("Ладно, зачту.", "Fine, I'll count it.")
-		_:
-			return ""
+static func get_trickster_taunt(_trickster_id: String, _turn_index: int = 0) -> String:
+	return ""
 
 
-static func get_trigger_taunt(tag: String, turn_index: int = 0) -> String:
-	match tag:
-		"NEAR_GOAL":
-			if turn_index % 2 == 0:
-				return CBLocale.pick("Уже тянешься? Рано.", "Reaching already? Too soon.")
-			return CBLocale.pick("Почти дошёл? Не спеши.", "Almost there? Don't rush.")
-		"STRAIGHT_RUSH":
-			if turn_index % 2 == 0:
-				return CBLocale.pick("Разогнался?", "Picking up speed?")
-			return CBLocale.pick("Прямой путь — скучно.", "A straight path is boring.")
-		"CAST_BROKEN":
-			if turn_index % 2 == 0:
-				return CBLocale.pick("Ломать любишь?", "Love breaking things?")
-			return CBLocale.pick("Сорвал? Держи ответ.", "Broke it? Take the answer.")
-		"ENEMY_KILLED":
-			if turn_index % 2 == 0:
-				return CBLocale.pick("Убрал гостя? Ладно.", "Cleared a guest? Fine.")
-			return CBLocale.pick("Шустрый.", "Quick.")
-		"STALLING":
-			if turn_index % 2 == 0:
-				return CBLocale.pick("Чего ждёшь?", "What are you waiting for?")
-			return CBLocale.pick("Не стой на месте.", "Don't stand still.")
-		"CLOSE_CALL":
-			if turn_index % 2 == 0:
-				return CBLocale.pick("В сантиметре.", "By an inch.")
-			return CBLocale.pick("Рядом прошло.", "That was close.")
-		_:
-			return ""
+static func get_trigger_taunt(_tag: String, _turn_index: int = 0) -> String:
+	return ""
 
 
-static func get_dodge_streak_taunt(side: int) -> String:
-	if side < 0:
-		return CBLocale.pick("Опять влево?", "Left again?")
-	return CBLocale.pick("Предсказуемо вправо.", "Predictably right.")
+static func get_dodge_streak_taunt(_side: int) -> String:
+	return ""

@@ -138,6 +138,10 @@ static func _matches_when(when: Dictionary, state: CBWorldState, extra_ctx: Dict
 			if not _contracts_have_any(state, expected):
 				return false
 			continue
+		if key == "run.not_has_contract":
+			if _contracts_have_any(state, expected):
+				return false
+			continue
 
 		var op: String = "eq"
 		var base: String = key
@@ -257,6 +261,8 @@ static func _lookup(path: String, state: CBWorldState, extra_ctx: Dictionary) ->
 				return [true, state.mind.boldness]
 			"mood":
 				return [true, CBLichMind.mood_name(state.mind.mood)]
+			"table_anger_level":
+				return [true, state.mind.table_anger_level]
 		return [false, null]
 
 	if path.begins_with("event."):
@@ -367,6 +373,7 @@ static func _substitute(line: String, state: CBWorldState, extra_ctx: Dictionary
 	result = result.replace("{sacrifice_total}", str(meta.max_hp_sacrificed_total))
 	result = result.replace("{table_pokes_total}", str(meta.table_pokes_total))
 	result = result.replace("{achievement_title}", _achievement_title(extra_ctx))
+	result = result.replace("{contract_title}", String(extra_ctx.get("contract_title", "")))
 	return result
 
 

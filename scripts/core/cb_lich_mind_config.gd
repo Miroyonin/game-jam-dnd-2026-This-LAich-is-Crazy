@@ -13,7 +13,7 @@ extends Resource
 @export var max_detour_excess: int = 3
 @export var max_wall_cluster: int = 2
 @export var bait_swap_cooldown_turns: int = 6
-@export var bark_cooldown_turns: int = 3
+@export var bark_cooldown_turns: int = 8
 @export var zero_dodge_score_penalty: float = 0.55
 @export var zero_dodge_penalty_cd: int = 2
 @export var fork_bonus_weight: float = 0.35
@@ -49,6 +49,7 @@ static func create_default() -> CBLichMindConfig:
 static func create_schemer() -> CBLichMindConfig:
 	var cfg := CBLichMindConfig.new()
 	cfg.preset_id = "schemer"
+	cfg.bark_cooldown_turns = 8
 	cfg.base_cd_forest = 2
 	cfg.observe_scale = 2.25
 	cfg.gambit_cooldown_turns = 7
@@ -70,6 +71,7 @@ static func create_schemer() -> CBLichMindConfig:
 static func create_relentless() -> CBLichMindConfig:
 	var cfg := CBLichMindConfig.new()
 	cfg.preset_id = "relentless"
+	cfg.bark_cooldown_turns = 7
 	cfg.base_cd_forest = 1
 	cfg.observe_scale = 1.45
 	cfg.gambit_cooldown_turns = 4

@@ -185,7 +185,7 @@ static func respawn_at_checkpoint(state: CBWorldState) -> Array[CBTypes.TurnEven
 		Vector2i.ZERO,
 		-1,
 		CBTypes.CauseId.CAUSE_BOSS_PHASE,
-		CBLocale.pick("Смерть — не выход из контракта. Повторим.", "Death is no escape from the contract. Again.")
+		""
 	))
 	return evs
 

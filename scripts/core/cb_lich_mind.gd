@@ -111,6 +111,8 @@ var pending_high_prio_taunt: bool = false
 var _last_bluff_bark_turn: int = -100
 var _saw_respect_worthy_event: bool = false
 var _last_dodge_streak_tag: String = ""
+var table_anger_level: int = 0
+var table_anger_turns_left: int = 0
 
 
 func reset_for_new_run() -> void:
@@ -119,7 +121,18 @@ func reset_for_new_run() -> void:
 	habit_rusher = 0.0
 	habit_dodger = 0.0
 	habit_pendulum = 0.0
+	table_anger_level = 0
+	table_anger_turns_left = 0
 	reset_for_new_board(1, CBTypes.Biome.FOREST)
+
+
+func apply_table_poke_anger(_ejections_count: int) -> void:
+	table_anger_level = mini(3, table_anger_level + 1)
+	table_anger_turns_left = 4 + table_anger_level * 2
+	attention = clampf(attention + 20.0 + float(table_anger_level) * 10.0, 0.0, 100.0)
+	boldness = clampf(boldness + 0.12, 0.15, 1.0)
+	mood = Mood.AMBUSH if table_anger_level == 1 else Mood.HERD
+	mood_hold_turns = 3
 
 
 func reset_for_new_board(round_idx: int, biome: CBTypes.Biome) -> void:
@@ -181,6 +194,13 @@ func reset_for_new_board(round_idx: int, biome: CBTypes.Biome) -> void:
 	_last_bluff_bark_turn = -100
 	_saw_respect_worthy_event = false
 	_last_dodge_streak_tag = ""
+	if table_anger_turns_left > 0:
+		attention = maxf(attention, 55.0 + float(table_anger_level) * 12.0)
+		if biome == CBTypes.Biome.FOREST and round_idx == 1:
+			mood = Mood.AMBUSH
+		else:
+			mood = Mood.AMBUSH if table_anger_level == 1 else Mood.CATASTROPHE
+		mood_hold_turns = maxi(mood_hold_turns, 3)
 
 
 static func tempo_state_name(ts: TempoState) -> String:
@@ -241,6 +261,10 @@ func _compute_boldness(biome: CBTypes.Biome, round_idx: int, beacons_claimed: in
 func observe_turn(state: CBWorldState, events: Array[CBTypes.TurnEvent]) -> void:
 	hp_ratio = clampf(float(state.player_hp) / float(maxi(1, state.player_max_hp)), 0.0, 1.0)
 	boldness = _compute_boldness(state.biome, state.round_index, state.beacons_claimed, state.rules.boldness_bonus)
+	if table_anger_turns_left > 0:
+		table_anger_turns_left -= 1
+		if table_anger_turns_left <= 0:
+			table_anger_level = 0
 
 	var decay: float = config.habit_decay_rate if config != null else 0.94
 	habit_trap_breaker = clampf(habit_trap_breaker * decay, 0.0, 1.0)
@@ -507,7 +531,8 @@ func _update_player_intent(state: CBWorldState, saw_enemy_kill: bool) -> void:
 
 
 func _update_mood(state: CBWorldState) -> void:
-	if not state.rules.forbid_mercy_moods and (state.player_hp <= 1 or (hp_ratio <= 0.41 and recent_damage_turns >= 2)):
+	var angered: bool = table_anger_turns_left > 0
+	if not state.rules.forbid_mercy_moods and (state.player_hp <= 1 or (not angered and hp_ratio <= 0.41 and recent_damage_turns >= 2)):
 		mood = Mood.MERCY_TEST
 		mood_hold_turns = 2
 		return
@@ -522,7 +547,7 @@ func _update_mood(state: CBWorldState) -> void:
 		mood_hold_turns = 2
 		return
 
-	if not state.rules.forbid_mercy_moods and stress >= 0.72 and state.queued_lich_moves.is_empty():
+	if not angered and not state.rules.forbid_mercy_moods and stress >= 0.72 and state.queued_lich_moves.is_empty():
 		mood = Mood.OBSERVE
 		mood_hold_turns = 1
 		return
@@ -804,8 +829,6 @@ func decide_next_move(
 		tempo_state = TempoState.QUIET
 		last_chosen_label = "TRICKSTER_RESPECT_PAUSE"
 		last_chosen_score = 0.0
-		var r_taunt: String = CBLichTaunts.get_trickster_taunt("TRICKSTER_RESPECT_PAUSE", state.turn_index)
-		turns_since_bark = 0
 		events.append(CBTypes.TurnEvent.new(
 			CBTypes.EventType.LICH_RESPECT_PAUSE,
 			state.player_pos,
@@ -813,7 +836,7 @@ func decide_next_move(
 			Vector2i.ZERO,
 			-1,
 			CBTypes.CauseId.CAUSE_MIND_TACTIC,
-			r_taunt,
+			"",
 			{"trickster_id": "TRICKSTER_RESPECT_PAUSE"}
 		))
 		return null
@@ -842,11 +865,6 @@ func decide_next_move(
 				tempo_state = TempoState.QUIET
 				last_chosen_label = "BLUFF"
 				last_chosen_score = 0.0
-				var b_taunt: String = ""
-				if state.turn_index - _last_bluff_bark_turn >= 4:
-					b_taunt = CBLichTaunts.get_bluff_taunt(state.turn_index)
-					_last_bluff_bark_turn = state.turn_index
-					turns_since_bark = 0
 				events.append(CBTypes.TurnEvent.new(
 					CBTypes.EventType.LICH_BLUFFED,
 					poised_focus_cell,
@@ -854,7 +872,7 @@ func decide_next_move(
 					Vector2i.ZERO,
 					-1,
 					CBTypes.CauseId.CAUSE_MIND_TACTIC,
-					b_taunt,
+					"",
 					{"attention": attention}
 				))
 				return null
@@ -873,8 +891,6 @@ func decide_next_move(
 			tempo_state = TempoState.ACT
 			last_chosen_label = "TRICKSTER_FINISH_ENEMY"
 			last_chosen_score = 1.0
-			pending_reasoning_taunt = CBLichTaunts.get_trickster_taunt("TRICKSTER_FINISH_ENEMY", state.turn_index)
-			pending_high_prio_taunt = true
 			_maybe_update_perch_orbit(state, events)
 			events.append(CBTypes.TurnEvent.new(
 				CBTypes.EventType.LICH_TRICKSTER_ACT,
@@ -899,8 +915,6 @@ func decide_next_move(
 			tempo_state = TempoState.ACT
 			last_chosen_label = "TRICKSTER_CLEAR_PATH"
 			last_chosen_score = 1.0
-			pending_reasoning_taunt = CBLichTaunts.get_trickster_taunt("TRICKSTER_CLEAR_PATH", state.turn_index)
-			pending_high_prio_taunt = true
 			_maybe_update_perch_orbit(state, events)
 			events.append(CBTypes.TurnEvent.new(
 				CBTypes.EventType.LICH_TRICKSTER_ACT,

@@ -46,6 +46,12 @@ var _camera_director: CBCameraDirector = null
 var _camera_side: int = 0
 var _camera_yaw_deg: float = 0.0
 
+const COMBAT_SPEECH_COOLDOWN_SEC: float = 6.0
+const COMBAT_CONTRACT_PRIORITY_MIN_SEC: float = 3.5
+var _combat_speech_cd_sec: float = 0.0
+var _combat_speech_last_turn: int = -100
+var _table_poke_ejections: int = 0
+
 
 func _exit_tree() -> void:
 	if _camera_pan_tween != null and is_instance_valid(_camera_pan_tween):
@@ -121,8 +127,8 @@ func _ready() -> void:
 		_main_menu_ui.quit_requested.connect(_on_menu_quit)
 	if not _main_menu_ui.continue_run_requested.is_connected(_on_menu_continue_run):
 		_main_menu_ui.continue_run_requested.connect(_on_menu_continue_run)
-	if not _main_menu_ui.reset_saves_requested.is_connected(_on_hard_wipe_saves_requested):
-		_main_menu_ui.reset_saves_requested.connect(_on_hard_wipe_saves_requested)
+	if not _main_menu_ui.reset_saves_requested.is_connected(_on_reset_progress_requested):
+		_main_menu_ui.reset_saves_requested.connect(_on_reset_progress_requested)
 	if not _input_gateway.reload_dialogues_requested.is_connected(_on_reload_dialogues_requested):
 		_input_gateway.reload_dialogues_requested.connect(_on_reload_dialogues_requested)
 	if not _input_gateway.hard_wipe_saves_requested.is_connected(_on_hard_wipe_saves_requested):
@@ -160,8 +166,8 @@ func _ready() -> void:
 			_pause_menu_ui.resume_requested.connect(_on_pause_resume_requested)
 		if not _pause_menu_ui.main_menu_requested.is_connected(_on_pause_main_menu_requested):
 			_pause_menu_ui.main_menu_requested.connect(_on_pause_main_menu_requested)
-		if not _pause_menu_ui.reset_saves_requested.is_connected(_on_hard_wipe_saves_requested):
-			_pause_menu_ui.reset_saves_requested.connect(_on_hard_wipe_saves_requested)
+		if not _pause_menu_ui.reset_saves_requested.is_connected(_on_reset_progress_requested):
+			_pause_menu_ui.reset_saves_requested.connect(_on_reset_progress_requested)
 	if not _input_gateway.table_nav_requested.is_connected(_on_table_nav):
 		_input_gateway.table_nav_requested.connect(_on_table_nav)
 	if not _input_gateway.table_select_index_requested.is_connected(_on_table_select_index):
@@ -203,7 +209,8 @@ func _ready() -> void:
 	_rebuild_all(false)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_combat_speech_cd_sec = maxf(0.0, _combat_speech_cd_sec - delta)
 	if _camera_director != null and _camera_director.is_active():
 		return
 	if _camera != null and _arena_view != null and _camera.is_inside_tree():
@@ -666,12 +673,20 @@ func _process_lich_feedback(events: Array[CBTypes.TurnEvent]) -> void:
 	var executed_lich_action: bool = false
 	var saw_bluff_or_respect: bool = false
 	var executed_hand_anim: String = ""
+	var spoke_this_turn: bool = false
+	if sequencer.state.stage == CBTypes.Stage.ON_GAME:
+		spoke_this_turn = _try_emit_combat_reaction(events)
 	for ev: CBTypes.TurnEvent in events:
 		if ev.type == CBTypes.EventType.BOSS_ARENA_MORPHED or ev.type == CBTypes.EventType.BOSS_PHASE_ADVANCED:
 			_show_narrative_phase_intro(ev)
-		elif not ev.taunt.is_empty():
+			spoke_this_turn = true
+		elif not ev.taunt.is_empty() and not spoke_this_turn:
 			var vtone: CBTypes.VoiceTone = CBTypes.VoiceTone.WHISPER if (sequencer.state.stage == CBTypes.Stage.BOSS_FIGHT and sequencer.state.boss_phase >= 5) else CBTypes.VoiceTone.MOCKING
 			_lich_presence.show_speech(ev.taunt, vtone)
+			spoke_this_turn = true
+			if sequencer.state.stage == CBTypes.Stage.ON_GAME:
+				_combat_speech_cd_sec = COMBAT_SPEECH_COOLDOWN_SEC
+				_combat_speech_last_turn = sequencer.state.turn_index
 		if ev.type == CBTypes.EventType.BOSS_STUN_DROPPED:
 			_on_boss_stun_dropped(ev)
 		elif ev.type == CBTypes.EventType.BOSS_TEAR_PROMPT:
@@ -841,6 +856,8 @@ func _sync_biome_music() -> void:
 
 
 func _rebuild_all(cascade_in: bool, allow_table_intro: bool = false) -> void:
+	_combat_speech_cd_sec = 0.0
+	_combat_speech_last_turn = -100
 	_arena_view.rebuild_from_state(sequencer.state, cascade_in)
 	if sequencer.state.stage != CBTypes.Stage.BOSS_FIGHT:
 		_lich_presence.reset_to_default_state()
@@ -1183,7 +1200,78 @@ func _get_locale() -> String:
 	var sm: Node = _get_save_manager()
 	if sm != null and sm.has_method("get_locale"):
 		return String(sm.call("get_locale"))
-	return "ru"
+	return CBLocale.current()
+
+
+func _can_emit_combat_speech(is_contract_first_react: bool = false) -> bool:
+	if sequencer.state.stage != CBTypes.Stage.ON_GAME:
+		return true
+	if is_contract_first_react:
+		return _combat_speech_cd_sec <= (COMBAT_SPEECH_COOLDOWN_SEC - COMBAT_CONTRACT_PRIORITY_MIN_SEC) and sequencer.state.turn_index != _combat_speech_last_turn
+	return _combat_speech_cd_sec <= 0.0 and (sequencer.state.turn_index - _combat_speech_last_turn) >= 7
+
+
+func _try_emit_combat_reaction(events: Array[CBTypes.TurnEvent]) -> bool:
+	if _lich_presence == null or events.is_empty():
+		return false
+	var candidates: Array[Dictionary] = []
+	for ev: CBTypes.TurnEvent in events:
+		var glitch_tag: String = String(ev.extra.get("glitch", ""))
+		if (ev.type == CBTypes.EventType.SWAP_EXECUTED or ev.type == CBTypes.EventType.LICH_TELEGRAPHED) and bool(ev.extra.get("relocate_player", false)):
+			candidates.append({"prio": 1, "kind": "CONTRACT_MASTER_HAND", "contract": true})
+		elif ev.type == CBTypes.EventType.OBSTACLE_DESTROYED and bool(ev.extra.get("player_broke", false)):
+			candidates.append({"prio": 2, "kind": "CONTRACT_FRAGILE_BEING", "contract": true})
+		elif glitch_tag == "PHANTOM_TELEPORT":
+			candidates.append({"prio": 3, "kind": "CONTRACT_GLITCH_PHANTOM", "contract": true})
+		elif glitch_tag == "FREEZE":
+			candidates.append({"prio": 3, "kind": "CONTRACT_GLITCH_FREEZE", "contract": true})
+		elif glitch_tag == "RANDOM_SWAP":
+			candidates.append({"prio": 3, "kind": "CONTRACT_GLITCH_SWAP", "contract": true})
+		elif (ev.type == CBTypes.EventType.SWAP_BLOCKED or ev.type == CBTypes.EventType.TRAP_BLOCKED or ev.type == CBTypes.EventType.SUMMON_BLOCKED) and sequencer.state.rules.has_contract("glitch_cascade"):
+			candidates.append({"prio": 4, "kind": "CONTRACT_GLITCH_CASCADE", "contract": true})
+		elif ev.type == CBTypes.EventType.INCUBATOR_CRUSHED and sequencer.state.rules.has_contract("shrapnel_clutch"):
+			candidates.append({"prio": 5, "kind": "CONTRACT_SHRAPNEL_CRUSH", "contract": true})
+		elif ev.type == CBTypes.EventType.RICOCHET_HIT_ENEMY and sequencer.state.rules.has_contract("lightning_rod"):
+			candidates.append({"prio": 6, "kind": "CONTRACT_LIGHTNING_KILL", "contract": true})
+		elif ev.type == CBTypes.EventType.RICOCHET_JUMPED and sequencer.state.rules.has_contract("grounding") and CBTypes.manhattan(ev.target, sequencer.state.player_pos) <= 2:
+			candidates.append({"prio": 7, "kind": "CONTRACT_GROUNDING_SAFE", "contract": true})
+		elif ev.type == CBTypes.EventType.ENEMY_FRIENDLY_FIRE and bool(ev.extra.get("killed", false)):
+			candidates.append({"prio": 8, "kind": "COMBAT_FF_KILL", "contract": false})
+		elif ev.type == CBTypes.EventType.ENEMY_FELL_ABYSS:
+			candidates.append({"prio": 9, "kind": "COMBAT_ABYSS_KILL", "contract": false})
+		elif ev.type == CBTypes.EventType.TREE_HIT_ENEMY:
+			candidates.append({"prio": 10, "kind": "COMBAT_TREE_HIT_ENEMY", "contract": false})
+		elif ev.type == CBTypes.EventType.SWAP_BLOCKED or ev.type == CBTypes.EventType.SUMMON_BLOCKED or ev.type == CBTypes.EventType.TRAP_BLOCKED:
+			candidates.append({"prio": 11, "kind": "COMBAT_CAST_BROKEN", "contract": false})
+		elif ev.type == CBTypes.EventType.INCUBATOR_CRUSHED:
+			candidates.append({"prio": 12, "kind": "COMBAT_INCUBATOR_CRUSHED", "contract": false})
+		elif ev.type == CBTypes.EventType.LICH_TRICKSTER_ACT and String(ev.extra.get("trickster_id", "")) == "TRICKSTER_FINISH_ENEMY":
+			candidates.append({"prio": 13, "kind": "COMBAT_TRICKSTER_FINISH", "contract": false})
+		elif ev.type == CBTypes.EventType.LICH_RESPECT_PAUSE:
+			candidates.append({"prio": 14, "kind": "COMBAT_TRICKSTER_RESPECT", "contract": false})
+	if candidates.is_empty():
+		return false
+	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return int(a["prio"]) < int(b["prio"])
+	)
+	for cand: Dictionary in candidates:
+		var is_contract_react: bool = bool(cand["contract"])
+		if not _can_emit_combat_speech(is_contract_react):
+			continue
+		var kind: String = String(cand["kind"])
+		var picked: Dictionary = _pick_dialogue("COMBAT_REACT", {"react_kind": kind})
+		var text: String = String(picked.get("text", "")).strip_edges()
+		if text.is_empty():
+			continue
+		var emotion: String = String(picked.get("emotion", "")).strip_edges()
+		if not emotion.is_empty():
+			_lich_presence.set_director_emotion(emotion)
+		var tone: CBTypes.VoiceTone = int(picked.get("voice_tone", int(CBTypes.VoiceTone.MOCKING))) as CBTypes.VoiceTone
+		_lich_presence.show_speech(text, tone)
+		_combat_speech_cd_sec = COMBAT_SPEECH_COOLDOWN_SEC
+		_combat_speech_last_turn = sequencer.state.turn_index
+		return true
+	return false
 
 
 func _pick_dialogue(context: String, extra_ctx: Dictionary = {}) -> Dictionary:
@@ -1335,10 +1423,21 @@ func _resolve_table_outro_line(signed_def: CBContractDef) -> Dictionary:
 	var context: String = "VOW_OUTRO" if sequencer.state.table_mode == "VOW" else "TABLE_OUTRO"
 	var hp_cost: int = signed_def.hp_sacrifice_cost if signed_def != null else 0
 	var picked: Dictionary = _pick_dialogue(context, {
+		"contract_id": signed_def.id if signed_def != null else "",
+		"contract_title": signed_def.get_localized_title() if signed_def != null else "",
+		"contract_category": signed_def.category if signed_def != null else "",
 		"hp_sacrifice_cost": hp_cost,
 		"poke_count": _table_poke_count,
+		"ejection_count": _table_poke_ejections,
 	})
 	if picked.is_empty():
+		if signed_def != null and not signed_def.get_localized_taunt().is_empty():
+			var local_taunt: String = signed_def.get_localized_taunt()
+			return {
+				"text": local_taunt,
+				"lines": [local_taunt],
+				"tone": int(CBTypes.VoiceTone.MOCKING),
+			}
 		return {}
 	return {
 		"text": String(picked.get("text", "")),
@@ -1359,6 +1458,17 @@ func _on_reload_dialogues_requested() -> void:
 	CBLichNarrativeEngine.reload_from_disk()
 	if _lich_presence != null:
 		_lich_presence.show_speech(CBLocale.pick("Диалоги перезагружены", "Dialogues reloaded"), CBTypes.VoiceTone.MOCKING)
+
+
+func _on_reset_progress_requested() -> void:
+	var sm: Node = _get_save_manager()
+	if sm != null:
+		sm.call("reset_progress")
+		var sm_meta: Variant = sm.get("meta")
+		if sm_meta is CBMetaMemory:
+			sequencer.set_meta_memory(sm_meta as CBMetaMemory)
+		_apply_save_settings()
+	return_to_main_menu()
 
 
 func _on_hard_wipe_saves_requested() -> void:
@@ -1873,14 +1983,34 @@ func _on_table_lich_poked(poke_count: int) -> void:
 			sm.call("save_meta")
 			var empty_poke_events: Array[CBTypes.TurnEvent] = []
 			sm.call("evaluate_and_unlock_achievements", sequencer.state, empty_poke_events)
+	var is_eject: bool = (poke_count >= 5) if _table_poke_ejections == 0 else (poke_count >= 2)
+	var picked: Dictionary = _pick_dialogue("TABLE_POKE", {
+		"poke_count": poke_count,
+		"ejection_count": _table_poke_ejections,
+		"is_eject": is_eject,
+	})
+	var text: String = String(picked.get("text", "")).strip_edges()
+	var tone: CBTypes.VoiceTone = int(picked.get("voice_tone", int(CBTypes.VoiceTone.ANNOYED if poke_count < 4 else CBTypes.VoiceTone.DRAMATIC))) as CBTypes.VoiceTone
 	if _contract_table_ui != null:
 		_contract_table_ui.set_gaze_mood(sequencer.state.mind.mood, poke_count)
 		_contract_table_ui.pulse_gaze_jaw(true)
 	if _lich_voice != null:
-		_lich_voice.play_blip(CBTypes.VoiceTone.ANNOYED if poke_count < 4 else CBTypes.VoiceTone.DRAMATIC, _sfx_player)
-	if poke_count >= 5:
-		sequencer.state.mind.attention = clampf(sequencer.state.mind.attention + 10.0, 0.0, 100.0)
-		set_table_look_up(false, not is_inside_tree())
+		_lich_voice.play_blip(tone, _sfx_player)
+	var on_done := Callable()
+	if is_eject:
+		_table_poke_ejections += 1
+		if sequencer.state.mind != null:
+			sequencer.state.mind.apply_table_poke_anger(_table_poke_ejections)
+		on_done = func() -> void:
+			set_table_look_up(false, not is_inside_tree())
+	if _contract_table_ui != null and not is_headless_or_detached():
+		_contract_table_ui.show_poke_dialogue(text, tone, 0.9 if is_eject else 1.65, on_done, is_eject)
+	elif on_done.is_valid():
+		on_done.call()
+
+
+func is_headless_or_detached() -> bool:
+	return DisplayServer.get_name() == "headless" or not is_inside_tree()
 
 
 func _sync_contract_table_state(immediate: bool = false, direct_to_table_intro: bool = false) -> void:
@@ -1892,6 +2022,7 @@ func _sync_contract_table_state(immediate: bool = false, direct_to_table_intro: 
 	if sequencer.state.stage == CBTypes.Stage.CONTRACT_TABLE:
 		_is_looking_up = false
 		_table_poke_count = 0
+		_table_poke_ejections = 0
 		_input_gateway.input_mode = CBInputGateway.InputMode.TABLE
 		_input_gateway.clear_buffer()
 		if _contract_table_ui != null:
