@@ -3,6 +3,12 @@ extends Node
 ## Autoload singleton: 4-bus volume control plus a ready music channel with fades.
 
 const BUS_NAMES: Array[String] = ["Master", "Music", "SFX", "Voice"]
+const BUS_GAIN_OFFSET_DB: Dictionary = {
+	"Master": 0.0,
+	"Music": 6.0,
+	"SFX": -12.0,
+	"Voice": 0.0,
+}
 
 var _music_player: AudioStreamPlayer = null
 var _music_tween: Tween = null
@@ -50,7 +56,8 @@ func _apply_linear(bus_name: String, linear: float) -> void:
 		return
 	var value: float = clampf(linear, 0.0, 1.0)
 	AudioServer.set_bus_mute(idx, value <= 0.001)
-	AudioServer.set_bus_volume_db(idx, linear_to_db(maxf(value, 0.0001)))
+	var offset_db: float = float(BUS_GAIN_OFFSET_DB.get(bus_name, 0.0))
+	AudioServer.set_bus_volume_db(idx, linear_to_db(maxf(value, 0.0001)) + offset_db)
 
 
 func set_bus_volume(bus_name: String, linear_0_to_1: float) -> void:
@@ -59,7 +66,8 @@ func set_bus_volume(bus_name: String, linear_0_to_1: float) -> void:
 		return
 	var value: float = clampf(linear_0_to_1, 0.0, 1.0)
 	AudioServer.set_bus_mute(idx, value <= 0.001)
-	AudioServer.set_bus_volume_db(idx, linear_to_db(maxf(value, 0.0001)))
+	var offset_db: float = float(BUS_GAIN_OFFSET_DB.get(bus_name, 0.0))
+	AudioServer.set_bus_volume_db(idx, linear_to_db(maxf(value, 0.0001)) + offset_db)
 	var saver: Node = _save_manager()
 	if saver != null and saver.has_method("set_bus_volume_setting"):
 		saver.call("set_bus_volume_setting", bus_name, value)
