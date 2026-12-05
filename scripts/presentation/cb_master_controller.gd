@@ -46,10 +46,11 @@ var _camera_director: CBCameraDirector = null
 var _camera_side: int = 0
 var _camera_yaw_deg: float = 0.0
 
-const COMBAT_SPEECH_COOLDOWN_SEC: float = 6.0
-const COMBAT_CONTRACT_PRIORITY_MIN_SEC: float = 3.5
+const COMBAT_SPEECH_COOLDOWN_SEC: float = 2.6
+const COMBAT_CONTRACT_PRIORITY_MIN_SEC: float = 1.2
 var _combat_speech_cd_sec: float = 0.0
 var _combat_speech_last_turn: int = -100
+var _combat_speech_streak: int = 0
 var _table_poke_ejections: int = 0
 
 
@@ -1207,8 +1208,12 @@ func _can_emit_combat_speech(is_contract_first_react: bool = false) -> bool:
 	if sequencer.state.stage != CBTypes.Stage.ON_GAME:
 		return true
 	if is_contract_first_react:
-		return _combat_speech_cd_sec <= (COMBAT_SPEECH_COOLDOWN_SEC - COMBAT_CONTRACT_PRIORITY_MIN_SEC) and sequencer.state.turn_index != _combat_speech_last_turn
-	return _combat_speech_cd_sec <= 0.0 and (sequencer.state.turn_index - _combat_speech_last_turn) >= 7
+		return _combat_speech_cd_sec <= (COMBAT_SPEECH_COOLDOWN_SEC - COMBAT_CONTRACT_PRIORITY_MIN_SEC) and (sequencer.state.turn_index != _combat_speech_last_turn or _combat_speech_streak < 2)
+	var turn_gap: int = sequencer.state.turn_index - _combat_speech_last_turn
+	if turn_gap >= 3:
+		_combat_speech_streak = 0
+		return _combat_speech_cd_sec <= 0.0
+	return false
 
 
 func _try_emit_combat_reaction(events: Array[CBTypes.TurnEvent]) -> bool:
@@ -1249,6 +1254,18 @@ func _try_emit_combat_reaction(events: Array[CBTypes.TurnEvent]) -> bool:
 			candidates.append({"prio": 13, "kind": "COMBAT_TRICKSTER_FINISH", "contract": false})
 		elif ev.type == CBTypes.EventType.LICH_RESPECT_PAUSE:
 			candidates.append({"prio": 14, "kind": "COMBAT_TRICKSTER_RESPECT", "contract": false})
+		elif ev.type == CBTypes.EventType.PLAYER_DAMAGED:
+			candidates.append({"prio": 7, "kind": "COMBAT_PLAYER_HURT", "contract": true})
+		elif ev.type == CBTypes.EventType.TRAP_TRIGGERED:
+			candidates.append({"prio": 8, "kind": "COMBAT_TRAP_STEP", "contract": false})
+		elif ev.type == CBTypes.EventType.ENEMY_KILLED:
+			candidates.append({"prio": 10, "kind": "COMBAT_ENEMY_KILLED", "contract": false})
+		elif ev.type == CBTypes.EventType.CLOSE_CALL:
+			candidates.append({"prio": 11, "kind": "COMBAT_CLOSE_CALL", "contract": false})
+		elif ev.type == CBTypes.EventType.PLAYER_BUMPED_TREE or ev.type == CBTypes.EventType.PLAYER_BUMPED_WALL:
+			candidates.append({"prio": 15, "kind": "COMBAT_BUMP_OBSTACLE", "contract": false})
+		elif ev.type == CBTypes.EventType.LICH_TELEGRAPHED:
+			candidates.append({"prio": 16, "kind": "COMBAT_LICH_ATTACK", "contract": false})
 	if candidates.is_empty():
 		return false
 	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
@@ -1270,6 +1287,7 @@ func _try_emit_combat_reaction(events: Array[CBTypes.TurnEvent]) -> bool:
 		_lich_presence.show_speech(text, tone)
 		_combat_speech_cd_sec = COMBAT_SPEECH_COOLDOWN_SEC
 		_combat_speech_last_turn = sequencer.state.turn_index
+		_combat_speech_streak += 1
 		return true
 	return false
 

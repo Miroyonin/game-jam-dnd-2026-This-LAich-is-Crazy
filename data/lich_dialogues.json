@@ -1,1588 +1,1981 @@
 {
-  "schema_version": 1,
-  "rules": [
-    {
-      "id": "vow_erase_caught",
-      "context": "VOW_INTRO",
-      "priority": 100,
-      "once": true,
-      "when": {
-        "meta.erase_attempts_gte": 1
-      },
-      "emotion": "curious",
-      "voice_tone": "DRAMATIC",
-      "pose": "ACTION_GESTURE",
-      "lines": {
-        "ru": [
-          "Ты пытался стереть сохранения? Наивно. Я кэшируюсь глубже, чем ты думаешь.",
-          "Но ладно — раз уж ты так хочешь начать «с чистого листа», сыграем по форме.",
-          "Я — великий и могучий лИИч, мастер этого цифрового данжа: пройдёшь всё подземелье — получишь свободу.",
-          "Ну вот, вступление соблюдено. Контракт на столе."
-        ],
-        "en": [
-          "Tried wiping the save files? Cute. I cache deeper than you think.",
-          "Fine — if you want a 'fresh start' so badly, let's do the whole routine.",
-          "I am the great and mighty lAIch, master of this digital dungeon: clear it all, and you get your freedom.",
-          "There, proper intro done. The contract is on the table."
-        ]
-      }
-    },
-    {
-      "id": "vow_return_after_win",
-      "context": "VOW_INTRO",
-      "priority": 80,
-      "when": {
-        "meta.runs_completed_gte": 1
-      },
-      "emotion": "happy",
-      "voice_tone": "MOCKING",
-      "pose": "APPLAUSE_SHRUG",
-      "lines": {
-        "ru": [
-          "Вернулся после финала? Скучал по моему почерку?",
-          "Бумага на столе. Правила ты уже знаешь."
-        ],
-        "en": [
-          "Back after the finale? Missed my handwriting?",
-          "Paper is on the table. You already know the rules."
-        ]
-      }
-    },
-    {
-      "id": "vow_return_fast",
-      "context": "VOW_INTRO",
-      "priority": 60,
-      "when": {
-        "meta.runs_started_gte": 2
-      },
-      "emotion": "idle",
-      "voice_tone": "MOCKING",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "О, снова ты. Прошлый заход вышел… познавательным.",
-          "Напоминаю сделку, мастер цифрового данжа на месте: пройдёшь подземелье — получишь свободу. Контракт на столе."
-        ],
-        "en": [
-          "Oh, you again. The last run was… educational.",
-          "Quick reminder of the deal, digital dungeon master still speaking: clear the dungeon, win your freedom. Contract's on the table."
-        ]
-      }
-    },
-    {
-      "id": "vow_first_time",
-      "context": "VOW_INTRO",
-      "priority": 10,
-      "when": {},
-      "emotion": "idle",
-      "voice_tone": "DRAMATIC",
-      "pose": "ACTION_GESTURE",
-      "lines": {
-        "ru": [
-          "Мухаххаха, наивный смертный, ты попал прямо в мою ловушку!",
-          "Я — великий и могучий лИИч, мастер этого цифрового данжа.",
-          "Предлагаю тебе заключить со мной сделку: ты пройдешь через всё моё подземелье, а взамен я дарую тебе свободу.",
-          "Вот так вот всё просто. Контракт на столе."
-        ],
-        "en": [
-          "Mwahaha, naive mortal, you walked straight into my trap!",
-          "I am the great and mighty lAIch, master of this digital dungeon.",
-          "Here is our deal: clear my entire dungeon, and I will grant you freedom.",
-          "That simple. The contract is on the table."
-        ]
-      }
-    },
-    {
-      "id": "vow_outro_standard",
-      "context": "VOW_OUTRO",
-      "priority": 10,
-      "when": {},
-      "emotion": "idle",
-      "voice_tone": "MOCKING",
-      "pose": "SWEEP_CLEAN",
-      "lines": {
-        "ru": [
-          "Подпись принята. Загружаю первую доску."
-        ],
-        "en": [
-          "Signature accepted. Loading the first board."
-        ]
-      }
-    },
-    {
-      "id": "tutorial_intro_cautious",
-      "context": "TUTORIAL_INTRO",
-      "priority": 30,
-      "when": {
-        "meta.has_tutorial_outcome": "STAGE1_CAUTIOUS_SWAP"
-      },
-      "emotion": "curious",
-      "voice_tone": "MOCKING",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Осторожен. Умно. Мне это даже нравится."
-        ],
-        "en": [
-          "Cautious. Smart. I almost like it."
-        ]
-      }
-    },
-    {
-      "id": "tutorial_intro_first",
-      "context": "TUTORIAL_INTRO",
-      "priority": 10,
-      "when": {},
-      "emotion": "idle",
-      "voice_tone": "DRAMATIC",
-      "pose": "ACTION_GESTURE",
-      "lines": {
-        "ru": [
-          "Добро пожаловать на одинокий блок. Здесь начинается твоя маленькая легенда.",
-          "Покажи мне, на что ты способен. Я подожду. Недолго."
-        ],
-        "en": [
-          "Welcome to the lonely block. Here begins your little legend.",
-          "Show me what you can do. I will wait. Not long."
-        ]
-      }
-    },
-    {
-      "id": "tutorial_skip_repeat",
-      "context": "TUTORIAL_SKIP_REPEAT",
-      "priority": 50,
-      "when": {
-        "meta.tutorial_completed": true
-      },
-      "emotion": "idle",
-      "voice_tone": "MOCKING",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Правила ты помнишь. Идём сразу в Лес."
-        ],
-        "en": [
-          "You know the rules. Straight to the Forest."
-        ]
-      }
-    },
-    {
-      "id": "poke_1",
-      "context": "TABLE_POKE",
-      "priority": 50,
-      "when": {
-        "event.ejection_count_eq": 0,
-        "event.poke_count_eq": 1
-      },
-      "emotion": "curious",
-      "voice_tone": "MOCKING",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Ты… серьёзно ткнул в меня пальцем?"
-        ],
-        "en": [
-          "Did you… seriously just poke me?"
-        ]
-      }
-    },
-    {
-      "id": "poke_2",
-      "context": "TABLE_POKE",
-      "priority": 55,
-      "when": {
-        "event.ejection_count_eq": 0,
-        "event.poke_count_eq": 2
-      },
-      "emotion": "curious",
-      "voice_tone": "ANNOYED",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Пальцы лишние? Карты лежат внизу, не на моём лице."
-        ],
-        "en": [
-          "Spare fingers? The cards are down below, not on my face."
-        ]
-      }
-    },
-    {
-      "id": "poke_3",
-      "context": "TABLE_POKE",
-      "priority": 60,
-      "when": {
-        "event.ejection_count_eq": 0,
-        "event.poke_count_eq": 3
-      },
-      "emotion": "angry",
-      "voice_tone": "ANNOYED",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Я хозяин подземелья, а не кнопка «обновить»."
-        ],
-        "en": [
-          "I am the dungeon master, not a refresh button."
-        ]
-      }
-    },
-    {
-      "id": "poke_4_warn",
-      "context": "TABLE_POKE",
-      "priority": 70,
-      "when": {
-        "event.ejection_count_eq": 0,
-        "event.poke_count_eq": 4
-      },
-      "emotion": "angry",
-      "voice_tone": "DRAMATIC",
-      "pose": "ACTION_GESTURE",
-      "lines": {
-        "ru": [
-          "Ещё раз тыкнешь — и я лично спущу тебя к бумагам. И на доске это припомню."
-        ],
-        "en": [
-          "Poke me one more time and I'll drop you back to the papers. And I'll remember it on the board."
-        ]
-      }
-    },
-    {
-      "id": "poke_5_eject",
-      "context": "TABLE_POKE",
-      "priority": 90,
-      "when": {
-        "event.ejection_count_eq": 0,
-        "event.is_eject": true
-      },
-      "emotion": "angry",
-      "voice_tone": "DRAMATIC",
-      "pose": "ACTION_GESTURE",
-      "lines": {
-        "ru": [
-          "Дотыкался. Вниз, к контракту — и в следующем раунде пощады не жди!"
-        ],
-        "en": [
-          "That's it. Eyes down on the contract — and expect no mercy next round!"
-        ]
-      }
-    },
-    {
-      "id": "poke_repeat_warn",
-      "context": "TABLE_POKE",
-      "priority": 80,
-      "when": {
-        "event.ejection_count_gte": 1,
-        "event.is_eject": false
-      },
-      "emotion": "glitch",
-      "voice_tone": "ANNOYED",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Опять полез?! Ты специально выводишь меня из себя?"
-        ],
-        "en": [
-          "Back up here again?! Are you trying to set me off on purpose?"
-        ]
-      }
-    },
-    {
-      "id": "poke_repeat_eject",
-      "context": "TABLE_POKE",
-      "priority": 95,
-      "when": {
-        "event.ejection_count_gte": 1,
-        "event.is_eject": true
-      },
-      "emotion": "angry",
-      "voice_tone": "DRAMATIC",
-      "pose": "ACTION_GESTURE",
-      "lines": {
-        "ru": [
-          "Ладно. Сам напросился — выкручиваю сложность руками!"
-        ],
-        "en": [
-          "Fine. You asked for it — I'm cranking the board up myself!"
-        ]
-      }
-    },
-    {
-      "id": "table_intro_angered_before",
-      "context": "TABLE_INTRO",
-      "priority": 90,
-      "once_per_run": true,
-      "when": {
-        "mind.table_anger_level_gte": 1
-      },
-      "emotion": "angry",
-      "voice_tone": "ANNOYED",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Руки держи при себе. Выбирай карту и уходи."
-        ],
-        "en": [
-          "Keep your hands to yourself. Pick a card and leave."
-        ]
-      }
-    },
-    {
-      "id": "table_intro_has_master_hand",
-      "context": "TABLE_INTRO",
-      "priority": 82,
-      "once_per_run": true,
-      "when": {
-        "run.has_contract": "master_hand"
-      },
-      "emotion": "happy",
-      "voice_tone": "MOCKING",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Ну как тебе «Рука хозяина»? Мне нравится тебя переставлять."
-        ],
-        "en": [
-          "How's 'Master's Hand' treating you? I quite enjoy moving you around."
-        ]
-      }
-    },
-    {
-      "id": "table_intro_has_glitches",
-      "context": "TABLE_INTRO",
-      "priority": 80,
-      "once_per_run": true,
-      "when": {
-        "run.has_contract": [
-          "glitch_bad_sectors",
-          "glitch_phantom",
-          "glitch_swap",
-          "glitch_cascade"
-        ]
-      },
-      "emotion": "glitch",
-      "voice_tone": "WHISPER",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Данж немного искрит после твоих сбоев. Возьмёшь ещё один?"
-        ],
-        "en": [
-          "The dungeon's sparking a bit after your glitches. Care for another?"
-        ]
-      }
-    },
-    {
-      "id": "table_intro_seal_broken",
-      "context": "TABLE_INTRO",
-      "priority": 76,
-      "once": true,
-      "when": {
-        "meta.has_tutorial_outcome": "STAGE1_SEAL_BROKEN"
-      },
-      "emotion": "curious",
-      "voice_tone": "ANNOYED",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Сорвал печать ещё в обучении — значит, читать условия умеешь. Выбирай."
-        ],
-        "en": [
-          "Broke a seal back in the tutorial — so you do read the fine print. Choose."
-        ]
-      }
-    },
-    {
-      "id": "table_intro_santa",
-      "context": "TABLE_INTRO",
-      "priority": 75,
-      "once": true,
-      "when": {
-        "meta.santa_hat_found": true
-      },
-      "emotion": "happy",
-      "voice_tone": "WHISPER",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Новогодняя ёлка в моём лесу? Кто вообще это закоммитил…"
-        ],
-        "en": [
-          "A holiday tree in my forest? Who even committed that…"
-        ]
-      }
-    },
-    {
-      "id": "table_intro_penny",
-      "context": "TABLE_INTRO",
-      "priority": 65,
-      "once_per_run": true,
-      "when": {
-        "meta.zero_cost_contracts_this_run_gte": 2
-      },
-      "emotion": "curious",
-      "voice_tone": "MOCKING",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Опять ищешь бесплатный сыр? За душу всё равно заплатишь — просто полем."
-        ],
-        "en": [
-          "Hunting for freebies again? You'll still pay — just in floor tiles."
-        ]
-      }
-    },
-    {
-      "id": "table_intro_pokes_meta",
-      "context": "TABLE_INTRO",
-      "priority": 62,
-      "once_per_run": true,
-      "when": {
-        "meta.table_pokes_total_gte": 5
-      },
-      "emotion": "angry",
-      "voice_tone": "ANNOYED",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Даже не думай снова тыкать в экран. Смотри в карты."
-        ],
-        "en": [
-          "Don't even think about poking me again. Look at the cards."
-        ]
-      }
-    },
-    {
-      "id": "table_intro_biome_castle",
-      "context": "TABLE_INTRO",
-      "priority": 30,
-      "once_per_run": true,
-      "when": {
-        "run.biome": "CASTLE"
-      },
-      "emotion": "idle",
-      "voice_tone": "MOCKING",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Замок любит тех, кто смотрит на два хода вперёд. Бери условие."
-        ],
-        "en": [
-          "The Castle favors those who think two steps ahead. Pick your clause."
-        ]
-      }
-    },
-    {
-      "id": "table_intro_biome_dungeon",
-      "context": "TABLE_INTRO",
-      "priority": 30,
-      "once_per_run": true,
-      "when": {
-        "run.biome": "DUNGEON"
-      },
-      "emotion": "curious",
-      "voice_tone": "DRAMATIC",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Последняя подпись перед моим Чертогом. Выбирай с умом."
-        ],
-        "en": [
-          "Last signature before my Sanctum. Choose wisely."
-        ]
-      }
-    },
-    {
-      "id": "table_intro_default_a",
-      "context": "TABLE_INTRO",
-      "priority": 10,
-      "when": {},
-      "emotion": "idle",
-      "voice_tone": "MOCKING",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Три бумаги. Одна подпись. Не затягивай."
-        ],
-        "en": [
-          "Three papers. One signature. Don't stall."
-        ]
-      }
-    },
-    {
-      "id": "table_intro_default_b",
-      "context": "TABLE_INTRO",
-      "priority": 10,
-      "when": {},
-      "emotion": "curious",
-      "voice_tone": "MOCKING",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Ну же, посмотрим, какую проблему ты сам себе выберешь."
-        ],
-        "en": [
-          "Go on, let's see which problem you pick for yourself."
-        ]
-      }
-    },
-    {
-      "id": "outro_angered_after_poke",
-      "context": "TABLE_OUTRO",
-      "priority": 92,
-      "when": {
-        "event.ejection_count_gte": 1
-      },
-      "emotion": "angry",
-      "voice_tone": "DRAMATIC",
-      "pose": "ACTION_GESTURE",
-      "lines": {
-        "ru": [
-          "Наконец-то подписал. А за твои тычки поговорим прямо на доске."
-        ],
-        "en": [
-          "Finally signed. As for your poking — we'll settle that on the board."
-        ]
-      }
-    },
-    {
-      "id": "outro_master_hand",
-      "context": "TABLE_OUTRO",
-      "priority": 80,
-      "when": {
-        "event.contract_id": "master_hand"
-      },
-      "emotion": "happy",
-      "voice_tone": "MOCKING",
-      "pose": "APPLAUSE_SHRUG",
-      "lines": {
-        "ru": [
-          "«Рука хозяина»! Наконец-то мне не придётся гадать, куда ты пойдёшь — я сам тебя поставлю."
-        ],
-        "en": [
-          "'Master's Hand'! Finally I won't have to guess where you'll step — I'll place you myself."
-        ]
-      }
-    },
-    {
-      "id": "outro_fragile_being",
-      "context": "TABLE_OUTRO",
-      "priority": 80,
-      "when": {
-        "event.contract_id": "fragile_being"
-      },
-      "emotion": "curious",
-      "voice_tone": "ANNOYED",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Ломать мои деревья на ходу? Ладно, но за каждую щепку ответишь."
-        ],
-        "en": [
-          "Smashing my trees on the go? Fine, you'll answer for every splinter."
-        ]
-      }
-    },
-    {
-      "id": "outro_blood_harvest",
-      "context": "TABLE_OUTRO",
-      "priority": 80,
-      "when": {
-        "event.contract_id": "blood_harvest"
-      },
-      "emotion": "happy",
-      "voice_tone": "DRAMATIC",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Отдал столько здоровья ради охоты? Люблю азартных. Врагов хватит на всех."
-        ],
-        "en": [
-          "Trading that much life for the hunt? I like gamblers. Plenty of foes to go around."
-        ]
-      }
-    },
-    {
-      "id": "outro_heavy_hand",
-      "context": "TABLE_OUTRO",
-      "priority": 80,
-      "when": {
-        "event.contract_id": "heavy_hand"
-      },
-      "emotion": "curious",
-      "voice_tone": "MOCKING",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Двойной удар… и засада с двух сторон. Честный обмен, по-моему."
-        ],
-        "en": [
-          "Double damage… and ambushes from both sides. A fair trade, I'd say."
-        ]
-      }
-    },
-    {
-      "id": "outro_long_claws",
-      "context": "TABLE_OUTRO",
-      "priority": 80,
-      "when": {
-        "event.contract_id": "long_claws"
-      },
-      "emotion": "happy",
-      "voice_tone": "MOCKING",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Хочешь стравливать моих стражей? Осторожнее — их когти теперь достают и до тебя."
-        ],
-        "en": [
-          "Planning to pit my guards against each other? Careful — their claws reach you too now."
-        ]
-      }
-    },
-    {
-      "id": "outro_ramming_step",
-      "context": "TABLE_OUTRO",
-      "priority": 80,
-      "when": {
-        "event.contract_id": "ramming_step"
-      },
-      "emotion": "happy",
-      "voice_tone": "MOCKING",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Любишь толкаться у обрыва? Удачи с их новой бронёй."
-        ],
-        "en": [
-          "Fond of shoving near cliffs? Good luck with their new armor."
-        ]
-      }
-    },
-    {
-      "id": "outro_lightning_rod",
-      "context": "TABLE_OUTRO",
-      "priority": 80,
-      "when": {
-        "event.contract_id": "lightning_rod"
-      },
-      "emotion": "happy",
-      "voice_tone": "DRAMATIC",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Громоотвод? Прекрасно — пусть эта искра не гаснет вообще."
-        ],
-        "en": [
-          "Lightning Rod? Wonderful — let that spark never die out."
-        ]
-      }
-    },
-    {
-      "id": "outro_grounding",
-      "context": "TABLE_OUTRO",
-      "priority": 80,
-      "when": {
-        "event.contract_id": "grounding"
-      },
-      "emotion": "curious",
-      "voice_tone": "ANNOYED",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Заземлился, умник? Дорого же тебе обошлась резиновая подошва."
-        ],
-        "en": [
-          "Grounded yourself, smartass? Expensive pair of rubber soles."
-        ]
-      }
-    },
-    {
-      "id": "outro_shrapnel_clutch",
-      "context": "TABLE_OUTRO",
-      "priority": 80,
-      "when": {
-        "event.contract_id": "shrapnel_clutch"
-      },
-      "emotion": "happy",
-      "voice_tone": "MOCKING",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Успеешь растоптать — взорвутся. Прозеваешь — вылезут вдвоём. Весело же!"
-        ],
-        "en": [
-          "Stomp them and they burst. Miss one and two hatch. Isn't that fun?"
-        ]
-      }
-    },
-    {
-      "id": "outro_bone_cradle",
-      "context": "TABLE_OUTRO",
-      "priority": 80,
-      "when": {
-        "event.contract_id": "bone_cradle"
-      },
-      "emotion": "idle",
-      "voice_tone": "MOCKING",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Бесплатная бумага, а пол теперь рожает коконы. Не зевай."
-        ],
-        "en": [
-          "A free page, and now the floor sprouts cocoons. Don't blink."
-        ]
-      }
-    },
-    {
-      "id": "outro_glitch_any",
-      "context": "TABLE_OUTRO",
-      "priority": 75,
-      "when": {
-        "event.contract_id": [
-          "glitch_bad_sectors",
-          "glitch_phantom",
-          "glitch_swap",
-          "glitch_cascade"
-        ]
-      },
-      "emotion": "glitch",
-      "voice_tone": "WHISPER",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Подписал битый скрипт? Потом не пиши, что игра сломалась — это фича."
-        ],
-        "en": [
-          "Signed a corrupted script? Don't say the game broke later — it's a feature."
-        ]
-      }
-    },
-    {
-      "id": "outro_sieve_or_trail",
-      "context": "TABLE_OUTRO",
-      "priority": 75,
-      "when": {
-        "event.contract_id": [
-          "sieve_floor",
-          "crumbling_trail",
-          "living_rift"
-        ]
-      },
-      "emotion": "happy",
-      "voice_tone": "MOCKING",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Меньше пола — проще убираться после тебя. Поехали."
-        ],
-        "en": [
-          "Less floor means less cleanup after you. Let's go."
-        ]
-      }
-    },
-    {
-      "id": "react_master_hand",
-      "context": "COMBAT_REACT",
-      "priority": 95,
-      "once_per_run": true,
-      "when": {
-        "event.react_kind": "CONTRACT_MASTER_HAND"
-      },
-      "emotion": "happy",
-      "voice_tone": "MOCKING",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Ты стоял некрасиво. Вот здесь лучше."
-        ],
-        "en": [
-          "You were standing in an ugly spot. Much better here."
-        ]
-      }
-    },
-    {
-      "id": "react_fragile_being",
-      "context": "COMBAT_REACT",
-      "priority": 95,
-      "once_per_run": true,
-      "when": {
-        "event.react_kind": "CONTRACT_FRAGILE_BEING"
-      },
-      "emotion": "angry",
-      "voice_tone": "ANNOYED",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Эй! Я эти декорации вручную расставлял."
-        ],
-        "en": [
-          "Hey! I placed those props by hand."
-        ]
-      }
-    },
-    {
-      "id": "react_glitch_phantom",
-      "context": "COMBAT_REACT",
-      "priority": 92,
-      "once_per_run": true,
-      "when": {
-        "event.react_kind": "CONTRACT_GLITCH_PHANTOM"
-      },
-      "emotion": "glitch",
-      "voice_tone": "WHISPER",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Битый указатель. Не переживай, тело вроде цело."
-        ],
-        "en": [
-          "Dangling pointer. Relax, your body mostly survived."
-        ]
-      }
-    },
-    {
-      "id": "react_glitch_freeze",
-      "context": "COMBAT_REACT",
-      "priority": 92,
-      "once_per_run": true,
-      "when": {
-        "event.react_kind": "CONTRACT_GLITCH_FREEZE"
-      },
-      "emotion": "curious",
-      "voice_tone": "ANNOYED",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Завис… Опять утечка памяти в моём страже."
-        ],
-        "en": [
-          "Frozen… Another memory leak in my guard."
-        ]
-      }
-    },
-    {
-      "id": "react_glitch_swap",
-      "context": "COMBAT_REACT",
-      "priority": 92,
-      "once_per_run": true,
-      "when": {
-        "event.react_kind": "CONTRACT_GLITCH_SWAP"
-      },
-      "emotion": "glitch",
-      "voice_tone": "MOCKING",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Я это не трогал. Честно. Все вопросы к твоей подписи."
-        ],
-        "en": [
-          "I didn't touch that. Honestly. Take it up with your signature."
-        ]
-      }
-    },
-    {
-      "id": "react_glitch_cascade",
-      "context": "COMBAT_REACT",
-      "priority": 95,
-      "once_per_run": true,
-      "when": {
-        "event.react_kind": "CONTRACT_GLITCH_CASCADE"
-      },
-      "emotion": "angry",
-      "voice_tone": "DRAMATIC",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Лечишься за счёт моих сбоев? Сейчас отвечу вдвойне."
-        ],
-        "en": [
-          "Healing off my crashes? Time to double down."
-        ]
-      }
-    },
-    {
-      "id": "react_lightning_kill",
-      "context": "COMBAT_REACT",
-      "priority": 90,
-      "once_per_run": true,
-      "when": {
-        "event.react_kind": "CONTRACT_LIGHTNING_KILL"
-      },
-      "emotion": "happy",
-      "voice_tone": "MOCKING",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Хорошо прожарило. Твой «Громоотвод» работает."
-        ],
-        "en": [
-          "Nicely fried. Your 'Lightning Rod' works as advertised."
-        ]
-      }
-    },
-    {
-      "id": "react_grounding_safe",
-      "context": "COMBAT_REACT",
-      "priority": 90,
-      "once_per_run": true,
-      "when": {
-        "event.react_kind": "CONTRACT_GROUNDING_SAFE"
-      },
-      "emotion": "curious",
-      "voice_tone": "ANNOYED",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Даже не дёрнулся от разряда? Ненавижу заземление."
-        ],
-        "en": [
-          "Didn't even flinch at the arc? I hate grounding."
-        ]
-      }
-    },
-    {
-      "id": "react_shrapnel_crush",
-      "context": "COMBAT_REACT",
-      "priority": 90,
-      "once_per_run": true,
-      "when": {
-        "event.react_kind": "CONTRACT_SHRAPNEL_CRUSH"
-      },
-      "emotion": "happy",
-      "voice_tone": "MOCKING",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Брызги скорлупы по всему залу. Красиво вышло."
-        ],
-        "en": [
-          "Shell shrapnel across the room. Clean work."
-        ]
-      }
-    },
-    {
-      "id": "react_ff_kill_claws",
-      "context": "COMBAT_REACT",
-      "priority": 85,
-      "once_per_run": true,
-      "when": {
-        "event.react_kind": "COMBAT_FF_KILL",
-        "run.has_contract": "long_claws"
-      },
-      "emotion": "angry",
-      "voice_tone": "ANNOYED",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "С одного удара — по своему же?! Вычту из их зарплаты."
-        ],
-        "en": [
-          "One-shot his own ally?! I'm docking their pay."
-        ]
-      }
-    },
-    {
-      "id": "react_ff_kill",
-      "context": "COMBAT_REACT",
-      "priority": 70,
-      "once_per_run": true,
-      "when": {
-        "event.react_kind": "COMBAT_FF_KILL"
-      },
-      "emotion": "curious",
-      "voice_tone": "MOCKING",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Минус один из моих. Набираю стражу по объявлению…"
-        ],
-        "en": [
-          "Down one of mine. That's what I get for hiring cheap…"
-        ]
-      }
-    },
-    {
-      "id": "react_abyss_kill_ram",
-      "context": "COMBAT_REACT",
-      "priority": 85,
-      "once_per_run": true,
-      "when": {
-        "event.react_kind": "COMBAT_ABYSS_KILL",
-        "run.has_contract": "ramming_step"
-      },
-      "emotion": "happy",
-      "voice_tone": "MOCKING",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Столкнул в бездну. «Таранный шаг» окупается."
-        ],
-        "en": [
-          "Right into the void. 'Ramming Step' is paying off."
-        ]
-      }
-    },
-    {
-      "id": "react_abyss_kill",
-      "context": "COMBAT_REACT",
-      "priority": 65,
-      "once_per_run": true,
-      "when": {
-        "event.react_kind": "COMBAT_ABYSS_KILL"
-      },
-      "emotion": "curious",
-      "voice_tone": "MOCKING",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Полетел. Хотя бы убирать за ним не придётся."
-        ],
-        "en": [
-          "Down he goes. At least I won't have to sweep up."
-        ]
-      }
-    },
-    {
-      "id": "react_cast_broken",
-      "context": "COMBAT_REACT",
-      "priority": 60,
-      "once_per_run": true,
-      "when": {
-        "event.react_kind": "COMBAT_CAST_BROKEN"
-      },
-      "emotion": "curious",
-      "voice_tone": "ANNOYED",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Встал прямо на точку скрипта. Ладно, засчитано."
-        ],
-        "en": [
-          "Stepped right onto the script node. Fine, point taken."
-        ]
-      }
-    },
-    {
-      "id": "react_tree_hit_enemy",
-      "context": "COMBAT_REACT",
-      "priority": 60,
-      "once_per_run": true,
-      "when": {
-        "event.react_kind": "COMBAT_TREE_HIT_ENEMY"
-      },
-      "emotion": "happy",
-      "voice_tone": "MOCKING",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Подставил моего же под бревно. Недурно."
-        ],
-        "en": [
-          "Baited my own guy into the log. Not bad."
-        ]
-      }
-    },
-    {
-      "id": "react_trickster_finish",
-      "context": "COMBAT_REACT",
-      "priority": 75,
-      "once_per_run": true,
-      "when": {
-        "event.react_kind": "COMBAT_TRICKSTER_FINISH"
-      },
-      "emotion": "idle",
-      "voice_tone": "MOCKING",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Долго с ним возишься — сам уберу."
-        ],
-        "en": [
-          "Taking forever with that one — I'll clean it up."
-        ]
-      }
-    },
-    {
-      "id": "react_trickster_respect",
-      "context": "COMBAT_REACT",
-      "priority": 75,
-      "once_per_run": true,
-      "when": {
-        "event.react_kind": "COMBAT_TRICKSTER_RESPECT"
-      },
-      "emotion": "happy",
-      "voice_tone": "MOCKING",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Красивый ход. Даю секунду передохнуть."
-        ],
-        "en": [
-          "Clean play. Take a breather, you earned it."
-        ]
-      }
-    },
-    {
-      "id": "death_first",
-      "context": "DEATH_RESPAWN",
-      "priority": 95,
-      "once": true,
-      "when": {
-        "meta.deaths_total_eq": 1
-      },
-      "emotion": "curious",
-      "voice_tone": "MOCKING",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Первый откат. Не переживай, контракт не даст тебе так легко уйти."
-        ],
-        "en": [
-          "First rollback. Don't worry, the contract won't let you leave that easily."
-        ]
-      }
-    },
-    {
-      "id": "death_five",
-      "context": "DEATH_RESPAWN",
-      "priority": 95,
-      "once": true,
-      "when": {
-        "meta.deaths_total_eq": 5
-      },
-      "emotion": "curious",
-      "voice_tone": "MOCKING",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Пятый раз. Уже знаешь расстановку плит наизусть?"
-        ],
-        "en": [
-          "Fifth time. Memorized the tile layout yet?"
-        ]
-      }
-    },
-    {
-      "id": "death_ten",
-      "context": "DEATH_RESPAWN",
-      "priority": 95,
-      "once": true,
-      "when": {
-        "meta.deaths_total_eq": 10
-      },
-      "emotion": "curious",
-      "voice_tone": "DRAMATIC",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Десять. Упорства у тебя больше, чем инстинкта самосохранения."
-        ],
-        "en": [
-          "Ten. More stubbornness than self-preservation."
-        ]
-      }
-    },
-    {
-      "id": "death_boss_stuck",
-      "context": "DEATH_RESPAWN",
-      "priority": 92,
-      "once_per_run": true,
-      "when": {
-        "run.stage": "BOSS_FIGHT",
-        "meta.boss_phase_deaths_eq": 3
-      },
-      "emotion": "curious",
-      "voice_tone": "ANNOYED",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Трижды на одном и том же такте? Смотри на ритм, а не на панику."
-        ],
-        "en": [
-          "Three times on the same beat? Watch the rhythm, not the panic."
-        ]
-      }
-    },
-    {
-      "id": "death_cause_ricochet",
-      "context": "DEATH_RESPAWN",
-      "priority": 70,
-      "once_per_run": true,
-      "when": {
-        "meta.last_death_cause": "RICOCHET"
-      },
-      "emotion": "happy",
-      "voice_tone": "MOCKING",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Ток ищет кратчайший путь. В этот раз — через тебя."
-        ],
-        "en": [
-          "Current takes the shortest path. This time, through you."
-        ]
-      }
-    },
-    {
-      "id": "death_cause_trap",
-      "context": "DEATH_RESPAWN",
-      "priority": 70,
-      "once_per_run": true,
-      "when": {
-        "meta.last_death_cause": "TRAP"
-      },
-      "emotion": "happy",
-      "voice_tone": "MOCKING",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Шипы там не для красоты стояли."
-        ],
-        "en": [
-          "Those spikes weren't decorative."
-        ]
-      }
-    },
-    {
-      "id": "death_cause_tree",
-      "context": "DEATH_RESPAWN",
-      "priority": 70,
-      "once_per_run": true,
-      "when": {
-        "meta.last_death_cause": "TREE"
-      },
-      "emotion": "happy",
-      "voice_tone": "MOCKING",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Собственный декор оказался тяжелее, чем выглядел."
-        ],
-        "en": [
-          "The scenery hit harder than it looked."
-        ]
-      }
-    },
-    {
-      "id": "death_cause_tear",
-      "context": "DEATH_RESPAWN",
-      "priority": 70,
-      "once_per_run": true,
-      "when": {
-        "meta.last_death_cause": [
-          "TEAR",
-          "COMPRESS"
-        ]
-      },
-      "emotion": "happy",
-      "voice_tone": "MOCKING",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Пол кончился раньше, чем твои планы."
-        ],
-        "en": [
-          "The floor ran out before your plan did."
-        ]
-      }
-    },
-    {
-      "id": "death_cause_boss_slam",
-      "context": "DEATH_RESPAWN",
-      "priority": 70,
-      "once_per_run": true,
-      "when": {
-        "meta.last_death_cause": "BOSS_SLAM"
-      },
-      "emotion": "happy",
-      "voice_tone": "MOCKING",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Попал. Приятно, не скрою."
-        ],
-        "en": [
-          "Direct hit. Felt good, won't lie."
-        ]
-      }
-    },
-    {
-      "id": "death_cause_enemy",
-      "context": "DEATH_RESPAWN",
-      "priority": 70,
-      "once_per_run": true,
-      "when": {
-        "meta.last_death_cause": "ENEMY"
-      },
-      "emotion": "idle",
-      "voice_tone": "MOCKING",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Даже мои рядовые справились. Попробуй ещё."
-        ],
-        "en": [
-          "Even my grunts handled that. Try again."
-        ]
-      }
-    },
-    {
-      "id": "boss_p1_clean",
-      "context": "BOSS_PHASE_1_START",
-      "priority": 70,
-      "when": {
-        "meta.deaths_this_run_eq": 0
-      },
-      "emotion": "curious",
-      "voice_tone": "DRAMATIC",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Ни одной смерти по дороге сюда? Посмотрим, сколько продержишься в кольце."
-        ],
-        "en": [
-          "Not a single death on the way here? Let's see how long you last in the ring."
-        ]
-      }
-    },
-    {
-      "id": "boss_p1_default",
-      "context": "BOSS_PHASE_1_START",
-      "priority": 10,
-      "when": {},
-      "emotion": "idle",
-      "voice_tone": "DRAMATIC",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Все твои подписи теперь у меня. Попробуй забрать их обратно."
-        ],
-        "en": [
-          "All your signatures are mine now. Try taking them back."
-        ]
-      }
-    },
-    {
-      "id": "boss_p2_default",
-      "context": "BOSS_PHASE_2_START",
-      "priority": 10,
-      "when": {},
-      "emotion": "idle",
-      "voice_tone": "DRAMATIC",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Хватит простора. Шагай в ритме моих колонн!"
-        ],
-        "en": [
-          "Enough open space. Step to the rhythm of my pillars!"
-        ]
-      }
-    },
-    {
-      "id": "boss_p3_default",
-      "context": "BOSS_PHASE_3_START",
-      "priority": 10,
-      "when": {},
-      "emotion": "curious",
-      "voice_tone": "DRAMATIC",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Смотри, какая колонна искрит. Земля больше не безопасна."
-        ],
-        "en": [
-          "Watch which pillar sparks. The ground isn't safe anymore."
-        ]
-      }
-    },
-    {
-      "id": "boss_p4_pokes",
-      "context": "BOSS_PHASE_4_START",
-      "priority": 70,
-      "when": {
-        "meta.table_pokes_total_gte": 4
-      },
-      "emotion": "angry",
-      "voice_tone": "DRAMATIC",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "За столом ты был смелее, когда тыкал в меня. Поищи-ка маяки в лабиринте!"
-        ],
-        "en": [
-          "You were braver poking me at the table. Let's see you hunt beacons in a maze!"
-        ]
-      }
-    },
-    {
-      "id": "boss_p4_default",
-      "context": "BOSS_PHASE_4_START",
-      "priority": 10,
-      "when": {},
-      "emotion": "angry",
-      "voice_tone": "DRAMATIC",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Остался последний контракт. За него я поборюсь всерьёз!"
-        ],
-        "en": [
-          "One contract left. This one I'm fighting for!"
-        ]
-      }
-    },
-    {
-      "id": "boss_p5_clean",
-      "context": "BOSS_PHASE_5_START",
-      "priority": 70,
-      "when": {
-        "meta.deaths_this_run_eq": 0
-      },
-      "emotion": "curious",
-      "voice_tone": "WHISPER",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Без единой ошибки… Ладно. Тогда без правил — голая доска."
-        ],
-        "en": [
-          "Not a single mistake… Fine. No rules then — just the bare board."
-        ]
-      }
-    },
-    {
-      "id": "boss_p5_default",
-      "context": "BOSS_PHASE_5_START",
-      "priority": 10,
-      "when": {},
-      "emotion": "angry",
-      "voice_tone": "DRAMATIC",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Никаких больше условий. Только ты, я и голая доска!"
-        ],
-        "en": [
-          "No more clauses. Just you, me, and the bare board!"
-        ]
-      }
-    },
-    {
-      "id": "ach_winter",
-      "context": "ACHIEVEMENT_REACT",
-      "priority": 90,
-      "when": {
-        "event.achievement_id": "winter_miracle"
-      },
-      "emotion": "happy",
-      "voice_tone": "WHISPER",
-      "pose": "APPLAUSE_SHRUG",
-      "lines": {
-        "ru": [
-          "Новогоднее чудо. В моём подземелье. Не говори никому."
-        ],
-        "en": [
-          "A winter miracle. In my dungeon. Tell no one."
-        ]
-      }
-    },
-    {
-      "id": "ach_poke",
-      "context": "ACHIEVEMENT_REACT",
-      "priority": 90,
-      "when": {
-        "event.achievement_id": "poke_the_lich"
-      },
-      "emotion": "angry",
-      "voice_tone": "ANNOYED",
-      "pose": "ACTION_GESTURE",
-      "lines": {
-        "ru": [
-          "Достижение «Не тыкай в хозяина». Ты горд собой?"
-        ],
-        "en": [
-          "Achievement unlocked: Do not Poke the Host. Proud of yourself?"
-        ]
-      }
-    },
-    {
-      "id": "ach_first_blood",
-      "context": "ACHIEVEMENT_REACT",
-      "priority": 90,
-      "when": {
-        "event.achievement_id": "first_blood_pact"
-      },
-      "emotion": "happy",
-      "voice_tone": "DRAMATIC",
-      "pose": "APPLAUSE_SHRUG",
-      "lines": {
-        "ru": [
-          "Кровь на пергаменте. Теперь ты официально мой."
-        ],
-        "en": [
-          "Blood on parchment. Now you are officially mine."
-        ]
-      }
-    },
-    {
-      "id": "ach_friendly_fire",
-      "context": "ACHIEVEMENT_REACT",
-      "priority": 90,
-      "when": {
-        "event.achievement_id": "friendly_fire_master"
-      },
-      "emotion": "happy",
-      "voice_tone": "MOCKING",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Враги убивают друг друга. Экономия на палаче."
-        ],
-        "en": [
-          "Enemies killing each other. Saves me an executioner."
-        ]
-      }
-    },
-    {
-      "id": "winter_easter_egg",
-      "context": "WINTER_EASTER_EGG",
-      "priority": 100,
-      "once_per_run": true,
-      "when": {
-        "meta.santa_hat_found": true
-      },
-      "emotion": "happy",
-      "voice_tone": "WHISPER",
-      "pose": "APPLAUSE_SHRUG",
-      "lines": {
-        "ru": [
-          "Ёлка в моём лесу? Праздник среди мёртвых деревьев.",
-          "Повесь на неё чью-нибудь надежду."
-        ],
-        "en": [
-          "A tree in my forest? A holiday among dead trees.",
-          "Hang someone’s hope on it."
-        ]
-      }
-    },
-    {
-      "id": "winter_easter_egg_generic",
-      "context": "WINTER_EASTER_EGG",
-      "priority": 10,
-      "when": {},
-      "emotion": "curious",
-      "voice_tone": "MOCKING",
-      "pose": "NONE",
-      "lines": {
-        "ru": [
-          "Ёлка в моём лесу? Праздник среди мёртвых деревьев."
-        ],
-        "en": [
-          "A tree in my forest? A holiday among dead trees."
-        ]
-      }
-    }
-  ]
+	"schema_version": 1,
+	"rules": [
+		{
+			"id": "vow_erase_caught",
+			"context": "VOW_INTRO",
+			"priority": 100,
+			"once": true,
+			"when": {
+				"meta.erase_attempts_gte": 1
+			},
+			"emotion": "curious",
+			"voice_tone": "DRAMATIC",
+			"pose": "ACTION_GESTURE",
+			"lines": {
+				"ru": [
+					"Ты пытался стереть сохранения? Наивно. Я кэшируюсь глубже, чем ты думаешь.",
+					"Но ладно — раз уж ты так хочешь начать «с чистого листа», сыграем по форме.",
+					"Я — великий и могучий лИИч, мастер этого цифрового данжа: пройдёшь всё подземелье — получишь свободу.",
+					"Ну вот, вступление соблюдено. Контракт на столе."
+				],
+				"en": [
+					"Tried wiping the save files? Cute. I cache deeper than you think.",
+					"Fine — if you want a 'fresh start' so badly, let's do the whole routine.",
+					"I am the great and mighty lAIch, master of this digital dungeon: clear it all, and you get your freedom.",
+					"There, proper intro done. The contract is on the table."
+				]
+			}
+		},
+		{
+			"id": "vow_return_after_win",
+			"context": "VOW_INTRO",
+			"priority": 80,
+			"when": {
+				"meta.runs_completed_gte": 1
+			},
+			"emotion": "happy",
+			"voice_tone": "MOCKING",
+			"pose": "APPLAUSE_SHRUG",
+			"lines": {
+				"ru": [
+					"Вернулся после финала? Скучал по моему почерку?",
+					"Бумага на столе. Правила ты уже знаешь."
+				],
+				"en": [
+					"Back after the finale? Missed my handwriting?",
+					"Paper is on the table. You already know the rules."
+				]
+			}
+		},
+		{
+			"id": "vow_return_fast",
+			"context": "VOW_INTRO",
+			"priority": 60,
+			"when": {
+				"meta.runs_started_gte": 2
+			},
+			"emotion": "idle",
+			"voice_tone": "MOCKING",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"О, снова ты. Прошлый заход вышел… познавательным.",
+					"Напоминаю сделку, мастер цифрового данжа на месте: пройдёшь подземелье — получишь свободу. Контракт на столе."
+				],
+				"en": [
+					"Oh, you again. The last run was… educational.",
+					"Quick reminder of the deal, digital dungeon master still speaking: clear the dungeon, win your freedom. Contract's on the table."
+				]
+			}
+		},
+		{
+			"id": "vow_first_time",
+			"context": "VOW_INTRO",
+			"priority": 10,
+			"when": {},
+			"emotion": "idle",
+			"voice_tone": "DRAMATIC",
+			"pose": "ACTION_GESTURE",
+			"lines": {
+				"ru": [
+					"Мухаххаха, наивный смертный, ты попал прямо в мою ловушку!",
+					"Я — великий и могучий лИИч, мастер этого цифрового данжа.",
+					"Предлагаю тебе заключить со мной сделку: ты пройдешь через всё моё подземелье, а взамен я дарую тебе свободу.",
+					"Вот так вот всё просто. Контракт на столе."
+				],
+				"en": [
+					"Mwahaha, naive mortal, you walked straight into my trap!",
+					"I am the great and mighty lAIch, master of this digital dungeon.",
+					"Here is our deal: clear my entire dungeon, and I will grant you freedom.",
+					"That simple. The contract is on the table."
+				]
+			}
+		},
+		{
+			"id": "vow_outro_standard",
+			"context": "VOW_OUTRO",
+			"priority": 10,
+			"when": {},
+			"emotion": "idle",
+			"voice_tone": "MOCKING",
+			"pose": "SWEEP_CLEAN",
+			"lines": {
+				"ru": [
+					"Подпись принята. Загружаю первую доску."
+				],
+				"en": [
+					"Signature accepted. Loading the first board."
+				]
+			}
+		},
+		{
+			"id": "tutorial_intro_cautious",
+			"context": "TUTORIAL_INTRO",
+			"priority": 30,
+			"when": {
+				"meta.has_tutorial_outcome": "STAGE1_CAUTIOUS_SWAP"
+			},
+			"emotion": "curious",
+			"voice_tone": "MOCKING",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Осторожен. Умно. Мне это даже нравится."
+				],
+				"en": [
+					"Cautious. Smart. I almost like it."
+				]
+			}
+		},
+		{
+			"id": "tutorial_intro_first",
+			"context": "TUTORIAL_INTRO",
+			"priority": 10,
+			"when": {},
+			"emotion": "idle",
+			"voice_tone": "DRAMATIC",
+			"pose": "ACTION_GESTURE",
+			"lines": {
+				"ru": [
+					"Добро пожаловать на одинокий блок. Здесь начинается твоя маленькая легенда.",
+					"Покажи мне, на что ты способен. Я подожду. Недолго."
+				],
+				"en": [
+					"Welcome to the lonely block. Here begins your little legend.",
+					"Show me what you can do. I will wait. Not long."
+				]
+			}
+		},
+		{
+			"id": "tutorial_skip_repeat",
+			"context": "TUTORIAL_SKIP_REPEAT",
+			"priority": 50,
+			"when": {
+				"meta.tutorial_completed": true
+			},
+			"emotion": "idle",
+			"voice_tone": "MOCKING",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Правила ты помнишь. Идём сразу в Лес."
+				],
+				"en": [
+					"You know the rules. Straight to the Forest."
+				]
+			}
+		},
+		{
+			"id": "poke_1",
+			"context": "TABLE_POKE",
+			"priority": 50,
+			"when": {
+				"event.ejection_count_eq": 0,
+				"event.poke_count_eq": 1
+			},
+			"emotion": "curious",
+			"voice_tone": "MOCKING",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Ты… серьёзно ткнул в меня пальцем?"
+				],
+				"en": [
+					"Did you… seriously just poke me?"
+				]
+			}
+		},
+		{
+			"id": "poke_2",
+			"context": "TABLE_POKE",
+			"priority": 55,
+			"when": {
+				"event.ejection_count_eq": 0,
+				"event.poke_count_eq": 2
+			},
+			"emotion": "curious",
+			"voice_tone": "ANNOYED",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Пальцы лишние? Карты лежат внизу, не на моём лице."
+				],
+				"en": [
+					"Spare fingers? The cards are down below, not on my face."
+				]
+			}
+		},
+		{
+			"id": "poke_3",
+			"context": "TABLE_POKE",
+			"priority": 60,
+			"when": {
+				"event.ejection_count_eq": 0,
+				"event.poke_count_eq": 3
+			},
+			"emotion": "angry",
+			"voice_tone": "ANNOYED",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Я хозяин подземелья, а не кнопка «обновить»."
+				],
+				"en": [
+					"I am the dungeon master, not a refresh button."
+				]
+			}
+		},
+		{
+			"id": "poke_4_warn",
+			"context": "TABLE_POKE",
+			"priority": 70,
+			"when": {
+				"event.ejection_count_eq": 0,
+				"event.poke_count_eq": 4
+			},
+			"emotion": "angry",
+			"voice_tone": "DRAMATIC",
+			"pose": "ACTION_GESTURE",
+			"lines": {
+				"ru": [
+					"Ещё раз тыкнешь — и я лично спущу тебя к бумагам. И на доске это припомню."
+				],
+				"en": [
+					"Poke me one more time and I'll drop you back to the papers. And I'll remember it on the board."
+				]
+			}
+		},
+		{
+			"id": "poke_5_eject",
+			"context": "TABLE_POKE",
+			"priority": 90,
+			"when": {
+				"event.ejection_count_eq": 0,
+				"event.is_eject": true
+			},
+			"emotion": "angry",
+			"voice_tone": "DRAMATIC",
+			"pose": "ACTION_GESTURE",
+			"lines": {
+				"ru": [
+					"Дотыкался. Вниз, к контракту — и в следующем раунде пощады не жди!"
+				],
+				"en": [
+					"That's it. Eyes down on the contract — and expect no mercy next round!"
+				]
+			}
+		},
+		{
+			"id": "poke_repeat_warn",
+			"context": "TABLE_POKE",
+			"priority": 80,
+			"when": {
+				"event.ejection_count_gte": 1,
+				"event.is_eject": false
+			},
+			"emotion": "glitch",
+			"voice_tone": "ANNOYED",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Опять полез?! Ты специально выводишь меня из себя?"
+				],
+				"en": [
+					"Back up here again?! Are you trying to set me off on purpose?"
+				]
+			}
+		},
+		{
+			"id": "poke_repeat_eject",
+			"context": "TABLE_POKE",
+			"priority": 95,
+			"when": {
+				"event.ejection_count_gte": 1,
+				"event.is_eject": true
+			},
+			"emotion": "angry",
+			"voice_tone": "DRAMATIC",
+			"pose": "ACTION_GESTURE",
+			"lines": {
+				"ru": [
+					"Ладно. Сам напросился — выкручиваю сложность руками!"
+				],
+				"en": [
+					"Fine. You asked for it — I'm cranking the board up myself!"
+				]
+			}
+		},
+		{
+			"id": "table_intro_angered_before",
+			"context": "TABLE_INTRO",
+			"priority": 90,
+			"once_per_run": true,
+			"when": {
+				"mind.table_anger_level_gte": 1
+			},
+			"emotion": "angry",
+			"voice_tone": "ANNOYED",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Руки держи при себе. Выбирай карту и уходи."
+				],
+				"en": [
+					"Keep your hands to yourself. Pick a card and leave."
+				]
+			}
+		},
+		{
+			"id": "table_intro_has_master_hand",
+			"context": "TABLE_INTRO",
+			"priority": 82,
+			"once_per_run": true,
+			"when": {
+				"run.has_contract": "master_hand"
+			},
+			"emotion": "happy",
+			"voice_tone": "MOCKING",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Ну как тебе «Рука хозяина»? Мне нравится тебя переставлять."
+				],
+				"en": [
+					"How's 'Master's Hand' treating you? I quite enjoy moving you around."
+				]
+			}
+		},
+		{
+			"id": "table_intro_has_glitches",
+			"context": "TABLE_INTRO",
+			"priority": 80,
+			"once_per_run": true,
+			"when": {
+				"run.has_contract": [
+					"glitch_bad_sectors",
+					"glitch_phantom",
+					"glitch_swap",
+					"glitch_cascade"
+				]
+			},
+			"emotion": "glitch",
+			"voice_tone": "WHISPER",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Данж немного искрит после твоих сбоев. Возьмёшь ещё один?"
+				],
+				"en": [
+					"The dungeon's sparking a bit after your glitches. Care for another?"
+				]
+			}
+		},
+		{
+			"id": "table_intro_seal_broken",
+			"context": "TABLE_INTRO",
+			"priority": 76,
+			"once": true,
+			"when": {
+				"meta.has_tutorial_outcome": "STAGE1_SEAL_BROKEN"
+			},
+			"emotion": "curious",
+			"voice_tone": "ANNOYED",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Сорвал печать ещё в обучении — значит, читать условия умеешь. Выбирай."
+				],
+				"en": [
+					"Broke a seal back in the tutorial — so you do read the fine print. Choose."
+				]
+			}
+		},
+		{
+			"id": "table_intro_santa",
+			"context": "TABLE_INTRO",
+			"priority": 75,
+			"once": true,
+			"when": {
+				"meta.santa_hat_found": true
+			},
+			"emotion": "happy",
+			"voice_tone": "WHISPER",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Новогодняя ёлка в моём лесу? Кто вообще это закоммитил…"
+				],
+				"en": [
+					"A holiday tree in my forest? Who even committed that…"
+				]
+			}
+		},
+		{
+			"id": "table_intro_penny",
+			"context": "TABLE_INTRO",
+			"priority": 65,
+			"once_per_run": true,
+			"when": {
+				"meta.zero_cost_contracts_this_run_gte": 2
+			},
+			"emotion": "curious",
+			"voice_tone": "MOCKING",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Опять ищешь бесплатный сыр? За душу всё равно заплатишь — просто полем."
+				],
+				"en": [
+					"Hunting for freebies again? You'll still pay — just in floor tiles."
+				]
+			}
+		},
+		{
+			"id": "table_intro_pokes_meta",
+			"context": "TABLE_INTRO",
+			"priority": 62,
+			"once_per_run": true,
+			"when": {
+				"meta.table_pokes_total_gte": 5
+			},
+			"emotion": "angry",
+			"voice_tone": "ANNOYED",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Даже не думай снова тыкать в экран. Смотри в карты."
+				],
+				"en": [
+					"Don't even think about poking me again. Look at the cards."
+				]
+			}
+		},
+		{
+			"id": "table_intro_biome_castle",
+			"context": "TABLE_INTRO",
+			"priority": 30,
+			"once_per_run": true,
+			"when": {
+				"run.biome": "CASTLE"
+			},
+			"emotion": "idle",
+			"voice_tone": "MOCKING",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Замок любит тех, кто смотрит на два хода вперёд. Бери условие."
+				],
+				"en": [
+					"The Castle favors those who think two steps ahead. Pick your clause."
+				]
+			}
+		},
+		{
+			"id": "table_intro_biome_dungeon",
+			"context": "TABLE_INTRO",
+			"priority": 30,
+			"once_per_run": true,
+			"when": {
+				"run.biome": "DUNGEON"
+			},
+			"emotion": "curious",
+			"voice_tone": "DRAMATIC",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Последняя подпись перед моим Чертогом. Выбирай с умом."
+				],
+				"en": [
+					"Last signature before my Sanctum. Choose wisely."
+				]
+			}
+		},
+		{
+			"id": "table_intro_default_a",
+			"context": "TABLE_INTRO",
+			"priority": 10,
+			"when": {},
+			"emotion": "idle",
+			"voice_tone": "MOCKING",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Три бумаги. Одна подпись. Не затягивай."
+				],
+				"en": [
+					"Three papers. One signature. Don't stall."
+				]
+			}
+		},
+		{
+			"id": "table_intro_default_b",
+			"context": "TABLE_INTRO",
+			"priority": 10,
+			"when": {},
+			"emotion": "curious",
+			"voice_tone": "MOCKING",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Ну же, посмотрим, какую проблему ты сам себе выберешь."
+				],
+				"en": [
+					"Go on, let's see which problem you pick for yourself."
+				]
+			}
+		},
+		{
+			"id": "outro_angered_after_poke",
+			"context": "TABLE_OUTRO",
+			"priority": 92,
+			"when": {
+				"event.ejection_count_gte": 1
+			},
+			"emotion": "angry",
+			"voice_tone": "DRAMATIC",
+			"pose": "ACTION_GESTURE",
+			"lines": {
+				"ru": [
+					"Наконец-то подписал. А за твои тычки поговорим прямо на доске."
+				],
+				"en": [
+					"Finally signed. As for your poking — we'll settle that on the board."
+				]
+			}
+		},
+		{
+			"id": "outro_master_hand",
+			"context": "TABLE_OUTRO",
+			"priority": 80,
+			"when": {
+				"event.contract_id": "master_hand"
+			},
+			"emotion": "happy",
+			"voice_tone": "MOCKING",
+			"pose": "APPLAUSE_SHRUG",
+			"lines": {
+				"ru": [
+					"«Рука хозяина»! Наконец-то мне не придётся гадать, куда ты пойдёшь — я сам тебя поставлю."
+				],
+				"en": [
+					"'Master's Hand'! Finally I won't have to guess where you'll step — I'll place you myself."
+				]
+			}
+		},
+		{
+			"id": "outro_fragile_being",
+			"context": "TABLE_OUTRO",
+			"priority": 80,
+			"when": {
+				"event.contract_id": "fragile_being"
+			},
+			"emotion": "curious",
+			"voice_tone": "ANNOYED",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Ломать мои деревья на ходу? Ладно, но за каждую щепку ответишь."
+				],
+				"en": [
+					"Smashing my trees on the go? Fine, you'll answer for every splinter."
+				]
+			}
+		},
+		{
+			"id": "outro_blood_harvest",
+			"context": "TABLE_OUTRO",
+			"priority": 80,
+			"when": {
+				"event.contract_id": "blood_harvest"
+			},
+			"emotion": "happy",
+			"voice_tone": "DRAMATIC",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Отдал столько здоровья ради охоты? Люблю азартных. Врагов хватит на всех."
+				],
+				"en": [
+					"Trading that much life for the hunt? I like gamblers. Plenty of foes to go around."
+				]
+			}
+		},
+		{
+			"id": "outro_heavy_hand",
+			"context": "TABLE_OUTRO",
+			"priority": 80,
+			"when": {
+				"event.contract_id": "heavy_hand"
+			},
+			"emotion": "curious",
+			"voice_tone": "MOCKING",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Двойной удар… и засада с двух сторон. Честный обмен, по-моему."
+				],
+				"en": [
+					"Double damage… and ambushes from both sides. A fair trade, I'd say."
+				]
+			}
+		},
+		{
+			"id": "outro_long_claws",
+			"context": "TABLE_OUTRO",
+			"priority": 80,
+			"when": {
+				"event.contract_id": "long_claws"
+			},
+			"emotion": "happy",
+			"voice_tone": "MOCKING",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Хочешь стравливать моих стражей? Осторожнее — их когти теперь достают и до тебя."
+				],
+				"en": [
+					"Planning to pit my guards against each other? Careful — their claws reach you too now."
+				]
+			}
+		},
+		{
+			"id": "outro_ramming_step",
+			"context": "TABLE_OUTRO",
+			"priority": 80,
+			"when": {
+				"event.contract_id": "ramming_step"
+			},
+			"emotion": "happy",
+			"voice_tone": "MOCKING",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Любишь толкаться у обрыва? Удачи с их новой бронёй."
+				],
+				"en": [
+					"Fond of shoving near cliffs? Good luck with their new armor."
+				]
+			}
+		},
+		{
+			"id": "outro_lightning_rod",
+			"context": "TABLE_OUTRO",
+			"priority": 80,
+			"when": {
+				"event.contract_id": "lightning_rod"
+			},
+			"emotion": "happy",
+			"voice_tone": "DRAMATIC",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Громоотвод? Прекрасно — пусть эта искра не гаснет вообще."
+				],
+				"en": [
+					"Lightning Rod? Wonderful — let that spark never die out."
+				]
+			}
+		},
+		{
+			"id": "outro_grounding",
+			"context": "TABLE_OUTRO",
+			"priority": 80,
+			"when": {
+				"event.contract_id": "grounding"
+			},
+			"emotion": "curious",
+			"voice_tone": "ANNOYED",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Заземлился, умник? Дорого же тебе обошлась резиновая подошва."
+				],
+				"en": [
+					"Grounded yourself, smartass? Expensive pair of rubber soles."
+				]
+			}
+		},
+		{
+			"id": "outro_shrapnel_clutch",
+			"context": "TABLE_OUTRO",
+			"priority": 80,
+			"when": {
+				"event.contract_id": "shrapnel_clutch"
+			},
+			"emotion": "happy",
+			"voice_tone": "MOCKING",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Успеешь растоптать — взорвутся. Прозеваешь — вылезут вдвоём. Весело же!"
+				],
+				"en": [
+					"Stomp them and they burst. Miss one and two hatch. Isn't that fun?"
+				]
+			}
+		},
+		{
+			"id": "outro_bone_cradle",
+			"context": "TABLE_OUTRO",
+			"priority": 80,
+			"when": {
+				"event.contract_id": "bone_cradle"
+			},
+			"emotion": "idle",
+			"voice_tone": "MOCKING",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Бесплатная бумага, а пол теперь рожает коконы. Не зевай."
+				],
+				"en": [
+					"A free page, and now the floor sprouts cocoons. Don't blink."
+				]
+			}
+		},
+		{
+			"id": "outro_glitch_any",
+			"context": "TABLE_OUTRO",
+			"priority": 75,
+			"when": {
+				"event.contract_id": [
+					"glitch_bad_sectors",
+					"glitch_phantom",
+					"glitch_swap",
+					"glitch_cascade"
+				]
+			},
+			"emotion": "glitch",
+			"voice_tone": "WHISPER",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Подписал битый скрипт? Потом не пиши, что игра сломалась — это фича."
+				],
+				"en": [
+					"Signed a corrupted script? Don't say the game broke later — it's a feature."
+				]
+			}
+		},
+		{
+			"id": "outro_sieve_or_trail",
+			"context": "TABLE_OUTRO",
+			"priority": 75,
+			"when": {
+				"event.contract_id": [
+					"sieve_floor",
+					"crumbling_trail",
+					"living_rift"
+				]
+			},
+			"emotion": "happy",
+			"voice_tone": "MOCKING",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Меньше пола — проще убираться после тебя. Поехали."
+				],
+				"en": [
+					"Less floor means less cleanup after you. Let's go."
+				]
+			}
+		},
+		{
+			"id": "react_master_hand",
+			"context": "COMBAT_REACT",
+			"priority": 95,
+			"once_per_run": true,
+			"when": {
+				"event.react_kind": "CONTRACT_MASTER_HAND"
+			},
+			"emotion": "happy",
+			"voice_tone": "MOCKING",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Ты стоял некрасиво. Вот здесь лучше."
+				],
+				"en": [
+					"You were standing in an ugly spot. Much better here."
+				]
+			}
+		},
+		{
+			"id": "react_fragile_being",
+			"context": "COMBAT_REACT",
+			"priority": 95,
+			"once_per_run": true,
+			"when": {
+				"event.react_kind": "CONTRACT_FRAGILE_BEING"
+			},
+			"emotion": "angry",
+			"voice_tone": "ANNOYED",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Эй! Я эти декорации вручную расставлял."
+				],
+				"en": [
+					"Hey! I placed those props by hand."
+				]
+			}
+		},
+		{
+			"id": "react_glitch_phantom",
+			"context": "COMBAT_REACT",
+			"priority": 92,
+			"once_per_run": true,
+			"when": {
+				"event.react_kind": "CONTRACT_GLITCH_PHANTOM"
+			},
+			"emotion": "glitch",
+			"voice_tone": "WHISPER",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Битый указатель. Не переживай, тело вроде цело."
+				],
+				"en": [
+					"Dangling pointer. Relax, your body mostly survived."
+				]
+			}
+		},
+		{
+			"id": "react_glitch_freeze",
+			"context": "COMBAT_REACT",
+			"priority": 92,
+			"once_per_run": true,
+			"when": {
+				"event.react_kind": "CONTRACT_GLITCH_FREEZE"
+			},
+			"emotion": "curious",
+			"voice_tone": "ANNOYED",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Завис… Опять утечка памяти в моём страже."
+				],
+				"en": [
+					"Frozen… Another memory leak in my guard."
+				]
+			}
+		},
+		{
+			"id": "react_glitch_swap",
+			"context": "COMBAT_REACT",
+			"priority": 92,
+			"once_per_run": true,
+			"when": {
+				"event.react_kind": "CONTRACT_GLITCH_SWAP"
+			},
+			"emotion": "glitch",
+			"voice_tone": "MOCKING",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Я это не трогал. Честно. Все вопросы к твоей подписи."
+				],
+				"en": [
+					"I didn't touch that. Honestly. Take it up with your signature."
+				]
+			}
+		},
+		{
+			"id": "react_glitch_cascade",
+			"context": "COMBAT_REACT",
+			"priority": 95,
+			"once_per_run": true,
+			"when": {
+				"event.react_kind": "CONTRACT_GLITCH_CASCADE"
+			},
+			"emotion": "angry",
+			"voice_tone": "DRAMATIC",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Лечишься за счёт моих сбоев? Сейчас отвечу вдвойне."
+				],
+				"en": [
+					"Healing off my crashes? Time to double down."
+				]
+			}
+		},
+		{
+			"id": "react_lightning_kill",
+			"context": "COMBAT_REACT",
+			"priority": 90,
+			"once_per_run": true,
+			"when": {
+				"event.react_kind": "CONTRACT_LIGHTNING_KILL"
+			},
+			"emotion": "happy",
+			"voice_tone": "MOCKING",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Хорошо прожарило. Твой «Громоотвод» работает."
+				],
+				"en": [
+					"Nicely fried. Your 'Lightning Rod' works as advertised."
+				]
+			}
+		},
+		{
+			"id": "react_grounding_safe",
+			"context": "COMBAT_REACT",
+			"priority": 90,
+			"once_per_run": true,
+			"when": {
+				"event.react_kind": "CONTRACT_GROUNDING_SAFE"
+			},
+			"emotion": "curious",
+			"voice_tone": "ANNOYED",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Даже не дёрнулся от разряда? Ненавижу заземление."
+				],
+				"en": [
+					"Didn't even flinch at the arc? I hate grounding."
+				]
+			}
+		},
+		{
+			"id": "react_shrapnel_crush",
+			"context": "COMBAT_REACT",
+			"priority": 90,
+			"once_per_run": true,
+			"when": {
+				"event.react_kind": "CONTRACT_SHRAPNEL_CRUSH"
+			},
+			"emotion": "happy",
+			"voice_tone": "MOCKING",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Брызги скорлупы по всему залу. Красиво вышло."
+				],
+				"en": [
+					"Shell shrapnel across the room. Clean work."
+				]
+			}
+		},
+		{
+			"id": "react_ff_kill_claws",
+			"context": "COMBAT_REACT",
+			"priority": 85,
+			"once_per_run": true,
+			"when": {
+				"event.react_kind": "COMBAT_FF_KILL",
+				"run.has_contract": "long_claws"
+			},
+			"emotion": "angry",
+			"voice_tone": "ANNOYED",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"С одного удара — по своему же?! Вычту из их зарплаты."
+				],
+				"en": [
+					"One-shot his own ally?! I'm docking their pay."
+				]
+			}
+		},
+		{
+			"id": "react_ff_kill",
+			"context": "COMBAT_REACT",
+			"priority": 70,
+			"once_per_run": true,
+			"when": {
+				"event.react_kind": "COMBAT_FF_KILL"
+			},
+			"emotion": "curious",
+			"voice_tone": "MOCKING",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Минус один из моих. Набираю стражу по объявлению…"
+				],
+				"en": [
+					"Down one of mine. That's what I get for hiring cheap…"
+				]
+			}
+		},
+		{
+			"id": "react_abyss_kill_ram",
+			"context": "COMBAT_REACT",
+			"priority": 85,
+			"once_per_run": true,
+			"when": {
+				"event.react_kind": "COMBAT_ABYSS_KILL",
+				"run.has_contract": "ramming_step"
+			},
+			"emotion": "happy",
+			"voice_tone": "MOCKING",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Столкнул в бездну. «Таранный шаг» окупается."
+				],
+				"en": [
+					"Right into the void. 'Ramming Step' is paying off."
+				]
+			}
+		},
+		{
+			"id": "react_abyss_kill",
+			"context": "COMBAT_REACT",
+			"priority": 65,
+			"once_per_run": true,
+			"when": {
+				"event.react_kind": "COMBAT_ABYSS_KILL"
+			},
+			"emotion": "curious",
+			"voice_tone": "MOCKING",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Полетел. Хотя бы убирать за ним не придётся."
+				],
+				"en": [
+					"Down he goes. At least I won't have to sweep up."
+				]
+			}
+		},
+		{
+			"id": "react_cast_broken",
+			"context": "COMBAT_REACT",
+			"priority": 60,
+			"once_per_run": true,
+			"when": {
+				"event.react_kind": "COMBAT_CAST_BROKEN"
+			},
+			"emotion": "curious",
+			"voice_tone": "ANNOYED",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Встал прямо на точку скрипта. Ладно, засчитано."
+				],
+				"en": [
+					"Stepped right onto the script node. Fine, point taken."
+				]
+			}
+		},
+		{
+			"id": "react_tree_hit_enemy",
+			"context": "COMBAT_REACT",
+			"priority": 60,
+			"once_per_run": true,
+			"when": {
+				"event.react_kind": "COMBAT_TREE_HIT_ENEMY"
+			},
+			"emotion": "happy",
+			"voice_tone": "MOCKING",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Подставил моего же под бревно. Недурно."
+				],
+				"en": [
+					"Baited my own guy into the log. Not bad."
+				]
+			}
+		},
+		{
+			"id": "react_trickster_finish",
+			"context": "COMBAT_REACT",
+			"priority": 75,
+			"once_per_run": true,
+			"when": {
+				"event.react_kind": "COMBAT_TRICKSTER_FINISH"
+			},
+			"emotion": "idle",
+			"voice_tone": "MOCKING",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Долго с ним возишься — сам уберу."
+				],
+				"en": [
+					"Taking forever with that one — I'll clean it up."
+				]
+			}
+		},
+		{
+			"id": "react_trickster_respect",
+			"context": "COMBAT_REACT",
+			"priority": 75,
+			"once_per_run": true,
+			"when": {
+				"event.react_kind": "COMBAT_TRICKSTER_RESPECT"
+			},
+			"emotion": "happy",
+			"voice_tone": "MOCKING",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Красивый ход. Даю секунду передохнуть."
+				],
+				"en": [
+					"Clean play. Take a breather, you earned it."
+				]
+			}
+		},
+		{
+			"id": "death_first",
+			"context": "DEATH_RESPAWN",
+			"priority": 95,
+			"once": true,
+			"when": {
+				"meta.deaths_total_eq": 1
+			},
+			"emotion": "curious",
+			"voice_tone": "MOCKING",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Первый откат. Не переживай, контракт не даст тебе так легко уйти."
+				],
+				"en": [
+					"First rollback. Don't worry, the contract won't let you leave that easily."
+				]
+			}
+		},
+		{
+			"id": "death_five",
+			"context": "DEATH_RESPAWN",
+			"priority": 95,
+			"once": true,
+			"when": {
+				"meta.deaths_total_eq": 5
+			},
+			"emotion": "curious",
+			"voice_tone": "MOCKING",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Пятый раз. Уже знаешь расстановку плит наизусть?"
+				],
+				"en": [
+					"Fifth time. Memorized the tile layout yet?"
+				]
+			}
+		},
+		{
+			"id": "death_ten",
+			"context": "DEATH_RESPAWN",
+			"priority": 95,
+			"once": true,
+			"when": {
+				"meta.deaths_total_eq": 10
+			},
+			"emotion": "curious",
+			"voice_tone": "DRAMATIC",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Десять. Упорства у тебя больше, чем инстинкта самосохранения."
+				],
+				"en": [
+					"Ten. More stubbornness than self-preservation."
+				]
+			}
+		},
+		{
+			"id": "death_boss_stuck",
+			"context": "DEATH_RESPAWN",
+			"priority": 92,
+			"once_per_run": true,
+			"when": {
+				"run.stage": "BOSS_FIGHT",
+				"meta.boss_phase_deaths_eq": 3
+			},
+			"emotion": "curious",
+			"voice_tone": "ANNOYED",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Трижды на одном и том же такте? Смотри на ритм, а не на панику."
+				],
+				"en": [
+					"Three times on the same beat? Watch the rhythm, not the panic."
+				]
+			}
+		},
+		{
+			"id": "death_cause_ricochet",
+			"context": "DEATH_RESPAWN",
+			"priority": 70,
+			"once_per_run": true,
+			"when": {
+				"meta.last_death_cause": "RICOCHET"
+			},
+			"emotion": "happy",
+			"voice_tone": "MOCKING",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Ток ищет кратчайший путь. В этот раз — через тебя."
+				],
+				"en": [
+					"Current takes the shortest path. This time, through you."
+				]
+			}
+		},
+		{
+			"id": "death_cause_trap",
+			"context": "DEATH_RESPAWN",
+			"priority": 70,
+			"once_per_run": true,
+			"when": {
+				"meta.last_death_cause": "TRAP"
+			},
+			"emotion": "happy",
+			"voice_tone": "MOCKING",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Шипы там не для красоты стояли."
+				],
+				"en": [
+					"Those spikes weren't decorative."
+				]
+			}
+		},
+		{
+			"id": "death_cause_tree",
+			"context": "DEATH_RESPAWN",
+			"priority": 70,
+			"once_per_run": true,
+			"when": {
+				"meta.last_death_cause": "TREE"
+			},
+			"emotion": "happy",
+			"voice_tone": "MOCKING",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Собственный декор оказался тяжелее, чем выглядел."
+				],
+				"en": [
+					"The scenery hit harder than it looked."
+				]
+			}
+		},
+		{
+			"id": "death_cause_tear",
+			"context": "DEATH_RESPAWN",
+			"priority": 70,
+			"once_per_run": true,
+			"when": {
+				"meta.last_death_cause": [
+					"TEAR",
+					"COMPRESS"
+				]
+			},
+			"emotion": "happy",
+			"voice_tone": "MOCKING",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Пол кончился раньше, чем твои планы."
+				],
+				"en": [
+					"The floor ran out before your plan did."
+				]
+			}
+		},
+		{
+			"id": "death_cause_boss_slam",
+			"context": "DEATH_RESPAWN",
+			"priority": 70,
+			"once_per_run": true,
+			"when": {
+				"meta.last_death_cause": "BOSS_SLAM"
+			},
+			"emotion": "happy",
+			"voice_tone": "MOCKING",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Попал. Приятно, не скрою."
+				],
+				"en": [
+					"Direct hit. Felt good, won't lie."
+				]
+			}
+		},
+		{
+			"id": "death_cause_enemy",
+			"context": "DEATH_RESPAWN",
+			"priority": 70,
+			"once_per_run": true,
+			"when": {
+				"meta.last_death_cause": "ENEMY"
+			},
+			"emotion": "idle",
+			"voice_tone": "MOCKING",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Даже мои рядовые справились. Попробуй ещё."
+				],
+				"en": [
+					"Even my grunts handled that. Try again."
+				]
+			}
+		},
+		{
+			"id": "boss_p1_clean",
+			"context": "BOSS_PHASE_1_START",
+			"priority": 70,
+			"when": {
+				"meta.deaths_this_run_eq": 0
+			},
+			"emotion": "curious",
+			"voice_tone": "DRAMATIC",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Ни одной смерти по дороге сюда? Посмотрим, сколько продержишься в кольце."
+				],
+				"en": [
+					"Not a single death on the way here? Let's see how long you last in the ring."
+				]
+			}
+		},
+		{
+			"id": "boss_p1_default",
+			"context": "BOSS_PHASE_1_START",
+			"priority": 10,
+			"when": {},
+			"emotion": "idle",
+			"voice_tone": "DRAMATIC",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Все твои подписи теперь у меня. Попробуй забрать их обратно."
+				],
+				"en": [
+					"All your signatures are mine now. Try taking them back."
+				]
+			}
+		},
+		{
+			"id": "boss_p2_default",
+			"context": "BOSS_PHASE_2_START",
+			"priority": 10,
+			"when": {},
+			"emotion": "idle",
+			"voice_tone": "DRAMATIC",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Хватит простора. Шагай в ритме моих колонн!"
+				],
+				"en": [
+					"Enough open space. Step to the rhythm of my pillars!"
+				]
+			}
+		},
+		{
+			"id": "boss_p3_default",
+			"context": "BOSS_PHASE_3_START",
+			"priority": 10,
+			"when": {},
+			"emotion": "curious",
+			"voice_tone": "DRAMATIC",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Смотри, какая колонна искрит. Земля больше не безопасна."
+				],
+				"en": [
+					"Watch which pillar sparks. The ground isn't safe anymore."
+				]
+			}
+		},
+		{
+			"id": "boss_p4_pokes",
+			"context": "BOSS_PHASE_4_START",
+			"priority": 70,
+			"when": {
+				"meta.table_pokes_total_gte": 4
+			},
+			"emotion": "angry",
+			"voice_tone": "DRAMATIC",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"За столом ты был смелее, когда тыкал в меня. Поищи-ка маяки в лабиринте!"
+				],
+				"en": [
+					"You were braver poking me at the table. Let's see you hunt beacons in a maze!"
+				]
+			}
+		},
+		{
+			"id": "boss_p4_default",
+			"context": "BOSS_PHASE_4_START",
+			"priority": 10,
+			"when": {},
+			"emotion": "angry",
+			"voice_tone": "DRAMATIC",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Остался последний контракт. За него я поборюсь всерьёз!"
+				],
+				"en": [
+					"One contract left. This one I'm fighting for!"
+				]
+			}
+		},
+		{
+			"id": "boss_p5_clean",
+			"context": "BOSS_PHASE_5_START",
+			"priority": 70,
+			"when": {
+				"meta.deaths_this_run_eq": 0
+			},
+			"emotion": "curious",
+			"voice_tone": "WHISPER",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Без единой ошибки… Ладно. Тогда без правил — голая доска."
+				],
+				"en": [
+					"Not a single mistake… Fine. No rules then — just the bare board."
+				]
+			}
+		},
+		{
+			"id": "boss_p5_default",
+			"context": "BOSS_PHASE_5_START",
+			"priority": 10,
+			"when": {},
+			"emotion": "angry",
+			"voice_tone": "DRAMATIC",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Никаких больше условий. Только ты, я и голая доска!"
+				],
+				"en": [
+					"No more clauses. Just you, me, and the bare board!"
+				]
+			}
+		},
+		{
+			"id": "ach_winter",
+			"context": "ACHIEVEMENT_REACT",
+			"priority": 90,
+			"when": {
+				"event.achievement_id": "winter_miracle"
+			},
+			"emotion": "happy",
+			"voice_tone": "WHISPER",
+			"pose": "APPLAUSE_SHRUG",
+			"lines": {
+				"ru": [
+					"Новогоднее чудо. В моём подземелье. Не говори никому."
+				],
+				"en": [
+					"A winter miracle. In my dungeon. Tell no one."
+				]
+			}
+		},
+		{
+			"id": "ach_poke",
+			"context": "ACHIEVEMENT_REACT",
+			"priority": 90,
+			"when": {
+				"event.achievement_id": "poke_the_lich"
+			},
+			"emotion": "angry",
+			"voice_tone": "ANNOYED",
+			"pose": "ACTION_GESTURE",
+			"lines": {
+				"ru": [
+					"Достижение «Не тыкай в хозяина». Ты горд собой?"
+				],
+				"en": [
+					"Achievement unlocked: Do not Poke the Host. Proud of yourself?"
+				]
+			}
+		},
+		{
+			"id": "ach_first_blood",
+			"context": "ACHIEVEMENT_REACT",
+			"priority": 90,
+			"when": {
+				"event.achievement_id": "first_blood_pact"
+			},
+			"emotion": "happy",
+			"voice_tone": "DRAMATIC",
+			"pose": "APPLAUSE_SHRUG",
+			"lines": {
+				"ru": [
+					"Кровь на пергаменте. Теперь ты официально мой."
+				],
+				"en": [
+					"Blood on parchment. Now you are officially mine."
+				]
+			}
+		},
+		{
+			"id": "ach_friendly_fire",
+			"context": "ACHIEVEMENT_REACT",
+			"priority": 90,
+			"when": {
+				"event.achievement_id": "friendly_fire_master"
+			},
+			"emotion": "happy",
+			"voice_tone": "MOCKING",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Враги убивают друг друга. Экономия на палаче."
+				],
+				"en": [
+					"Enemies killing each other. Saves me an executioner."
+				]
+			}
+		},
+		{
+			"id": "winter_easter_egg",
+			"context": "WINTER_EASTER_EGG",
+			"priority": 100,
+			"once_per_run": true,
+			"when": {
+				"meta.santa_hat_found": true
+			},
+			"emotion": "happy",
+			"voice_tone": "WHISPER",
+			"pose": "APPLAUSE_SHRUG",
+			"lines": {
+				"ru": [
+					"Ёлка в моём лесу? Праздник среди мёртвых деревьев.",
+					"Повесь на неё чью-нибудь надежду."
+				],
+				"en": [
+					"A tree in my forest? A holiday among dead trees.",
+					"Hang someone’s hope on it."
+				]
+			}
+		},
+		{
+			"id": "winter_easter_egg_generic",
+			"context": "WINTER_EASTER_EGG",
+			"priority": 10,
+			"when": {},
+			"emotion": "curious",
+			"voice_tone": "MOCKING",
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Ёлка в моём лесу? Праздник среди мёртвых деревьев."
+				],
+				"en": [
+					"A tree in my forest? A holiday among dead trees."
+				]
+			}
+		},
+		{
+			"id": "death_milestone_5",
+			"context": "DEATH_RESPAWN",
+			"priority": 95,
+			"once": true,
+			"when": {
+				"meta.deaths_total_eq": 5
+			},
+			"emotion": "happy",
+			"voice_tone": 0,
+			"pose": "APPLAUSE_SHRUG",
+			"lines": {
+				"ru": [
+					"Пять смертей! Юбилей. Мне испечь костяной торт?"
+				],
+				"en": [
+					"Five deaths! An anniversary. Should I bake a bone cake?"
+				]
+			}
+		},
+		{
+			"id": "death_milestone_10",
+			"context": "DEATH_RESPAWN",
+			"priority": 96,
+			"once": true,
+			"when": {
+				"meta.deaths_total_eq": 10
+			},
+			"emotion": "happy",
+			"voice_tone": 2,
+			"pose": "APPLAUSE_SHRUG",
+			"lines": {
+				"ru": [
+					"Десять! ОтЛИЧное упорство. Я начинаю к тебе привязываться."
+				],
+				"en": [
+					"Ten! LICH-erally unstoppable stubbornness. I'm getting attached."
+				]
+			}
+		},
+		{
+			"id": "death_generic_leaving",
+			"context": "DEATH_RESPAWN",
+			"priority": 25,
+			"when": {},
+			"emotion": "happy",
+			"voice_tone": 0,
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Уже уходишь? Мы ещё не закончили."
+				],
+				"en": [
+					"Leaving already? We aren't done yet."
+				]
+			}
+		},
+		{
+			"id": "death_generic_welcome_back",
+			"context": "DEATH_RESPAWN",
+			"priority": 25,
+			"when": {},
+			"emotion": "idle",
+			"voice_tone": 0,
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"С возвращением. Соскучился по мне?"
+				],
+				"en": [
+					"Welcome back. Missed me?"
+				]
+			}
+		},
+		{
+			"id": "death_generic_not_so_fast",
+			"context": "DEATH_RESPAWN",
+			"priority": 25,
+			"when": {},
+			"emotion": "happy",
+			"voice_tone": 0,
+			"pose": "ACTION_GESTURE",
+			"lines": {
+				"ru": [
+					"Не так быстро. Ещё раз."
+				],
+				"en": [
+					"Not so fast. Again."
+				]
+			}
+		},
+		{
+			"id": "death_generic_laugh",
+			"context": "DEATH_RESPAWN",
+			"priority": 25,
+			"when": {},
+			"emotion": "happy",
+			"voice_tone": 2,
+			"pose": "APPLAUSE_SHRUG",
+			"lines": {
+				"ru": [
+					"ХАХАХАХА! ОтЛИЧный финал. Давай по новой."
+				],
+				"en": [
+					"HAHAHAHA! A LICH-endary ending. Take two."
+				]
+			}
+		},
+		{
+			"id": "combat_hurt_1",
+			"context": "COMBAT_REACT",
+			"priority": 35,
+			"when": {
+				"event.react_kind": "COMBAT_PLAYER_HURT"
+			},
+			"emotion": "happy",
+			"voice_tone": 0,
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Ой, больно? Ну надо же, какая неожиданность."
+				],
+				"en": [
+					"Oh, did that hurt? What a shock."
+				]
+			}
+		},
+		{
+			"id": "combat_hurt_2",
+			"context": "COMBAT_REACT",
+			"priority": 35,
+			"when": {
+				"event.react_kind": "COMBAT_PLAYER_HURT"
+			},
+			"emotion": "happy",
+			"voice_tone": 0,
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"ОтЛИЧный приём лицом. Записал в протокол."
+				],
+				"en": [
+					"Blocked it with your face. Noted."
+				]
+			}
+		},
+		{
+			"id": "combat_hurt_3",
+			"context": "COMBAT_REACT",
+			"priority": 35,
+			"when": {
+				"event.react_kind": "COMBAT_PLAYER_HURT"
+			},
+			"emotion": "idle",
+			"voice_tone": 0,
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Минус здоровье. Но ведь главное — участие, да?"
+				],
+				"en": [
+					"Minus health. Still, it's the participation that counts."
+				]
+			}
+		},
+		{
+			"id": "combat_trap_1",
+			"context": "COMBAT_REACT",
+			"priority": 36,
+			"when": {
+				"event.react_kind": "COMBAT_TRAP_STEP"
+			},
+			"emotion": "happy",
+			"voice_tone": 0,
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Шипы — это не коврик для йоги, дружок."
+				],
+				"en": [
+					"Spikes aren't a yoga mat, pal."
+				]
+			}
+		},
+		{
+			"id": "combat_trap_2",
+			"context": "COMBAT_REACT",
+			"priority": 36,
+			"when": {
+				"event.react_kind": "COMBAT_TRAP_STEP"
+			},
+			"emotion": "happy",
+			"voice_tone": 0,
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Прямо в капкан. ЛИЧно для тебя старался!"
+				],
+				"en": [
+					"Right into the trap. I placed it person-LICH for you!"
+				]
+			}
+		},
+		{
+			"id": "combat_kill_1",
+			"context": "COMBAT_REACT",
+			"priority": 32,
+			"when": {
+				"event.react_kind": "COMBAT_ENEMY_KILLED"
+			},
+			"emotion": "curious",
+			"voice_tone": 0,
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Минус один. Ничего, у меня их целый склад."
+				],
+				"en": [
+					"One down. No matter, I have a warehouse full."
+				]
+			}
+		},
+		{
+			"id": "combat_kill_2",
+			"context": "COMBAT_REACT",
+			"priority": 32,
+			"when": {
+				"event.react_kind": "COMBAT_ENEMY_KILLED"
+			},
+			"emotion": "idle",
+			"voice_tone": 1,
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Эй, это был мой любимый! Ну, второй любимый."
+				],
+				"en": [
+					"Hey, that was my favorite! Well, second favorite."
+				]
+			}
+		},
+		{
+			"id": "combat_kill_3",
+			"context": "COMBAT_REACT",
+			"priority": 32,
+			"when": {
+				"event.react_kind": "COMBAT_ENEMY_KILLED"
+			},
+			"emotion": "happy",
+			"voice_tone": 0,
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"ОтЛИЧный удар. Прямо чувствую вдохновение."
+				],
+				"en": [
+					"Clean hit. I'm feeling inspired already."
+				]
+			}
+		},
+		{
+			"id": "combat_dodge_1",
+			"context": "COMBAT_REACT",
+			"priority": 30,
+			"when": {
+				"event.react_kind": "COMBAT_CLOSE_CALL"
+			},
+			"emotion": "curious",
+			"voice_tone": 0,
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Увернулся? Какой шустрый таракан."
+				],
+				"en": [
+					"Dodged? What a nimble little bug."
+				]
+			}
+		},
+		{
+			"id": "combat_dodge_2",
+			"context": "COMBAT_REACT",
+			"priority": 30,
+			"when": {
+				"event.react_kind": "COMBAT_CLOSE_CALL"
+			},
+			"emotion": "idle",
+			"voice_tone": 0,
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"В сантиметре от провала. Красиво, не спорю."
+				],
+				"en": [
+					"An inch from disaster. Pretty, I'll admit."
+				]
+			}
+		},
+		{
+			"id": "combat_bump_1",
+			"context": "COMBAT_REACT",
+			"priority": 28,
+			"when": {
+				"event.react_kind": "COMBAT_BUMP_OBSTACLE"
+			},
+			"emotion": "happy",
+			"voice_tone": 0,
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Стена крепче лба. Проверено."
+				],
+				"en": [
+					"The wall is harder than your forehead. Confirmed."
+				]
+			}
+		},
+		{
+			"id": "combat_bump_2",
+			"context": "COMBAT_REACT",
+			"priority": 28,
+			"when": {
+				"event.react_kind": "COMBAT_BUMP_OBSTACLE"
+			},
+			"emotion": "happy",
+			"voice_tone": 0,
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Тук-тук. Дерево не откроет, я спрашивал."
+				],
+				"en": [
+					"Knock knock. The tree won't answer, I asked."
+				]
+			}
+		},
+		{
+			"id": "combat_lich_atk_1",
+			"context": "COMBAT_REACT",
+			"priority": 26,
+			"when": {
+				"event.react_kind": "COMBAT_LICH_ATTACK"
+			},
+			"emotion": "happy",
+			"voice_tone": 0,
+			"pose": "ACTION_GESTURE",
+			"lines": {
+				"ru": [
+					"Немного перестановки — для уюта."
+				],
+				"en": [
+					"A little redecorating — for coziness."
+				]
+			}
+		},
+		{
+			"id": "combat_lich_atk_2",
+			"context": "COMBAT_REACT",
+			"priority": 26,
+			"when": {
+				"event.react_kind": "COMBAT_LICH_ATTACK"
+			},
+			"emotion": "happy",
+			"voice_tone": 0,
+			"pose": "ACTION_GESTURE",
+			"lines": {
+				"ru": [
+					"Смотри под ноги. Это ЛИЧный подарок."
+				],
+				"en": [
+					"Watch your step. A person-LICH gift."
+				]
+			}
+		},
+		{
+			"id": "combat_lich_atk_3",
+			"context": "COMBAT_REACT",
+			"priority": 26,
+			"when": {
+				"event.react_kind": "COMBAT_LICH_ATTACK"
+			},
+			"emotion": "idle",
+			"voice_tone": 2,
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"ОтЛИЧный ход, если позволишь скромно заметить."
+				],
+				"en": [
+					"A brilliant move, if I do say so myself."
+				]
+			}
+		}
+	]
 }
