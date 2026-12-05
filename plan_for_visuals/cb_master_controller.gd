@@ -680,10 +680,11 @@ func _process_lich_feedback(events: Array[CBTypes.TurnEvent]) -> void:
 			var epi: Vector2i = ev.extra.get("epicenter", ev.pos) as Vector2i
 			_lich_presence.play_hand_slam_pose(CBMeshFactory.tile_to_world(epi, 0.0))
 		elif ev.type == CBTypes.EventType.BOSS_CONTRACT_TORN:
-			var t_title: String = String(ev.extra.get("title", "Контракт"))
+			var t_title: String = String(ev.extra.get("title", CBLocale.pick("Контракт", "Contract")))
+			var t_body: String = String(ev.extra.get("body_bbcode", ""))
 			var t_cls: int = int(ev.extra.get("contract_class", int(CBTypes.ContractClass.VOW)))
 			var t_col: Color = CBMinimalHud.SEAL_COLORS.get(t_cls as CBTypes.ContractClass, Color("#a25ddc")) as Color
-			_stage_director.play_contract_tear(t_title, t_col)
+			_stage_director.play_contract_tear(t_title, t_col, t_body)
 			_lich_presence.set_orbit_contracts(sequencer.state.rules.signed_contracts)
 		elif ev.type == CBTypes.EventType.BOSS_ARENA_MORPHED:
 			_arena_view.rebuild_from_state(sequencer.state, false)
@@ -746,14 +747,16 @@ func _on_boss_tear_prompt(ev: CBTypes.TurnEvent) -> void:
 	_input_gateway.input_mode = CBInputGateway.InputMode.CUTSCENE
 	_input_gateway.clear_buffer()
 	_arena_view.play_player_hit_animation()
-	var title: String = String(ev.extra.get("title", "Контракт"))
+	var title: String = String(ev.extra.get("title", CBLocale.pick("Контракт", "Contract")))
+	var body_bb: String = String(ev.extra.get("body_bbcode", ""))
 	var seal_cls: int = int(ev.extra.get("contract_class", int(CBTypes.ContractClass.VOW)))
 	var seal_color: Color = CBMinimalHud.SEAL_COLORS.get(seal_cls as CBTypes.ContractClass, Color("#a25ddc")) as Color
 	_stage_director.prompt_interactive_contract_tear(
 		title,
 		seal_color,
 		Callable(self, "_on_interactive_contract_torn"),
-		DisplayServer.get_name() == "headless"
+		DisplayServer.get_name() == "headless",
+		body_bb
 	)
 
 
@@ -805,6 +808,8 @@ func _sync_biome_music() -> void:
 	var want_track: String = ""
 	if (st.stage == CBTypes.Stage.ON_GAME or st.stage == CBTypes.Stage.TUTORIAL) and st.biome == CBTypes.Biome.FOREST:
 		want_track = "res://audio/music/Forest.wav"
+	elif st.stage == CBTypes.Stage.ON_GAME and st.biome == CBTypes.Biome.CASTLE:
+		want_track = "res://audio/music/castle.wav"
 	if want_track == _current_music_track:
 		return
 	_current_music_track = want_track
@@ -1064,7 +1069,7 @@ func _on_debug_cycle_mind_preset() -> void:
 	sequencer.state.mind.config = next_cfg
 	_minimal_hud.sync_mind_state(sequencer.state)
 	if _lich_presence != null:
-		_lich_presence.show_speech("Характер: %s" % next_cfg.preset_id, CBTypes.VoiceTone.MOCKING)
+		_lich_presence.show_speech(CBLocale.pick("Характер: %s" % next_cfg.preset_id, "Temperament: %s" % next_cfg.preset_id), CBTypes.VoiceTone.MOCKING)
 
 
 func _on_debug_open_table() -> void:
@@ -1349,7 +1354,7 @@ func _show_transition_dialogue(transition_id: String) -> void:
 func _on_reload_dialogues_requested() -> void:
 	CBLichNarrativeEngine.reload_from_disk()
 	if _lich_presence != null:
-		_lich_presence.show_speech("Диалоги перезагружены", CBTypes.VoiceTone.MOCKING)
+		_lich_presence.show_speech(CBLocale.pick("Диалоги перезагружены", "Dialogues reloaded"), CBTypes.VoiceTone.MOCKING)
 
 
 func _on_hard_wipe_saves_requested() -> void:
@@ -1376,7 +1381,7 @@ func _on_winter_easter_egg_triggered() -> void:
 	var picked: Dictionary = _pick_dialogue("WINTER_EASTER_EGG")
 	var text: String = String(picked.get("text", ""))
 	if text.is_empty():
-		text = "Ёлка в моём лесу? Праздник среди мёртвых деревьев."
+		text = CBLocale.pick("Ёлка в моём лесу? Праздник среди мёртвых деревьев.", "A Christmas tree in my forest? A celebration among dead trees.")
 	var tone: CBTypes.VoiceTone = int(picked.get("voice_tone", int(CBTypes.VoiceTone.ANNOYED))) as CBTypes.VoiceTone
 	_lich_presence.show_speech(text, tone)
 
@@ -1391,7 +1396,10 @@ func _on_menu_start_story() -> void:
 	var sm: Node = _get_save_manager()
 	if sm != null:
 		sm.call("clear_run")
-	sequencer.start_story_from_menu(-1, true)
+	var difficulty_id: String = "hard"
+	if _main_menu_ui != null and _main_menu_ui.has_method("get_selected_difficulty"):
+		difficulty_id = String(_main_menu_ui.call("get_selected_difficulty"))
+	sequencer.start_story_from_menu(-1, true, difficulty_id)
 	if _lich_presence != null:
 		_lich_presence.frame_for_board(sequencer.state, true)
 		_lich_presence.sync_pose_from_state(sequencer.state)

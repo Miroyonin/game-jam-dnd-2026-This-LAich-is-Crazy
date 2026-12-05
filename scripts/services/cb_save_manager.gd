@@ -39,7 +39,9 @@ func _is_headless() -> bool:
 
 
 func _apply_runtime_settings() -> void:
-	TranslationServer.set_locale(get_locale())
+	var loc: String = get_locale()
+	CBLocale.set_locale(loc)
+	TranslationServer.set_locale(loc)
 	var tree: SceneTree = get_tree() if is_inside_tree() else null
 	CBUiFonts.set_pixel_font_enabled(is_pixel_font(), tree)
 	if not _is_headless():
@@ -233,6 +235,7 @@ func set_locale(locale: String) -> void:
 	var normalized: String = locale if locale == "ru" or locale == "en" else "ru"
 	_ensure_settings()
 	settings["locale"] = normalized
+	CBLocale.set_locale(normalized)
 	TranslationServer.set_locale(normalized)
 	save_settings()
 	locale_changed.emit(normalized)
@@ -351,12 +354,16 @@ func reset_progress() -> void:
 
 
 func hard_wipe_all_saves() -> void:
+	var prev_locale: String = get_locale()
 	_remove_with_temp(_meta_path())
 	_remove_with_temp(_run_path())
 	_remove_with_temp(_settings_path())
 	meta = CBMetaMemory.new()
 	settings = _default_settings()
-	TranslationServer.set_locale(get_locale())
+	settings["locale"] = prev_locale
+	save_settings()
+	CBLocale.set_locale(prev_locale)
+	TranslationServer.set_locale(prev_locale)
 	_has_active_run_cache = false
 	run_save_changed.emit(false)
 	settings_changed.emit()

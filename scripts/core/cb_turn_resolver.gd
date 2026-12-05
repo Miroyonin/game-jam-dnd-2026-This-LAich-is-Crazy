@@ -922,7 +922,7 @@ static func step_world(
 				Vector2i.ZERO,
 				-1,
 				CBTypes.CauseId.CAUSE_BOSS_PHASE,
-				"Падение... но контракт ещё держит тебя."
+				CBLocale.pick("Падение... но контракт ещё держит тебя.", "A fall... yet the contract still holds you.")
 			))
 			end_transition = "BOSS_CHECKPOINT_RESPAWN"
 			new_dangerous_telegraph = false

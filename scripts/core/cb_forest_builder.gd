@@ -200,11 +200,15 @@ static func build_forest_round(state: CBWorldState, pacing: CBPacingProfile, rng
 	_spawn_generation_traps(state, rng_seed)
 	state.recompute_bounds()
 	state.beacons_claimed = 0
-	state.beacons_required = maxi(1, pacing.beacons_per_round + state.rules.beacons_per_round_delta)
+	var min_beacons: int = 0 if pacing.beacons_per_round <= 0 else 1
+	state.beacons_required = maxi(min_beacons, pacing.beacons_per_round + state.rules.beacons_per_round_delta)
 	state.enemies_spawned_in_round = 0
 	state.lich_cooldown = 1
 
-	spawn_distant_goal(state, pacing, CBTypes.TileType.FOREST_BEACON, rng_seed + 17)
+	if state.beacons_required <= 0:
+		place_portal_near_frontier(state, CBTypes.TileType.NEXT_ROUND_PORTAL)
+	else:
+		spawn_distant_goal(state, pacing, CBTypes.TileType.FOREST_BEACON, rng_seed + 17)
 
 
 static func _is_hole_protected(state: CBWorldState, cell: Vector2i) -> bool:

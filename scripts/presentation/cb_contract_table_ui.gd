@@ -423,7 +423,10 @@ func ensure_ui() -> void:
 
 	_hint_label = Label.new()
 	_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hint_label.text = "Клик или A / D + Enter для подписи  |  W / ↑ — взгляд вверх"
+	_hint_label.text = CBLocale.pick(
+		"Клик или A / D + Enter для подписи  |  W / ↑ — взгляд вверх",
+		"Click or A / D + Enter to sign  |  W / ↑ — look up"
+	)
 	_hint_label.add_theme_font_size_override("font_size", 14)
 	_hint_label.add_theme_color_override("font_color", Color("#948c84"))
 	vbox.add_child(_hint_label)
@@ -625,7 +628,7 @@ func ensure_ui() -> void:
 	_signing_title_label.offset_top = 18.0
 	_signing_title_label.offset_bottom = 52.0
 	_signing_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_signing_title_label.text = "ПОДПИШИТЕ КОНТРАКТ"
+	_signing_title_label.text = CBLocale.pick("ПОДПИШИТЕ КОНТРАКТ", "SIGN THE CONTRACT")
 	_signing_title_label.add_theme_font_size_override("font_size", 24)
 	_signing_title_label.add_theme_color_override("font_color", Color("#f4b41b"))
 	_signing_title_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -637,7 +640,10 @@ func ensure_ui() -> void:
 	_signing_hint_label.offset_top = -38.0
 	_signing_hint_label.offset_bottom = -12.0
 	_signing_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_signing_hint_label.text = "Зажмите ЛКМ и распишитесь в поле подписи  |  ПКМ / Esc — отмена"
+	_signing_hint_label.text = CBLocale.pick(
+		"Зажмите ЛКМ и распишитесь в поле подписи  |  ПКМ / Esc — отмена",
+		"Hold LMB and sign in the box  |  RMB / Esc — cancel"
+	)
 	_signing_hint_label.add_theme_font_size_override("font_size", 15)
 	_signing_hint_label.add_theme_color_override("font_color", Color("#cfc6b8"))
 	_signing_hint_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -760,11 +766,11 @@ func show_cards(cards: Array[CBContractDef], table_mode: String, player_max_hp: 
 		_poke_button.visible = false
 
 	if table_mode == "VOW":
-		_title_label.text = "ПЕРВЫЙ ОБЕТ ЛИЧА"
+		_title_label.text = CBLocale.pick("ПЕРВЫЙ ОБЕТ ЛИЧА", "THE LICH'S FIRST VOW")
 	elif table_mode == "ENDING":
-		_title_label.text = "ФИНАЛЬНЫЙ ВЫБОР"
+		_title_label.text = CBLocale.pick("ФИНАЛЬНЫЙ ВЫБОР", "THE FINAL CHOICE")
 	else:
-		_title_label.text = "СТАРЫЙ СТОЛ: ВЫБЕРИТЕ КОНТРАКТ"
+		_title_label.text = CBLocale.pick("СТАРЫЙ СТОЛ: ВЫБЕРИТЕ КОНТРАКТ", "THE OLD TABLE: CHOOSE A CONTRACT")
 
 	var is_px: bool = CBUiFonts.is_pixel_font_enabled()
 	_title_label.add_theme_font_size_override("font_size", 16 if is_px else 22)
@@ -823,7 +829,7 @@ func show_cards(cards: Array[CBContractDef], table_mode: String, player_max_hp: 
 		inner.add_child(header)
 
 		var title_l := Label.new()
-		title_l.text = cdef.title
+		title_l.text = cdef.get_localized_title()
 		title_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		title_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		title_l.add_theme_font_size_override("font_size", 13)
@@ -846,9 +852,9 @@ func show_cards(cards: Array[CBContractDef], table_mode: String, player_max_hp: 
 
 		var tier_l := Label.new()
 		if table_mode == "ENDING":
-			tier_l.text = "ФИНАЛ"
+			tier_l.text = CBLocale.pick("ФИНАЛ", "ENDING")
 		else:
-			tier_l.text = "ОБЕТ" if cdef.tier == 0 else ("I" if cdef.tier == 1 else ("II" if cdef.tier == 2 else "III"))
+			tier_l.text = CBLocale.pick("ОБЕТ", "VOW") if cdef.tier == 0 else ("I" if cdef.tier == 1 else ("II" if cdef.tier == 2 else "III"))
 		tier_l.add_theme_font_size_override("font_size", 11)
 		tier_l.add_theme_color_override("font_color", cls_col)
 		_apply_card_text_contrast(tier_l)
@@ -886,12 +892,15 @@ func show_cards(cards: Array[CBContractDef], table_mode: String, player_max_hp: 
 		body_rtl.add_theme_font_size_override("normal_font_size", 12)
 		body_rtl.add_theme_color_override("default_color", Color("#efe6d8"))
 		_apply_card_text_contrast(body_rtl)
-		if cdef.benefit_bbcode.is_empty() and not cdef.cost_bbcode.is_empty():
-			body_rtl.text = "[color=#ff4558]%s[/color]" % cdef.cost_bbcode
-		elif cdef.cost_bbcode.is_empty():
-			body_rtl.text = cdef.benefit_bbcode
+		var ben: String = cdef.get_localized_benefit()
+		var cst: String = cdef.get_localized_cost()
+		if ben.is_empty() and not cst.is_empty():
+			body_rtl.text = "[color=#ff4558]%s[/color]" % cst
+		elif cst.is_empty():
+			body_rtl.text = ben
 		else:
-			body_rtl.text = "[color=#3ce06e]+ %s[/color]\n\n[color=#ff4558]НО: %s[/color]" % [cdef.benefit_bbcode, cdef.cost_bbcode]
+			var but_lbl: String = CBLocale.pick("НО", "BUT")
+			body_rtl.text = "[color=#3ce06e]+ %s[/color]\n\n[color=#ff4558]%s: %s[/color]" % [ben, but_lbl, cst]
 		body_rtl.meta_hover_started.connect(_on_meta_hover_started.bind(card))
 		body_rtl.meta_hover_ended.connect(_on_meta_hover_ended)
 		inner.add_child(body_rtl)
@@ -904,7 +913,7 @@ func show_cards(cards: Array[CBContractDef], table_mode: String, player_max_hp: 
 
 		var sig_label := Label.new()
 		sig_label.name = "SignatureLabel"
-		sig_label.text = "Подпись:"
+		sig_label.text = CBLocale.pick("Подпись:", "Signature:")
 		sig_label.add_theme_font_size_override("font_size", 10)
 		sig_label.add_theme_color_override("font_color", Color("#dfd4c4"))
 		_apply_card_text_contrast(sig_label)
@@ -1193,10 +1202,38 @@ func _start_vow_dialogue() -> void:
 				lines.append((item as Dictionary).duplicate(true))
 	else:
 		lines = [
-			{"text": "Мухаххаха, наивный смертный, ты попал прямо в мою ловушку!", "tone": CBTypes.VoiceTone.DRAMATIC, "delay": 10.0},
-			{"text": "Я — великий и могучий лИИч, мастер этого цифрового данжа.", "tone": CBTypes.VoiceTone.DRAMATIC, "delay": 10.0},
-			{"text": "Предлагаю тебе заключить со мной сделку: ты пройдешь через всё моё подземелье, а взамен я дарую тебе свободу.", "tone": CBTypes.VoiceTone.MOCKING, "delay": 10.0},
-			{"text": "Вот так вот всё просто. Контракт на столе.", "tone": CBTypes.VoiceTone.MOCKING, "delay": 10.0},
+			{
+				"text": CBLocale.pick(
+					"Мухаххаха, наивный смертный, ты попал прямо в мою ловушку!",
+					"Mwahahaha, naive mortal, you walked straight into my trap!"
+				),
+				"tone": CBTypes.VoiceTone.DRAMATIC,
+				"delay": 10.0,
+			},
+			{
+				"text": CBLocale.pick(
+					"Я — великий и могучий лИИч, мастер этого цифрового данжа.",
+					"I am the great and mighty lAIch, master of this digital dungeon."
+				),
+				"tone": CBTypes.VoiceTone.DRAMATIC,
+				"delay": 10.0,
+			},
+			{
+				"text": CBLocale.pick(
+					"Предлагаю тебе заключить со мной сделку: ты пройдешь через всё моё подземелье, а взамен я дарую тебе свободу.",
+					"I offer you a deal: make it through my entire dungeon, and in return I will grant you freedom."
+				),
+				"tone": CBTypes.VoiceTone.MOCKING,
+				"delay": 10.0,
+			},
+			{
+				"text": CBLocale.pick(
+					"Вот так вот всё просто. Контракт на столе.",
+					"It really is that simple. The contract is on the table."
+				),
+				"tone": CBTypes.VoiceTone.MOCKING,
+				"delay": 10.0,
+			},
 		]
 	_start_dialogue(lines, func() -> void:
 		if tok == _phase_token:
@@ -1220,20 +1257,20 @@ func _run_single_line_intro(table_mode: String) -> void:
 	var line_text: String = ""
 	var tone: CBTypes.VoiceTone = CBTypes.VoiceTone.MOCKING
 	if table_mode == "ENDING":
-		line_text = "Условия выполнены. Назови своё желание."
+		line_text = CBLocale.pick("Условия выполнены. Назови своё желание.", "The terms are met. Name your wish.")
 		tone = CBTypes.VoiceTone.WHISPER
 	else:
 		match _mind_mood:
 			CBLichMind.Mood.OBSERVE, CBLichMind.Mood.MERCY_TEST:
-				line_text = "Передышка. Выбирай условие."
+				line_text = CBLocale.pick("Передышка. Выбирай условие.", "A breather. Pick your terms.")
 			CBLichMind.Mood.PLAYFUL:
-				line_text = "Неплохо прошёл. Сыграем покрупнее?"
+				line_text = CBLocale.pick("Неплохо прошёл. Сыграем покрупнее?", "Nice run. Shall we raise the stakes?")
 			CBLichMind.Mood.HERD, CBLichMind.Mood.AMBUSH:
-				line_text = "Живучий. Давай усложним сделку."
+				line_text = CBLocale.pick("Живучий. Давай усложним сделку.", "Persistent. Let's complicate the deal.")
 			CBLichMind.Mood.CATASTROPHE:
-				line_text = "Всё ещё стоишь? Выбирай цену."
+				line_text = CBLocale.pick("Всё ещё стоишь? Выбирай цену.", "Still standing? Pick your price.")
 			_:
-				line_text = "Передышка. Выбирай условие."
+				line_text = CBLocale.pick("Передышка. Выбирай условие.", "A breather. Pick your terms.")
 	_start_dialogue([{"text": line_text, "tone": tone, "delay": 10.0}], func() -> void:
 		if tok == _phase_token:
 			_tilt_to_table(0.0)
@@ -1463,20 +1500,20 @@ func _begin_lich_outro(signed_idx: int) -> void:
 	if outro_lines.is_empty():
 		if line_text.is_empty():
 			if _table_mode == "VOW":
-				line_text = "Скреплено. Теперь ты играешь по правилам моего цифрового данжа."
+				line_text = CBLocale.pick("Скреплено. Теперь ты играешь по правилам моего цифрового данжа.", "Sealed. Now you play by the rules of my digital dungeon.")
 				tone = CBTypes.VoiceTone.DRAMATIC
 			else:
 				if _poke_count >= 3:
-					line_text = "Дотыкался. Обратно на доску!"
+					line_text = CBLocale.pick("Дотыкался. Обратно на доску!", "Poked enough. Back to the board!")
 					tone = CBTypes.VoiceTone.ANNOYED
 				elif hp_cost >= 2:
-					line_text = "Щедрая жертва. Мне нравится."
+					line_text = CBLocale.pick("Щедрая жертва. Мне нравится.", "A generous sacrifice. I like it.")
 					tone = CBTypes.VoiceTone.MOCKING
 				elif hp_cost == 1:
-					line_text = "Честная плата. Поехали."
+					line_text = CBLocale.pick("Честная плата. Поехали.", "A fair price. Let's go.")
 					tone = CBTypes.VoiceTone.MOCKING
 				else:
-					line_text = "Скупишься на душу? Ну, как знаешь."
+					line_text = CBLocale.pick("Скупишься на душу? Ну, как знаешь.", "Stingy with your soul? Suit yourself.")
 					tone = CBTypes.VoiceTone.ANNOYED
 		outro_lines.append({"text": line_text, "tone": tone, "delay": 10.0})
 
@@ -1562,7 +1599,7 @@ func play_sign_stamp(card_index: int) -> void:
 		return
 	var sig_mark: Label = p.find_child("SignatureMark", true, false) as Label
 	if sig_mark != null:
-		sig_mark.text = "✓ Лич & Герой"
+		sig_mark.text = CBLocale.pick("✓ Лич & Герой", "✓ Lich & Hero")
 	if theme != null and theme.stamp_signed_tex != null:
 		var stamp := TextureRect.new()
 		stamp.texture = theme.stamp_signed_tex
@@ -1663,6 +1700,10 @@ static func _create_contract_tear_material(card_size: Vector2, seed_val: float) 
 	mat.set_shader_parameter("u_seed", seed_val)
 	mat.set_shader_parameter("u_tear_strength", 1.0)
 	return mat
+
+
+static func get_contract_card_texture(palette_idx: int = 0) -> ImageTexture:
+	return _get_contract_card_variant(palette_idx)
 
 
 static func _get_contract_card_variant(palette_idx: int) -> ImageTexture:
@@ -1809,18 +1850,18 @@ func _update_hand_bubble(idx: int) -> void:
 		_hand_bubble_panel.visible = false
 		return
 	if _is_card_locked(idx):
-		_hand_bubble_label.text = "От твоей души уже ничего не осталось"
+		_hand_bubble_label.text = CBLocale.pick("От твоей души уже ничего не осталось", "Nothing left of your soul")
 		_hand_bubble_panel.visible = true
 		return
 	var cdef: CBContractDef = _card_defs[idx]
 	if cdef.tier == 0:
-		_hand_bubble_label.text = "Подпиши, смертный."
+		_hand_bubble_label.text = CBLocale.pick("Подпиши, смертный.", "Sign it, mortal.")
 	elif _mind_respect >= 0.5:
-		_hand_bubble_label.text = "Любопытный выбор..."
+		_hand_bubble_label.text = CBLocale.pick("Любопытный выбор...", "An intriguing choice...")
 	elif _mind_mood == CBLichMind.Mood.HERD or _mind_mood == CBLichMind.Mood.AMBUSH:
-		_hand_bubble_label.text = "Решайся быстрее!"
+		_hand_bubble_label.text = CBLocale.pick("Решайся быстрее!", "Decide faster!")
 	else:
-		_hand_bubble_label.text = "Сделка честна."
+		_hand_bubble_label.text = CBLocale.pick("Сделка честна.", "A fair deal.")
 	_hand_bubble_panel.visible = true
 
 
@@ -1912,7 +1953,9 @@ func _on_meta_hover_started(meta: Variant, card: PanelContainer) -> void:
 	if not CBContractCatalog.GLOSSARY.has(term_id):
 		return
 	var entry: Dictionary = CBContractCatalog.GLOSSARY[term_id] as Dictionary
-	_tooltip_label.text = "[b][color=#f4b41b]%s[/color][/b]\n%s" % [String(entry["title"]), String(entry["body"])]
+	var g_title: String = String(entry.get("title_en", entry["title"])) if CBLocale.is_en() else String(entry["title"])
+	var g_body: String = String(entry.get("body_en", entry["body"])) if CBLocale.is_en() else String(entry["body"])
+	_tooltip_label.text = "[b][color=#f4b41b]%s[/color][/b]\n%s" % [g_title, g_body]
 	_tooltip_panel.visible = true
 	var r: Rect2 = card.get_global_rect()
 	var vp_size: Vector2 = get_viewport().get_visible_rect().size if get_viewport() != null else Vector2(1280.0, 720.0)
@@ -2062,12 +2105,15 @@ func _begin_signing(idx: int) -> void:
 	sacrifice_preview_changed.emit(cdef.hp_sacrifice_cost if cdef != null else 0)
 	_active_ink_color = SIG_INK_BLOOD_COLOR if _signing_is_blood else SIG_INK_BLACK_COLOR
 	if _signing_title_label != null:
-		_signing_title_label.text = "ПОДПИШИТЕ КОНТРАКТ"
+		_signing_title_label.text = CBLocale.pick("ПОДПИШИТЕ КОНТРАКТ", "SIGN THE CONTRACT")
 	if _signing_hint_label != null:
-		_signing_hint_label.text = (
+		_signing_hint_label.text = CBLocale.pick(
 			"Зажмите ЛКМ и распишитесь кровью в поле подписи  |  ПКМ / Esc — отмена"
 			if _signing_is_blood
-			else "Зажмите ЛКМ и распишитесь чернилами в поле подписи  |  ПКМ / Esc — отмена"
+			else "Зажмите ЛКМ и распишитесь чернилами в поле подписи  |  ПКМ / Esc — отмена",
+			"Hold LMB and sign in blood inside the box  |  RMB / Esc — cancel"
+			if _signing_is_blood
+			else "Hold LMB and sign in ink inside the box  |  RMB / Esc — cancel"
 		)
 
 	if _title_label != null:
@@ -2475,9 +2521,9 @@ func _on_burn_finished() -> void:
 			if _signing_input_layer != null:
 				_signing_input_layer.visible = true
 			if _signing_title_label != null:
-				_signing_title_label.text = "КОНТРАКТ СКРЕПЛЁН"
+				_signing_title_label.text = CBLocale.pick("КОНТРАКТ СКРЕПЛЁН", "CONTRACT SEALED")
 			if _signing_hint_label != null:
-				_signing_hint_label.text = "Клик, Enter или Space — продолжить"
+				_signing_hint_label.text = CBLocale.pick("Клик, Enter или Space — продолжить", "Click, Enter, or Space — continue")
 			return
 		_begin_lich_outro(finished_idx)
 

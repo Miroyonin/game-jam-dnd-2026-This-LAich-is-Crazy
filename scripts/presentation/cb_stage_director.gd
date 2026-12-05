@@ -91,7 +91,9 @@ var _tear_layer: CanvasLayer = null
 var _tear_container: Control = null
 var _tear_left_clip: Control = null
 var _tear_right_clip: Control = null
-var _tear_slash: ColorRect = null
+var _tear_slash: CanvasItem = null
+var _tear_center_root: Control = null
+var _tear_seal_color: Color = Color("#a25ddc")
 var _tear_half_w: float = 0.0
 var _tear_card_h: float = 0.0
 var _interactive_tear_active: bool = false
@@ -189,7 +191,7 @@ func ensure_ui() -> void:
 	add_child(_skip_box)
 
 	var skip_lbl := Label.new()
-	skip_lbl.text = "[Esc] Пропустить"
+	skip_lbl.text = CBLocale.pick("[Esc] Пропустить", "[Esc] Skip")
 	skip_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	skip_lbl.add_theme_font_size_override("font_size", 10)
 	skip_lbl.add_theme_color_override("font_color", Color("#cfc6b8"))
@@ -825,6 +827,7 @@ func _reset_visual_overlays() -> void:
 	_tear_left_clip = null
 	_tear_right_clip = null
 	_tear_slash = null
+	_tear_center_root = null
 	_tear_on_torn = Callable()
 	_tear_drag_active = false
 	_tear_shear_y = 0.0
@@ -849,6 +852,7 @@ func _ensure_tear_layer() -> void:
 	_tear_left_clip = null
 	_tear_right_clip = null
 	_tear_slash = null
+	_tear_center_root = null
 	_interactive_tear_active = false
 	_tear_finishing = false
 	_tear_on_torn = Callable()
@@ -856,11 +860,12 @@ func _ensure_tear_layer() -> void:
 	_tear_shear_y = 0.0
 
 
-func play_contract_tear(title: String, seal_color: Color) -> void:
+func play_contract_tear(title: String, seal_color: Color, body_bbcode: String = "") -> void:
 	_ensure_tear_layer()
 	_tear_layer.visible = true
-	var card_w: float = 280.0
-	var card_h: float = 170.0
+	var is_px: bool = CBUiFonts.is_pixel_font_enabled()
+	var card_w: float = 300.0 if is_px else 270.0
+	var card_h: float = 370.0 if is_px else 340.0
 	var half_w: float = card_w * 0.5
 	var center_root := Control.new()
 	center_root.set_anchors_preset(Control.PRESET_CENTER)
@@ -885,48 +890,29 @@ func play_contract_tear(title: String, seal_color: Color) -> void:
 
 	for side_idx: int in range(2):
 		var clip_parent: Control = left_clip if side_idx == 0 else right_clip
-		var card := PanelContainer.new()
-		card.size = Vector2(card_w, card_h)
+		var card: PanelContainer = _build_tear_card_node(title, seal_color, body_bbcode, card_w, card_h)
 		card.position = Vector2(0.0 if side_idx == 0 else -half_w, 0.0)
-		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var st := StyleBoxFlat.new()
-		st.bg_color = Color(0.10, 0.08, 0.14, 0.96)
-		st.border_color = seal_color
-		st.set_border_width_all(3)
-		st.set_corner_radius_all(8)
-		card.add_theme_stylebox_override("panel", st)
-		var lbl := Label.new()
-		lbl.text = title
-		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		lbl.add_theme_font_size_override("font_size", 18)
-		lbl.add_theme_color_override("font_color", Color("#f4f0ea"))
-		card.add_child(lbl)
 		clip_parent.add_child(card)
 
-	var slash := ColorRect.new()
-	slash.color = Color("#ffffff")
-	slash.size = Vector2(6.0, card_h + 24.0)
-	slash.position = Vector2(-3.0, -card_h * 0.5 - 12.0)
-	slash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var slash: Line2D = _create_tear_seam(card_h, seal_color)
 	center_root.add_child(slash)
 
 	if not is_inside_tree():
 		return
 
-	center_root.scale = Vector2(0.4, 0.4)
+	center_root.scale = Vector2(0.45, 0.45)
 	slash.modulate.a = 0.0
 	var tw: Tween = create_tween()
-	tw.tween_property(center_root, "scale", Vector2(1.05, 1.05), 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_property(slash, "modulate:a", 1.0, 0.05)
-	tw.tween_property(slash, "modulate:a", 0.0, 0.12)
-	tw.parallel().tween_property(left_clip, "position", Vector2(-half_w - 95.0, 140.0), 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.parallel().tween_property(left_clip, "rotation_degrees", -18.0, 0.42)
-	tw.parallel().tween_property(left_clip, "modulate:a", 0.0, 0.42)
-	tw.parallel().tween_property(right_clip, "position", Vector2(95.0, 140.0), 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tw.parallel().tween_property(right_clip, "rotation_degrees", 18.0, 0.42)
-	tw.parallel().tween_property(right_clip, "modulate:a", 0.0, 0.42)
+	tw.tween_property(center_root, "scale", Vector2(1.04, 1.04), 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(slash, "modulate:a", 1.0, 0.06)
+	tw.tween_callback(Callable(self, "_spawn_tear_shreds").bind(center_root, card_h, seal_color))
+	tw.tween_property(slash, "modulate:a", 0.0, 0.14)
+	tw.parallel().tween_property(left_clip, "position", Vector2(-half_w - 115.0, 150.0), 0.44).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(left_clip, "rotation_degrees", -20.0, 0.44)
+	tw.parallel().tween_property(left_clip, "modulate:a", 0.0, 0.44)
+	tw.parallel().tween_property(right_clip, "position", Vector2(115.0, 150.0), 0.44).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(right_clip, "rotation_degrees", 20.0, 0.44)
+	tw.parallel().tween_property(right_clip, "modulate:a", 0.0, 0.44)
 	tw.tween_callback(func() -> void:
 		if is_instance_valid(_tear_container):
 			for c: Node in _tear_container.get_children():
@@ -942,7 +928,8 @@ func prompt_interactive_contract_tear(
 	title: String,
 	seal_color: Color,
 	on_torn: Callable,
-	instant: bool = false
+	instant: bool = false,
+	body_bbcode: String = ""
 ) -> void:
 	if instant or DisplayServer.get_name() == "headless" or not is_inside_tree():
 		if on_torn.is_valid():
@@ -957,9 +944,18 @@ func prompt_interactive_contract_tear(
 	_tear_drag_half = 0
 	_tear_drag_start_y = 0.0
 	_tear_shear_y = 0.0
+	_tear_seal_color = seal_color
 
-	var card_w: float = 280.0
-	var card_h: float = 170.0
+	var backdrop := ColorRect.new()
+	backdrop.name = "TearBackdrop"
+	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
+	backdrop.color = Color(0.03, 0.02, 0.05, 0.56)
+	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tear_container.add_child(backdrop)
+
+	var is_px: bool = CBUiFonts.is_pixel_font_enabled()
+	var card_w: float = 300.0 if is_px else 270.0
+	var card_h: float = 370.0 if is_px else 340.0
 	var half_w: float = card_w * 0.5
 	_tear_half_w = half_w
 	_tear_card_h = card_h
@@ -968,6 +964,7 @@ func prompt_interactive_contract_tear(
 	center_root.set_anchors_preset(Control.PRESET_CENTER)
 	center_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tear_container.add_child(center_root)
+	_tear_center_root = center_root
 
 	_tear_left_clip = Control.new()
 	_tear_left_clip.clip_contents = true
@@ -989,50 +986,30 @@ func prompt_interactive_contract_tear(
 
 	for side_idx: int in range(2):
 		var clip_parent: Control = _tear_left_clip if side_idx == 0 else _tear_right_clip
-		var card := PanelContainer.new()
-		card.size = Vector2(card_w, card_h)
+		var card: PanelContainer = _build_tear_card_node(title, seal_color, body_bbcode, card_w, card_h)
 		card.position = Vector2(0.0 if side_idx == 0 else -half_w, 0.0)
-		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var st := StyleBoxFlat.new()
-		st.bg_color = Color(0.10, 0.08, 0.14, 0.96)
-		st.border_color = seal_color
-		st.set_border_width_all(3)
-		st.set_corner_radius_all(8)
-		card.add_theme_stylebox_override("panel", st)
-		var lbl := Label.new()
-		lbl.text = title
-		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		lbl.add_theme_font_size_override("font_size", 18)
-		lbl.add_theme_color_override("font_color", Color("#f4f0ea"))
-		card.add_child(lbl)
 		clip_parent.add_child(card)
 
-	_tear_slash = ColorRect.new()
-	_tear_slash.color = Color("#ffffff")
-	_tear_slash.size = Vector2(6.0, card_h + 24.0)
-	_tear_slash.position = Vector2(-3.0, -card_h * 0.5 - 12.0)
-	_tear_slash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tear_slash = _create_tear_seam(card_h, seal_color)
 	_tear_slash.modulate.a = 0.0
 	center_root.add_child(_tear_slash)
 
 	var hint := Label.new()
-	hint.text = "↕ Потяните вверх / вниз, чтобы разорвать  |  Enter / Пробел"
+	hint.text = CBLocale.pick("↕ Потяните вверх / вниз, чтобы разорвать  |  Enter / Пробел", "↕ Drag up / down to tear  |  Enter / Space")
 	hint.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	hint.offset_top = -64.0
 	hint.offset_bottom = -24.0
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hint.add_theme_font_size_override("font_size", 18)
+	hint.add_theme_font_size_override("font_size", 13 if is_px else 18)
 	hint.add_theme_color_override("font_color", Color("#f4f0ea"))
 	hint.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.85))
 	hint.add_theme_constant_override("shadow_offset_x", 2)
 	hint.add_theme_constant_override("shadow_offset_y", 2)
 	_tear_container.add_child(hint)
 
-	center_root.scale = Vector2(0.4, 0.4)
+	center_root.scale = Vector2(0.45, 0.45)
 	var tw: Tween = create_tween()
 	tw.tween_property(center_root, "scale", Vector2(1.0, 1.0), 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_active_tweens.append(tw)
@@ -1123,6 +1100,10 @@ func _trigger_interactive_tear() -> void:
 	if not is_inside_tree() or _tear_left_clip == null or _tear_right_clip == null:
 		_finish_interactive_tear()
 		return
+	if _tear_center_root != null and is_instance_valid(_tear_center_root):
+		_spawn_tear_shreds(_tear_center_root, _tear_card_h, _tear_seal_color)
+	if _tear_slash != null and is_instance_valid(_tear_slash):
+		_tear_slash.modulate.a = 1.0
 	var tw: Tween = create_tween()
 	tw.tween_property(_tear_left_clip, "position", Vector2(-_tear_half_w - 155.0, 190.0), 0.36).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.parallel().tween_property(_tear_left_clip, "rotation_degrees", -24.0, 0.36)
@@ -1130,6 +1111,8 @@ func _trigger_interactive_tear() -> void:
 	tw.parallel().tween_property(_tear_right_clip, "position", Vector2(155.0, 190.0), 0.36).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.parallel().tween_property(_tear_right_clip, "rotation_degrees", 24.0, 0.36)
 	tw.parallel().tween_property(_tear_right_clip, "modulate:a", 0.0, 0.36)
+	if _tear_slash != null and is_instance_valid(_tear_slash):
+		tw.parallel().tween_property(_tear_slash, "modulate:a", 0.0, 0.22)
 	tw.tween_callback(_finish_interactive_tear)
 	_active_tweens.append(tw)
 
@@ -1141,6 +1124,7 @@ func _finish_interactive_tear() -> void:
 	_tear_left_clip = null
 	_tear_right_clip = null
 	_tear_slash = null
+	_tear_center_root = null
 	_tear_shear_y = 0.0
 	if is_instance_valid(_tear_container):
 		for c: Node in _tear_container.get_children():
@@ -1152,6 +1136,163 @@ func _finish_interactive_tear() -> void:
 	_tear_on_torn = Callable()
 	if cb.is_valid():
 		cb.call()
+
+
+func _build_tear_card_node(
+	title: String,
+	seal_color: Color,
+	body_bbcode: String,
+	card_w: float,
+	card_h: float
+) -> PanelContainer:
+	var is_px: bool = CBUiFonts.is_pixel_font_enabled()
+	var card := PanelContainer.new()
+	card.size = Vector2(card_w, card_h)
+	card.custom_minimum_size = Vector2(card_w, card_h)
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+
+	var tex: ImageTexture = CBContractTableUi.get_contract_card_texture(posmod(title.hash(), 5))
+	if tex != null:
+		var sb := StyleBoxTexture.new()
+		sb.texture = tex
+		var m: float = 30.0
+		sb.texture_margin_left = m
+		sb.texture_margin_right = m
+		sb.texture_margin_top = m
+		sb.texture_margin_bottom = m
+		sb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+		sb.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+		sb.content_margin_left = 20.0
+		sb.content_margin_right = 20.0
+		sb.content_margin_top = 18.0
+		sb.content_margin_bottom = 18.0
+		sb.modulate_color = Color(0.95, 0.92, 0.97, 1.0)
+		card.add_theme_stylebox_override("panel", sb)
+	else:
+		var st := StyleBoxFlat.new()
+		st.bg_color = Color("#241b28")
+		st.border_color = seal_color
+		st.set_border_width_all(3)
+		st.set_corner_radius_all(8)
+		st.content_margin_left = 18.0
+		st.content_margin_right = 18.0
+		st.content_margin_top = 16.0
+		st.content_margin_bottom = 16.0
+		card.add_theme_stylebox_override("panel", st)
+
+	var inner := VBoxContainer.new()
+	inner.add_theme_constant_override("separation", 8)
+	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(inner)
+
+	var seal_bar := ColorRect.new()
+	seal_bar.custom_minimum_size = Vector2(0.0, 6.0)
+	seal_bar.color = seal_color
+	seal_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inner.add_child(seal_bar)
+
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 8)
+	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inner.add_child(header)
+
+	var title_l := Label.new()
+	title_l.text = title
+	title_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title_l.add_theme_font_size_override("font_size", 13 if is_px else 17)
+	title_l.add_theme_color_override("font_color", Color("#fff4e4"))
+	title_l.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.85))
+	title_l.add_theme_constant_override("shadow_offset_x", 1)
+	title_l.add_theme_constant_override("shadow_offset_y", 1)
+	title_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	header.add_child(title_l)
+
+	var wax_badge := ColorRect.new()
+	wax_badge.custom_minimum_size = Vector2(20.0, 20.0)
+	wax_badge.color = seal_color
+	wax_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	header.add_child(wax_badge)
+
+	var sep := HSeparator.new()
+	sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inner.add_child(sep)
+
+	var body_rtl := RichTextLabel.new()
+	body_rtl.bbcode_enabled = true
+	body_rtl.scroll_active = false
+	body_rtl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body_rtl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	body_rtl.add_theme_font_size_override("normal_font_size", 11 if is_px else 14)
+	body_rtl.add_theme_color_override("default_color", Color("#efe6d8"))
+	body_rtl.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.85))
+	body_rtl.add_theme_constant_override("shadow_offset_x", 1)
+	body_rtl.add_theme_constant_override("shadow_offset_y", 1)
+	body_rtl.text = body_bbcode if not body_bbcode.is_empty() else CBLocale.pick(
+		"[color=#dfd4c4]Скреплённый договор подземелья.[/color]",
+		"[color=#dfd4c4]A sealed pact of the dungeon.[/color]"
+	)
+	inner.add_child(body_rtl)
+
+	var sig_lbl := Label.new()
+	sig_lbl.text = CBLocale.pick("✓ Лич & Герой", "✓ Lich & Hero")
+	sig_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	sig_lbl.add_theme_font_size_override("font_size", 10 if is_px else 13)
+	sig_lbl.add_theme_color_override("font_color", Color("#ff8a8a"))
+	sig_lbl.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.85))
+	sig_lbl.add_theme_constant_override("shadow_offset_x", 1)
+	sig_lbl.add_theme_constant_override("shadow_offset_y", 1)
+	sig_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inner.add_child(sig_lbl)
+
+	return card
+
+
+func _create_tear_seam(card_h: float, seal_color: Color) -> Line2D:
+	var seam := Line2D.new()
+	seam.width = 5.0
+	seam.default_color = seal_color.lightened(0.55)
+	seam.joint_mode = Line2D.LINE_JOINT_SHARP
+	seam.begin_cap_mode = Line2D.LINE_CAP_ROUND
+	seam.end_cap_mode = Line2D.LINE_CAP_ROUND
+	var top_y: float = -card_h * 0.5 - 10.0
+	var bot_y: float = card_h * 0.5 + 10.0
+	var steps: int = 16
+	for i: int in range(steps + 1):
+		var t: float = float(i) / float(steps)
+		var y: float = lerpf(top_y, bot_y, t)
+		var x: float = 0.0
+		if i > 0 and i < steps:
+			x = 6.5 if (i % 2 == 0) else -6.5
+		seam.add_point(Vector2(x, y))
+	return seam
+
+
+func _spawn_tear_shreds(parent_ctrl: Control, card_h: float, seal_color: Color) -> void:
+	if not is_inside_tree() or parent_ctrl == null or not is_instance_valid(parent_ctrl):
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = Time.get_ticks_usec()
+	for i: int in range(14):
+		var shred := ColorRect.new()
+		var w: float = rng.randf_range(6.0, 14.0)
+		var h: float = rng.randf_range(4.0, 10.0)
+		shred.size = Vector2(w, h)
+		shred.pivot_offset = shred.size * 0.5
+		shred.color = Color("#e8dcc8") if (i % 3 != 0) else seal_color.lightened(0.25)
+		shred.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var start_y: float = rng.randf_range(-card_h * 0.45, card_h * 0.45)
+		shred.position = Vector2(rng.randf_range(-8.0, 8.0), start_y)
+		parent_ctrl.add_child(shred)
+
+		var dir_x: float = (-1.0 if i % 2 == 0 else 1.0) * rng.randf_range(55.0, 165.0)
+		var end_pos: Vector2 = shred.position + Vector2(dir_x, rng.randf_range(40.0, 160.0))
+		var tw: Tween = create_tween()
+		tw.tween_property(shred, "position", end_pos, 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(shred, "rotation_degrees", rng.randf_range(-240.0, 240.0), 0.42)
+		tw.parallel().tween_property(shred, "modulate:a", 0.0, 0.42)
+		_active_tweens.append(tw)
 
 
 func _kill_tweens() -> void:

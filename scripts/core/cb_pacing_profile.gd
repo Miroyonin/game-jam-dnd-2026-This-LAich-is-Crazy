@@ -44,6 +44,20 @@ static func create_on_game() -> CBPacingProfile:
 	return profile
 
 
+static func beacons_for_difficulty(difficulty_id: String) -> int:
+	match difficulty_id:
+		"easy":
+			return 0
+		"medium":
+			return 1
+		_:
+			return 2
+
+
+func apply_difficulty(difficulty_id: String) -> void:
+	beacons_per_round = beacons_for_difficulty(difficulty_id)
+
+
 static func create_arcade_slot() -> CBPacingProfile:
 	var profile := CBPacingProfile.new()
 	profile.mode_id = "ARCADE"

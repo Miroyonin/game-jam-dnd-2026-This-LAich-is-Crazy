@@ -54,6 +54,8 @@ static func set_pixel_font_enabled(enabled: bool, tree: SceneTree = null) -> voi
 
 
 static func get_menu_toggle_label() -> String:
+	if CBLocale.is_en():
+		return "FONT: PRESS START" if _use_pixel_font else "FONT: OPENSANS"
 	return "ШРИФТ: PRESS START" if _use_pixel_font else "ШРИФТ: OPENSANS"
 
 

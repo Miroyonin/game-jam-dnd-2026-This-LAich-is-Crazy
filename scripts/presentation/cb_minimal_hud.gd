@@ -161,7 +161,7 @@ func ensure_ui() -> void:
 
 	_tab_hint_label = Label.new()
 	_tab_hint_label.name = "TabHintLabel"
-	_tab_hint_label.text = "[TAB] Контракты"
+	_tab_hint_label.text = CBLocale.pick("[TAB] Контракты", "[TAB] Contracts")
 	_tab_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_tab_hint_label.add_theme_font_size_override("font_size", 12)
 	_tab_hint_label.add_theme_color_override("font_color", Color("#cfc6b8"))
@@ -445,7 +445,7 @@ func sync_state(state: CBWorldState, biome_display_name: String) -> void:
 	if state.stage == CBTypes.Stage.BOSS_FIGHT:
 		_goal_label.visible = true
 		_sync_nav_icons(state.boss_beacons_claimed, state.boss_beacons_required, false, state.boss_beacons_required > 0)
-		_goal_label.text = "ЧЕРТОГ ЛИЧА · ФАЗА %d/5" % state.boss_phase
+		_goal_label.text = CBLocale.pick("ЧЕРТОГ ЛИЧА · ФАЗА %d/5" % state.boss_phase, "LICH SANCTUM · PHASE %d/5" % state.boss_phase)
 		return
 
 	if state.stage != CBTypes.Stage.ON_GAME:
@@ -677,10 +677,10 @@ func _rebuild_contracts_drawer_list() -> void:
 	var count: int = 0
 	if _last_state_ref != null and _last_state_ref.rules != null:
 		count = _last_state_ref.rules.signed_contracts.size()
-	_contracts_peek_label.text = "[TAB] КОНТРАКТЫ (%d):" % count
+	_contracts_peek_label.text = CBLocale.pick("[TAB] КОНТРАКТЫ (%d):" % count, "[TAB] CONTRACTS (%d):" % count)
 	if count == 0:
 		var empty_lbl := Label.new()
-		empty_lbl.text = "Нет подписанных контрактов"
+		empty_lbl.text = CBLocale.pick("Нет подписанных контрактов", "No signed contracts")
 		empty_lbl.add_theme_font_size_override("font_size", 14)
 		empty_lbl.add_theme_color_override("font_color", Color("#948c84"))
 		_contracts_list_box.add_child(empty_lbl)
@@ -719,7 +719,7 @@ func _rebuild_contracts_drawer_list() -> void:
 		dot_center.add_child(pixel_dot)
 
 		var title_lbl := Label.new()
-		title_lbl.text = sc.title
+		title_lbl.text = sc.get_localized_title()
 		title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		title_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		title_lbl.clip_text = true
@@ -736,13 +736,16 @@ func _rebuild_contracts_drawer_list() -> void:
 func _on_contract_row_hovered(cdef: CBContractDef, row_btn: Control) -> void:
 	if _contract_tooltip == null or cdef == null:
 		return
-	_tooltip_title_label.text = cdef.title
-	if cdef.benefit_bbcode.is_empty() and not cdef.cost_bbcode.is_empty():
-		_tooltip_body_rtl.text = "[color=#ff4558]%s[/color]" % cdef.cost_bbcode
-	elif cdef.cost_bbcode.is_empty():
-		_tooltip_body_rtl.text = cdef.benefit_bbcode
+	_tooltip_title_label.text = cdef.get_localized_title()
+	var ben: String = cdef.get_localized_benefit()
+	var cst: String = cdef.get_localized_cost()
+	if ben.is_empty() and not cst.is_empty():
+		_tooltip_body_rtl.text = "[color=#ff4558]%s[/color]" % cst
+	elif cst.is_empty():
+		_tooltip_body_rtl.text = ben
 	else:
-		_tooltip_body_rtl.text = "[color=#3ce06e]+ %s[/color]\n[color=#ff4558]НО: %s[/color]" % [cdef.benefit_bbcode, cdef.cost_bbcode]
+		var but_lbl: String = CBLocale.pick("НО", "BUT")
+		_tooltip_body_rtl.text = "[color=#3ce06e]+ %s[/color]\n[color=#ff4558]%s: %s[/color]" % [ben, but_lbl, cst]
 	var row_y: float = row_btn.global_position.y if row_btn != null and row_btn.is_inside_tree() else 82.0
 	_contract_tooltip.offset_top = maxf(24.0, row_y - 8.0)
 	_contract_tooltip.offset_bottom = _contract_tooltip.offset_top + 188.0
@@ -794,7 +797,7 @@ func show_achievement_toast(title: String, desc: String) -> void:
 	var body: String = title
 	if not desc.is_empty():
 		body += "\n" + desc
-	_toast_label.text = "ДОСТИЖЕНИЕ\n" + body
+	_toast_label.text = CBLocale.pick("ДОСТИЖЕНИЕ\n", "ACHIEVEMENT\n") + body
 	_toast_panel.visible = true
 	_toast_panel.modulate.a = 1.0
 	if _toast_tween != null and is_instance_valid(_toast_tween):

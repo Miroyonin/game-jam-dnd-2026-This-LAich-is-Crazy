@@ -21,7 +21,7 @@ static func build_bridge_intro(bridge_focus_cell: Vector2i = Vector2i(0, -3)) ->
 		},
 		"say": {
 			"speaker": "LICH",
-			"text": "Хватит гулять по кустам. Дальше — [wave]Замок[/wave].",
+			"text": CBLocale.pick("Хватит гулять по кустам. Дальше — [wave]Замок[/wave].", "Enough wandering the bushes. Next up — [wave]the Castle[/wave]."),
 			"cps": 36.0,
 			"wait_input": true,
 		},
@@ -41,7 +41,7 @@ static func build_bridge_intro(bridge_focus_cell: Vector2i = Vector2i(0, -3)) ->
 		},
 		"say": {
 			"speaker": "LICH",
-			"text": "Пора подвигать пол — и проверить твоё равновесие.",
+			"text": CBLocale.pick("Пора подвигать пол — и проверить твоё равновесие.", "Time to shift the floor — and test your balance."),
 			"cps": 36.0,
 			"wait_input": true,
 		},
@@ -76,7 +76,7 @@ static func build_tutorial_intro() -> Array[Dictionary]:
 		},
 		"say": {
 			"speaker": "LICH",
-			"text": "Контракт скреплён — теперь ты на моей доске.",
+			"text": CBLocale.pick("Контракт скреплён — теперь ты на моей доске.", "The contract is sealed — now you are on my board."),
 			"cps": 36.0,
 			"wait_input": true,
 		},
@@ -95,7 +95,7 @@ static func build_tutorial_intro() -> Array[Dictionary]:
 		},
 		"say": {
 			"speaker": "LICH",
-			"text": "Посмотрим, как ты ходишь, пока я перекраиваю землю.",
+			"text": CBLocale.pick("Посмотрим, как ты ходишь, пока я перекраиваю землю.", "Let's see how you walk while I reshape the ground."),
 			"cps": 36.0,
 			"wait_input": true,
 		},
@@ -129,7 +129,7 @@ static func build_dungeon_drop_intro(arena_center_cell: Vector2i = Vector2i.ZERO
 		},
 		"say": {
 			"speaker": "LICH",
-			"text": "Стены не помогли?",
+			"text": CBLocale.pick("Стены не помогли?", "Walls didn't save you?"),
 			"cps": 36.0,
 			"wait_input": true,
 		},
@@ -148,7 +148,7 @@ static func build_dungeon_drop_intro(arena_center_cell: Vector2i = Vector2i.ZERO
 		},
 		"say": {
 			"speaker": "LICH",
-			"text": "Тогда я разорву саму землю. Добро пожаловать в мою темницу!",
+			"text": CBLocale.pick("Тогда я разорву саму землю. Добро пожаловать в мою темницу!", "Then I'll tear the very earth. Welcome to my dungeon!"),
 			"cps": 36.0,
 			"wait_input": true,
 		},
@@ -185,7 +185,7 @@ static func build_boss_intro(arena_center_cell: Vector2i = Vector2i.ZERO) -> Arr
 		},
 		"say": {
 			"speaker": "LICH",
-			"text": "Ну вот и ты… прямо у алтаря.",
+			"text": CBLocale.pick("Ну вот и ты… прямо у алтаря.", "So here you are… right at the altar."),
 			"cps": 36.0,
 			"wait_input": true,
 		},
@@ -208,7 +208,7 @@ static func build_boss_intro(arena_center_cell: Vector2i = Vector2i.ZERO) -> Arr
 		},
 		"say": {
 			"speaker": "LICH",
-			"text": "Здесь больше нет сделок. Покажи, чего стоит твой шаг!",
+			"text": CBLocale.pick("Здесь больше нет сделок. Покажи, чего стоит твой шаг!", "No more deals here. Show me what your step is worth!"),
 			"cps": 36.0,
 			"wait_input": true,
 		},

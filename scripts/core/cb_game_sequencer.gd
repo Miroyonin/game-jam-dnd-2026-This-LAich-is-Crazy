@@ -75,8 +75,13 @@ func open_main_menu() -> void:
 	state.recompute_bounds()
 
 
-func start_story_from_menu(p_seed: int = -1, skip_tutorial_if_completed: bool = true) -> void:
+func start_story_from_menu(
+	p_seed: int = -1,
+	skip_tutorial_if_completed: bool = true,
+	difficulty_id: String = "hard"
+) -> void:
 	CBBossChoreographer.reset_runtime()
+	pacing.apply_difficulty(difficulty_id)
 	var use_seed: int = p_seed
 	if use_seed < 0:
 		use_seed = randi() & 0x7fffffff
@@ -175,7 +180,8 @@ func sign_contract_at(card_index: int) -> CBContractDef:
 		var _adv_ev: Array[CBTypes.TurnEvent] = []
 		_advance_after_round_end(_adv_ev)
 	if state.stage == CBTypes.Stage.ON_GAME:
-		state.beacons_required = maxi(1, pacing.beacons_per_round + state.rules.beacons_per_round_delta)
+		var min_req: int = 0 if pacing.beacons_per_round <= 0 else 1
+		state.beacons_required = maxi(min_req, pacing.beacons_per_round + state.rules.beacons_per_round_delta)
 	return chosen
 
 
@@ -527,6 +533,7 @@ func to_save_dict() -> Dictionary:
 		"stage": int(state.stage),
 		"biome": int(state.biome),
 		"round_index": state.round_index,
+		"beacons_per_round": pacing.beacons_per_round,
 		"base_seed": base_seed,
 		"player_hp": state.player_hp,
 		"player_max_hp": state.player_max_hp,
@@ -574,6 +581,7 @@ func from_save_dict(d: Dictionary) -> bool:
 	state.selected_ending_id = ""
 
 	base_seed = int(d.get("base_seed", base_seed))
+	pacing.beacons_per_round = clampi(int(d.get("beacons_per_round", pacing.beacons_per_round)), 0, 2)
 	state.rng.seed = base_seed
 	state.biome = int(d.get("biome", int(state.biome)))
 	state.round_index = maxi(1, int(d.get("round_index", 1)))

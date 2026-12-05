@@ -11,27 +11,39 @@ const CATEGORY_VOW: String = "VOW"
 const GLOSSARY: Dictionary = {
 	"ff": {
 		"title": "Френдли-фаер",
+		"title_en": "Friendly Fire",
 		"body": "Враги бьют и отталкивают друг друга на 1 клетку своими атаками.",
+		"body_en": "Enemies hit and knock each other back by 1 tile with their attacks.",
 	},
 	"break": {
 		"title": "Срыв каста",
+		"title_en": "Cast Break",
 		"body": "Шаг на фиолетовый телеграф Лича (Свап, Руна, Призыв) отменяет его.",
+		"body_en": "Stepping on a purple Lich telegraph (Swap, Rune, Summon) cancels it.",
 	},
 	"beacon": {
 		"title": "Маяк",
+		"title_en": "Beacon",
 		"body": "Бирюзовая цель за краем арены. Собери все маяки, чтобы открыть Портал.",
+		"body_en": "A cyan objective beyond the arena edge. Claim all beacons to open the Portal.",
 	},
 	"gambit": {
 		"title": "Гамбит",
+		"title_en": "Gambit",
 		"body": "Сложный многоходовой или одновременный приём Лича.",
+		"body_en": "A complex multi-turn or simultaneous maneuver by the Lich.",
 	},
 	"close": {
 		"title": "Уворот",
+		"title_en": "Close Dodge",
 		"body": "Уход с линии удара врага или толчка бревна в последний момент.",
+		"body_en": "Sidestepping an enemy strike or log push at the last moment.",
 	},
 	"rugpull": {
 		"title": "Подсечка",
+		"title_en": "Rugpull",
 		"body": "Сдвиг пола и препятствий под неподвижными актёрами.",
+		"body_en": "Shifting the floor and obstacles beneath stationary actors.",
 	},
 }
 
@@ -49,7 +61,11 @@ static func create_vow() -> CBContractDef:
 		"Скреплено. Теперь ты мой, смертный.",
 		{},
 		0,
-		CATEGORY_VOW
+		CATEGORY_VOW,
+		"THE FIRST CONTRACT",
+		"The Lich pledges to grant your wish after all trials.",
+		"You pledge to cross the Forest, Castle, and Dungeon by his rules.",
+		"Sealed. Now you are mine, mortal."
 	)
 
 
@@ -113,7 +129,11 @@ static func _contract_from_dict(d: Dictionary) -> CBContractDef:
 		String(d.get("lich_sign_taunt", "")),
 		ops,
 		int(d.get("hp_sacrifice_cost", 0)),
-		String(d.get("category", ""))
+		String(d.get("category", "")),
+		String(d.get("title_en", "")),
+		String(d.get("benefit_bbcode_en", "")),
+		String(d.get("cost_bbcode_en", "")),
+		String(d.get("lich_sign_taunt_en", ""))
 	)
 
 

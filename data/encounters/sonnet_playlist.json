@@ -94,6 +94,7 @@
 			],
 			"narrative_intro": "BOSS_PHASE_1_START",
 			"fallback_intro_text": "Четыре печати. Посмотрим, чего ты стоишь без них.",
+			"fallback_intro_text_en": "Four seals. Let's see what you're worth without them.",
 			"stop_condition": {
 				"type": "AVATAR_STRUCK",
 				"target_count": 1
@@ -112,7 +113,8 @@
 					0,
 					-2
 				],
-				"taunt": "Тяжело дышать... Ударь, если дотянешься."
+				"taunt": "Тяжело дышать... Ударь, если дотянешься.",
+				"taunt_en": "Hard to breathe... Strike, if you can reach."
 			},
 			"adaptive": {
 				"enabled": true,
@@ -162,6 +164,7 @@
 			],
 			"narrative_intro": "BOSS_PHASE_2_START",
 			"fallback_intro_text": "Хватит простора. Шагай в ритме моих колонн!",
+			"fallback_intro_text_en": "Enough open space. Step to the rhythm of my pillars!",
 			"stop_condition": {
 				"type": "AVATAR_STRUCK",
 				"target_count": 1
@@ -180,7 +183,8 @@
 					0,
 					-1
 				],
-				"taunt": "Хватит бегать. Бей!"
+				"taunt": "Хватит бегать. Бей!",
+				"taunt_en": "Stop running. Strike!"
 			},
 			"adaptive": {
 				"enabled": false,
@@ -243,6 +247,7 @@
 			],
 			"narrative_intro": "BOSS_PHASE_3_START",
 			"fallback_intro_text": "Смотри на колонны. Разряд не оставит места на земле.",
+			"fallback_intro_text_en": "Watch the pillars. The discharge will leave nowhere to stand.",
 			"stop_condition": {
 				"type": "AVATAR_STRUCK",
 				"target_count": 1
@@ -261,7 +266,8 @@
 					0,
 					-2
 				],
-				"taunt": "Переждал грозу? Тогда подойди!"
+				"taunt": "Переждал грозу? Тогда подойди!",
+				"taunt_en": "Weathered the storm? Then step closer!"
 			},
 			"adaptive": {
 				"enabled": false,
@@ -324,6 +330,7 @@
 			],
 			"narrative_intro": "BOSS_PHASE_4_START",
 			"fallback_intro_text": "Последний обет ещё при мне! Попробуй собрать маяки в моём лабиринте!",
+			"fallback_intro_text_en": "The final vow is still with me! Try gathering the beacons in my labyrinth!",
 			"stop_condition": {
 				"type": "BEACONS_CLAIMED",
 				"target_count": 3
@@ -342,7 +349,8 @@
 					0,
 					2
 				],
-				"taunt": "Стой! Первый контракт — единственное, что нас связывает!"
+				"taunt": "Стой! Первый контракт — единственное, что нас связывает!",
+				"taunt_en": "Wait! The First Contract is all that binds us!"
 			},
 			"adaptive": {
 				"enabled": true,
@@ -394,6 +402,7 @@
 			],
 			"narrative_intro": "BOSS_PHASE_5_START",
 			"fallback_intro_text": "Никаких правил. Только ты, я и голая доска!",
+			"fallback_intro_text_en": "No more rules. Just you, me, and a bare board!",
 			"stop_condition": {
 				"type": "AVATAR_STRUCK",
 				"target_count": 1
@@ -412,7 +421,8 @@
 					0,
 					0
 				],
-				"taunt": "[shake]Заканчивай...[/shake]"
+				"taunt": "[shake]Заканчивай...[/shake]",
+				"taunt_en": "[shake]Finish it...[/shake]"
 			},
 			"adaptive": {
 				"enabled": false,

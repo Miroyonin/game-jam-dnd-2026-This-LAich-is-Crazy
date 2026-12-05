@@ -9,72 +9,84 @@ const CRUMBLE_PREVIOUS_SECTIONS: bool = true
 const TUTORIAL_OUTCOMES: Dictionary = {
 	"STAGE1_BUMP_SWAPPED": {
 		"text": "Мешает? Поправлю.",
+		"text_en": "In the way? I'll fix it.",
 		"emotion": "happy",
 		"voice_tone": CBTypes.VoiceTone.MOCKING,
 		"pose": "ACTION_GESTURE",
 	},
 	"STAGE1_SEAL_BROKEN": {
 		"text": "Сорвал мою печать?! Хитёр.",
+		"text_en": "Broke my seal?! Clever.",
 		"emotion": "curious",
 		"voice_tone": CBTypes.VoiceTone.ANNOYED,
 		"pose": "APPLAUSE_SHRUG",
 	},
 	"STAGE1_CAUTIOUS_SWAP": {
 		"text": "Осторожничаешь? Путь открыт.",
+		"text_en": "Playing it safe? The path is open.",
 		"emotion": "idle",
 		"voice_tone": CBTypes.VoiceTone.MOCKING,
 		"pose": "NONE",
 	},
 	"STAGE2_PUSH_TELEGRAPH": {
 		"text": "Берегись линии!",
+		"text_en": "Watch the line!",
 		"emotion": "happy",
 		"voice_tone": CBTypes.VoiceTone.DRAMATIC,
 		"pose": "NONE",
 	},
 	"STAGE2_DODGED_CLEAN": {
 		"text": "Шустрый. Проверим на деле.",
+		"text_en": "Quick. Let's put it to the test.",
 		"emotion": "happy",
 		"voice_tone": CBTypes.VoiceTone.MOCKING,
 		"pose": "APPLAUSE_SHRUG",
 	},
 	"STAGE2_HIT_BY_LOG": {
 		"text": "Прямо лбом? В сторону шагай.",
+		"text_en": "Headfirst? Step to the side.",
 		"emotion": "happy",
 		"voice_tone": CBTypes.VoiceTone.MOCKING,
 		"pose": "NONE",
 	},
 	"STAGE3_SUMMON_TELEGRAPH": {
 		"text": "А теперь проверь кулаки.",
+		"text_en": "Now test your fists.",
 		"emotion": "idle",
 		"voice_tone": CBTypes.VoiceTone.DRAMATIC,
 		"pose": "NONE",
 	},
 	"STAGE3_DODGED_ENEMY": {
 		"text": "Чистый шаг. Добивай.",
+		"text_en": "Clean step. Finish it.",
 		"emotion": "happy",
 		"voice_tone": CBTypes.VoiceTone.MOCKING,
 		"pose": "NONE",
 	},
 	"STAGE3_PLAYER_HIT": {
 		"text": "Бьёт в красное. Не зевай.",
+		"text_en": "It strikes the red tile. Stay sharp.",
 		"emotion": "idle",
 		"voice_tone": CBTypes.VoiceTone.MOCKING,
 		"pose": "NONE",
 	},
 	"STAGE3_ENEMY_KILLED": {
 		"text": "Годится. Шагай в Лес.",
+		"text_en": "Good enough. Step into the Forest.",
 		"emotion": "happy",
 		"voice_tone": CBTypes.VoiceTone.DRAMATIC,
 		"pose": "SWEEP_CLEAN",
 	},
 	"STAGE3_SUMMON_BROKEN": {
 		"text": "Даже призвать не дал? Ладно, иди.",
+		"text_en": "Didn't even let me summon? Fine, go.",
 		"emotion": "curious",
 		"voice_tone": CBTypes.VoiceTone.ANNOYED,
 		"pose": "APPLAUSE_SHRUG",
 	},
 	"TUTORIAL_RETRY": {
 		"text": "Не торопись. Ещё раз.",
+		"text_en": "Take your time. Again.",
 		"emotion": "curious",
 		"voice_tone": CBTypes.VoiceTone.MOCKING,
 		"pose": "NONE",
@@ -257,9 +269,9 @@ func evaluate_lich(state: CBWorldState) -> CBTypes.PendingLichMove:
 
 func get_taunt_for_telegraph(state: CBWorldState, move: CBTypes.PendingLichMove) -> String:
 	if move.move == CBTypes.LichMove.PUSH_TREE and state.tutorial_etude == 2:
-		return String(TUTORIAL_OUTCOMES["STAGE2_PUSH_TELEGRAPH"]["text"])
+		return _outcome_text("STAGE2_PUSH_TELEGRAPH")
 	if move.move == CBTypes.LichMove.SUMMON_RARE_ENEMY and state.tutorial_etude == 3:
-		return String(TUTORIAL_OUTCOMES["STAGE3_SUMMON_TELEGRAPH"]["text"])
+		return _outcome_text("STAGE3_SUMMON_TELEGRAPH")
 	return ""
 
 
@@ -458,7 +470,6 @@ func _open_portal(
 	_emit_tiles_grown(events, portal_pos, grown_cells)
 
 	var extra: Dictionary = _outcome_extra(outcome)
-	var data: Dictionary = TUTORIAL_OUTCOMES.get(outcome, {})
 	events.append(CBTypes.TurnEvent.new(
 		CBTypes.EventType.PORTAL_OPENED,
 		portal_pos,
@@ -466,7 +477,7 @@ func _open_portal(
 		Vector2i.ZERO,
 		-1,
 		CBTypes.CauseId.CAUSE_TUTORIAL,
-		String(data.get("text", "")),
+		_outcome_text(outcome),
 		extra
 	))
 
@@ -527,7 +538,6 @@ func _emit_outcome(
 	pos: Vector2i
 ) -> void:
 	var extra: Dictionary = _outcome_extra(outcome)
-	var data: Dictionary = TUTORIAL_OUTCOMES.get(outcome, {})
 	events.append(CBTypes.TurnEvent.new(
 		CBTypes.EventType.LICH_TAUNT,
 		pos,
@@ -535,9 +545,18 @@ func _emit_outcome(
 		Vector2i.ZERO,
 		-1,
 		CBTypes.CauseId.CAUSE_TUTORIAL,
-		String(data.get("text", "")),
+		_outcome_text(outcome),
 		extra
 	))
+
+
+static func _outcome_text(outcome: String) -> String:
+	var data: Dictionary = TUTORIAL_OUTCOMES.get(outcome, {})
+	if CBLocale.is_en():
+		var en_txt: String = String(data.get("text_en", ""))
+		if not en_txt.is_empty():
+			return en_txt
+	return String(data.get("text", ""))
 
 
 func _outcome_extra(outcome: String) -> Dictionary:

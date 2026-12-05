@@ -220,7 +220,7 @@ func step_turn(state: CBWorldState, dir: Vector2i, pacing: CBPacingProfile) -> D
 					CBTypes.CauseId.CAUSE_BOSS_PHASE,
 					"",
 					{
-						"title": torn.title if torn != null else "Контракт",
+						"title": torn.get_localized_title() if torn != null else CBLocale.pick("Контракт", "Contract"),
 						"contract_class": int(torn.contract_class) if torn != null else int(CBTypes.ContractClass.VOW),
 					}
 				))

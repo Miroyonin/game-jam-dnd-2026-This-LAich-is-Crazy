@@ -59,7 +59,7 @@ static func enter_boss_sanctum(
 		Vector2i.ZERO,
 		-1,
 		CBTypes.CauseId.CAUSE_BOSS_PHASE,
-		"Все твои контракты теперь у меня. Начнём Сонет."
+		CBLocale.pick("Все твои контракты теперь у меня. Начнём Сонет.", "All your contracts are mine now. Let the Sonnet begin.")
 	))
 	return evs
 
@@ -145,7 +145,9 @@ static func setup_phase(state: CBWorldState, phase: int) -> Array[CBTypes.TurnEv
 	}
 	_start_first_pattern(state, phase_def)
 
-	var taunt: String = String(phase_def.get("fallback_intro_text", ""))
+	var taunt: String = String(phase_def.get("fallback_intro_text_en", "")) if CBLocale.is_en() else ""
+	if taunt.is_empty():
+		taunt = String(phase_def.get("fallback_intro_text", ""))
 	var intro: String = String(phase_def.get("narrative_intro", ""))
 	events.append(CBTypes.TurnEvent.new(
 		CBTypes.EventType.BOSS_ARENA_MORPHED,
@@ -183,7 +185,7 @@ static func respawn_at_checkpoint(state: CBWorldState) -> Array[CBTypes.TurnEven
 		Vector2i.ZERO,
 		-1,
 		CBTypes.CauseId.CAUSE_BOSS_PHASE,
-		"Смерть — не выход из контракта. Повторим."
+		CBLocale.pick("Смерть — не выход из контракта. Повторим.", "Death is no escape from the contract. Again.")
 	))
 	return evs
 
@@ -206,7 +208,8 @@ static func on_avatar_struck(state: CBWorldState, events: Array[CBTypes.TurnEven
 				CBTypes.CauseId.CAUSE_BOSS_PHASE,
 				_tear_taunt(current),
 				{
-					"title": torn.title if torn != null else "Контракт",
+					"title": torn.get_localized_title() if torn != null else CBLocale.pick("Контракт", "Contract"),
+					"body_bbcode": torn.get_localized_summary_bbcode() if torn != null else "",
 					"contract_class": int(torn.contract_class) if torn != null else int(CBTypes.ContractClass.VOW),
 					"remaining": state.rules.signed_contracts.size(),
 				}
@@ -231,7 +234,7 @@ static func on_avatar_struck(state: CBWorldState, events: Array[CBTypes.TurnEven
 		Vector2i.ZERO,
 		-1,
 		CBTypes.CauseId.CAUSE_BOSS_PHASE,
-		"Довольно... Ты дописал последнюю строку."
+		CBLocale.pick("Довольно... Ты дописал последнюю строку.", "Enough... You have written the final line.")
 	))
 	return "BOSS_VICTORY"
 
@@ -254,7 +257,8 @@ static func on_stunned_boss_struck(
 			CBTypes.CauseId.CAUSE_BOSS_PHASE,
 			"",
 			{
-				"title": top_c.title,
+				"title": top_c.get_localized_title(),
+				"body_bbcode": top_c.get_localized_summary_bbcode(),
 				"contract_class": int(top_c.contract_class),
 				"remaining": state.rules.signed_contracts.size() - 1,
 			}
@@ -269,7 +273,7 @@ static func on_stunned_boss_struck(
 		dir,
 		-1,
 		CBTypes.CauseId.CAUSE_BOSS_PHASE,
-		"Довольно... Ты дописал последнюю строку."
+		CBLocale.pick("Довольно... Ты дописал последнюю строку.", "Enough... You have written the final line.")
 	))
 	return "BOSS_VICTORY"
 
@@ -290,7 +294,8 @@ static func complete_contract_tear_and_advance(state: CBWorldState) -> Array[CBT
 		CBTypes.CauseId.CAUSE_BOSS_PHASE,
 		_tear_taunt(current_phase),
 		{
-			"title": torn.title if torn != null else "Контракт",
+			"title": torn.get_localized_title() if torn != null else CBLocale.pick("Контракт", "Contract"),
+			"body_bbcode": torn.get_localized_summary_bbcode() if torn != null else "",
 			"contract_class": int(torn.contract_class) if torn != null else int(CBTypes.ContractClass.VOW),
 			"remaining": state.rules.signed_contracts.size(),
 		}
@@ -694,7 +699,7 @@ static func _spawn_avatar(
 		Vector2i.ZERO,
 		summoned.id,
 		CBTypes.CauseId.CAUSE_BOSS_PHASE,
-		String(avatar.get("taunt", ""))
+		String(avatar.get("taunt_en", avatar.get("taunt", ""))) if CBLocale.is_en() else String(avatar.get("taunt", ""))
 	))
 
 
@@ -795,24 +800,24 @@ static func _nearest_free_actor_cell(state: CBWorldState, origin: Vector2i) -> V
 static func _phase_start_taunt(phase: int) -> String:
 	match phase:
 		1:
-			return "Четыре печати. Посмотрим, чего ты стоишь без них."
+			return CBLocale.pick("Четыре печати. Посмотрим, чего ты стоишь без них.", "Four seals. Let's see what you're worth without them.")
 		2:
-			return "Хватит простора. Шагай по узкой грани!"
+			return CBLocale.pick("Хватит простора. Шагай по узкой грани!", "Enough open space. Walk the narrow edge!")
 		3:
-			return "Четыре острова. Собери резонанс, если сможешь."
+			return CBLocale.pick("Четыре острова. Собери резонанс, если сможешь.", "Four islands. Gather the resonance, if you can.")
 		4:
-			return "Остался лишь первый обет. Держись!"
+			return CBLocale.pick("Остался лишь первый обет. Держись!", "Only the first vow remains. Hold on!")
 		_:
-			return "[shake]Силы... иссякают...[/shake]"
+			return CBLocale.pick("[shake]Силы... иссякают...[/shake]", "[shake]My strength... is fading...[/shake]")
 
 
 static func _tear_taunt(phase: int) -> String:
 	match phase:
 		1:
-			return "Тьма Темницы разорвана!"
+			return CBLocale.pick("Тьма Темницы разорвана!", "The Dungeon's darkness is torn!")
 		2:
-			return "Стены Замка не спасли печать!"
+			return CBLocale.pick("Стены Замка не спасли печать!", "The Castle walls couldn't save the seal!")
 		3:
-			return "Нет! Даже Лес отступает!"
+			return CBLocale.pick("Нет! Даже Лес отступает!", "No! Even the Forest retreats!")
 		_:
-			return "Первый обет... разорван..."
+			return CBLocale.pick("Первый обет... разорван...", "The first vow... is torn...")

@@ -3,6 +3,7 @@
     {
       "id": "sieve_floor",
       "title": "РЕШЕТО",
+      "title_en": "SIEVE FLOOR",
       "contract_class": "TECTONIC",
       "tier": 1,
       "min_biome": "FOREST",
@@ -10,8 +11,11 @@
       "hp_sacrifice_cost": 0,
       "category": "LANDSCAPE",
       "benefit_bbcode": "",
+      "benefit_bbcode_en": "",
       "cost_bbcode": "Арена изрешечена провалами: часть пола обрушена с самого начала.",
+      "cost_bbcode_en": "The arena is riddled with pits: part of the floor is collapsed from the start.",
       "lich_sign_taunt": "Пол ненадёжен. Как и ты.",
+      "lich_sign_taunt_en": "The floor is unreliable. Just like you.",
       "ops": {
         "pre_holes_ratio": 0.12
       }
@@ -19,6 +23,7 @@
     {
       "id": "tight_pen",
       "title": "ТЕСНЫЙ ЗАГОН",
+      "title_en": "TIGHT PEN",
       "contract_class": "TECTONIC",
       "tier": 1,
       "min_biome": "FOREST",
@@ -26,8 +31,11 @@
       "hp_sacrifice_cost": 1,
       "category": "LANDSCAPE",
       "benefit_bbcode": "Маяки появляются вдвое ближе.",
+      "benefit_bbcode_en": "Beacons spawn twice as close.",
       "cost_bbcode": "Арена на один слой уже, и бездна подступает вплотную.",
+      "cost_bbcode_en": "The arena is one layer narrower, and the abyss closes in.",
       "lich_sign_taunt": "Короче путь — меньше места для ошибки.",
+      "lich_sign_taunt_en": "A shorter path leaves less room for error.",
       "ops": {
         "window_radius_delta": -1,
         "beacon_distance_mult": 0.5
@@ -36,6 +44,7 @@
     {
       "id": "thorn_garden",
       "title": "КОЛЮЧИЙ САД",
+      "title_en": "THORN GARDEN",
       "contract_class": "TECTONIC",
       "tier": 1,
       "min_biome": "FOREST",
@@ -43,8 +52,11 @@
       "hp_sacrifice_cost": 0,
       "category": "LANDSCAPE",
       "benefit_bbcode": "",
+      "benefit_bbcode_en": "",
       "cost_bbcode": "На арене с самого начала стоят шипы. Наступишь — потеряешь здоровье.",
+      "cost_bbcode_en": "Spikes are placed across the arena from the start. Step on one and lose health.",
       "lich_sign_taunt": "Смотри под ноги, смертный.",
+      "lich_sign_taunt_en": "Watch your step, mortal.",
       "ops": {
         "spawn_traps_on_gen": true
       }
@@ -52,6 +64,7 @@
     {
       "id": "windfall",
       "title": "БУРЕЛОМ",
+      "title_en": "WINDFALL",
       "contract_class": "TECTONIC",
       "tier": 1,
       "min_biome": "FOREST",
@@ -59,8 +72,11 @@
       "hp_sacrifice_cost": 0,
       "category": "LANDSCAPE",
       "benefit_bbcode": "Арена на один слой шире во все стороны.",
+      "benefit_bbcode_en": "The arena is one layer wider in every direction.",
       "cost_bbcode": "Деревьев и завалов на арене заметно больше.",
+      "cost_bbcode_en": "Significantly more trees and obstacles clutter the arena.",
       "lich_sign_taunt": "Больше пространства — больше преград.",
+      "lich_sign_taunt_en": "More space means more obstacles.",
       "ops": {
         "window_radius_delta": 1,
         "obstacle_density_bonus": 0.12
@@ -69,6 +85,7 @@
     {
       "id": "crumbling_trail",
       "title": "ОСЫПАЮЩИЙСЯ СЛЕД",
+      "title_en": "CRUMBLING TRAIL",
       "contract_class": "TECTONIC",
       "tier": 1,
       "min_biome": "FOREST",
@@ -76,8 +93,11 @@
       "hp_sacrifice_cost": 0,
       "category": "LANDSCAPE",
       "benefit_bbcode": "",
+      "benefit_bbcode_en": "",
       "cost_bbcode": "Каждая третья клетка, которую ты покидаешь, обрушивается в бездну.",
+      "cost_bbcode_en": "Every third tile you leave collapses into the abyss.",
       "lich_sign_taunt": "Оглянись — и увидишь пустоту.",
+      "lich_sign_taunt_en": "Look back, and you will see only the void.",
       "ops": {
         "crumble_trail_interval": 3
       }
@@ -85,6 +105,7 @@
     {
       "id": "living_rift",
       "title": "ЖИВАЯ ТРЕЩИНА",
+      "title_en": "LIVING RIFT",
       "contract_class": "TECTONIC",
       "tier": 1,
       "min_biome": "FOREST",
@@ -92,8 +113,11 @@
       "hp_sacrifice_cost": 0,
       "category": "LANDSCAPE",
       "benefit_bbcode": "",
+      "benefit_bbcode_en": "",
       "cost_bbcode": "Каждые 4 хода край арены сам обрушивается в бездну.",
+      "cost_bbcode_en": "Every 4 turns, the edge of the arena collapses into the abyss.",
       "lich_sign_taunt": "Арена дышит. И голодна.",
+      "lich_sign_taunt_en": "The arena breathes. And it is hungry.",
       "ops": {
         "ambient_decay_interval": 4
       }
@@ -101,6 +125,7 @@
     {
       "id": "fragile_being",
       "title": "ХРУПКОЕ БЫТИЁ",
+      "title_en": "FRAGILE BEING",
       "contract_class": "TECTONIC",
       "tier": 1,
       "min_biome": "FOREST",
@@ -108,8 +133,11 @@
       "hp_sacrifice_cost": 2,
       "category": "LANDSCAPE",
       "benefit_bbcode": "Любое дерево рассыпается, если ты шагаешь в него.",
+      "benefit_bbcode_en": "Any tree shatters when you step into it.",
       "cost_bbcode": "Каждый разрушенный завал усиливает внимание Лича.",
+      "cost_bbcode_en": "Each destroyed obstacle increases the Lich's attention.",
       "lich_sign_taunt": "Ломай всё. Я всё вижу.",
+      "lich_sign_taunt_en": "Break everything. I see it all.",
       "ops": {
         "player_breaks_obstacles": true,
         "break_obstacle_attention": 35.0
@@ -118,6 +146,7 @@
     {
       "id": "thick_bone",
       "title": "КРЕПКАЯ КОСТЬ",
+      "title_en": "THICK BONE",
       "contract_class": "PREDATION",
       "tier": 1,
       "min_biome": "FOREST",
@@ -125,8 +154,11 @@
       "hp_sacrifice_cost": 0,
       "category": "COMBAT",
       "benefit_bbcode": "",
+      "benefit_bbcode_en": "",
       "cost_bbcode": "У всех врагов +1 здоровье.",
+      "cost_bbcode_en": "All enemies gain +1 health.",
       "lich_sign_taunt": "Бей крепче. Или не бей вовсе.",
+      "lich_sign_taunt_en": "Strike harder. Or don't strike at all.",
       "ops": {
         "enemy_hp_bonus": 1
       }
@@ -134,6 +166,7 @@
     {
       "id": "blood_harvest",
       "title": "ЖАТВА КРОВИ",
+      "title_en": "BLOOD HARVEST",
       "contract_class": "PREDATION",
       "tier": 1,
       "min_biome": "FOREST",
@@ -141,8 +174,11 @@
       "hp_sacrifice_cost": 2,
       "category": "COMBAT",
       "benefit_bbcode": "Убийство врага восстанавливает +1 здоровья.",
+      "benefit_bbcode_en": "Killing an enemy restores +1 health.",
       "cost_bbcode": "Лич призывает врагов заметно чаще.",
+      "cost_bbcode_en": "The Lich summons enemies much more frequently.",
       "lich_sign_taunt": "Кровь за кровь. Только её будет больше.",
+      "lich_sign_taunt_en": "Blood for blood. There will only be more of it.",
       "ops": {
         "heal_on_kill": 1,
         "mind_summon_bias": 0.45
@@ -151,6 +187,7 @@
     {
       "id": "heavy_hand",
       "title": "ТЯЖЁЛАЯ РУКА",
+      "title_en": "HEAVY HAND",
       "contract_class": "PREDATION",
       "tier": 1,
       "min_biome": "FOREST",
@@ -158,8 +195,11 @@
       "hp_sacrifice_cost": 2,
       "category": "COMBAT",
       "benefit_bbcode": "Ты наносишь 2 урона вместо 1.",
+      "benefit_bbcode_en": "You deal 2 damage instead of 1.",
       "cost_bbcode": "Враги выходят с двух сторон сразу.",
+      "cost_bbcode_en": "Enemies emerge from two sides at once.",
       "lich_sign_taunt": "Сила есть. А вот тишины не будет.",
+      "lich_sign_taunt_en": "You have strength. Yet there will be no peace.",
       "ops": {
         "player_damage_bonus": 1,
         "double_spawn_split": true
@@ -168,6 +208,7 @@
     {
       "id": "ramming_step",
       "title": "ТАРАННЫЙ ШАГ",
+      "title_en": "RAMMING STEP",
       "contract_class": "PREDATION",
       "tier": 1,
       "min_biome": "FOREST",
@@ -175,8 +216,11 @@
       "hp_sacrifice_cost": 1,
       "category": "COMBAT",
       "benefit_bbcode": "Твои удары отбрасывают врага на одну клетку.",
+      "benefit_bbcode_en": "Your strikes knock enemies back by one tile.",
       "cost_bbcode": "У всех врагов +1 здоровье.",
+      "cost_bbcode_en": "All enemies gain +1 health.",
       "lich_sign_taunt": "Толкай их. Пусть падают.",
+      "lich_sign_taunt_en": "Push them. Let them fall.",
       "ops": {
         "player_attack_knockback": 1,
         "enemy_hp_bonus": 1
@@ -185,6 +229,7 @@
     {
       "id": "long_claws",
       "title": "ДЛИННЫЕ КОГТИ",
+      "title_en": "LONG CLAWS",
       "contract_class": "PREDATION",
       "tier": 1,
       "min_biome": "FOREST",
@@ -192,8 +237,11 @@
       "hp_sacrifice_cost": 1,
       "category": "COMBAT",
       "benefit_bbcode": "Враги убивают друг друга с одного удара.",
+      "benefit_bbcode_en": "Enemies kill each other in a single hit.",
       "cost_bbcode": "Враги бьют на одну клетку дальше.",
+      "cost_bbcode_en": "Enemies strike one tile farther.",
       "lich_sign_taunt": "Пусть рвут друг друга. И тебя.",
+      "lich_sign_taunt_en": "Let them tear each other apart. And you too.",
       "ops": {
         "friendly_fire_lethal": true,
         "enemy_reach_bonus": 1
@@ -202,6 +250,7 @@
     {
       "id": "master_hand",
       "title": "РУКА ХОЗЯИНА",
+      "title_en": "MASTER'S HAND",
       "contract_class": "SABOTAGE",
       "tier": 1,
       "min_biome": "FOREST",
@@ -209,8 +258,11 @@
       "hp_sacrifice_cost": 0,
       "category": "LICH_GLITCH",
       "benefit_bbcode": "",
+      "benefit_bbcode_en": "",
       "cost_bbcode": "Время от времени Лич поднимает тебя и переставляет на другую клетку после 1 хода подготовки.",
+      "cost_bbcode_en": "From time to time, the Lich lifts you and relocates you to another tile after 1 turn of windup.",
       "lich_sign_taunt": "Не ты выбираешь, где стоять.",
+      "lich_sign_taunt_en": "You do not choose where you stand.",
       "ops": {
         "lich_can_relocate_player": true
       }
@@ -218,6 +270,7 @@
     {
       "id": "glitch_bad_sectors",
       "title": "[СБОЙ: БИТЫЕ СЕКТОРА]",
+      "title_en": "[GLITCH: BAD SECTORS]",
       "contract_class": "SABOTAGE",
       "tier": 1,
       "min_biome": "FOREST",
@@ -225,8 +278,11 @@
       "hp_sacrifice_cost": 1,
       "category": "LICH_GLITCH",
       "benefit_bbcode": "Враги иногда замирают и теряют замах.",
+      "benefit_bbcode_en": "Enemies sometimes freeze and lose their swing.",
       "cost_bbcode": "[СБОЙ_СЕКТОРОВ] Другие глитч-контракты будут попадаться чаще.",
+      "cost_bbcode_en": "[BAD_SECTORS] Other glitch contracts will appear more often.",
       "lich_sign_taunt": "Ошибка. Но не моя.",
+      "lich_sign_taunt_en": "An error. Yet not mine.",
       "ops": {
         "glitch_freeze_enemies": true,
         "glitch_affinity": 1
@@ -235,6 +291,7 @@
     {
       "id": "glitch_phantom",
       "title": "[СБОЙ: ФАНТОМ]",
+      "title_en": "[GLITCH: PHANTOM]",
       "contract_class": "SABOTAGE",
       "tier": 1,
       "min_biome": "FOREST",
@@ -242,8 +299,11 @@
       "hp_sacrifice_cost": 1,
       "category": "LICH_GLITCH",
       "benefit_bbcode": "Удар по фантому убирает его с поля.",
+      "benefit_bbcode_en": "Hitting a phantom removes it from the board.",
       "cost_bbcode": "[ДУБЛИКАТ_ОБЪЕКТА] Но сначала перебрасывает тебя в случайную безопасную клетку.",
+      "cost_bbcode_en": "[OBJECT_DUPLICATE] Yet first it warps you to a random safe tile.",
       "lich_sign_taunt": "[ДУБЛИКАТ_ОБЪЕКТА]. Ты тоже был копией?",
+      "lich_sign_taunt_en": "[OBJECT_DUPLICATE]. Were you a copy too?",
       "ops": {
         "glitch_phantom_spawns": true,
         "glitch_affinity": 1
@@ -252,6 +312,7 @@
     {
       "id": "glitch_swap",
       "title": "[СБОЙ: ПОДМЕНА]",
+      "title_en": "[GLITCH: SWAP]",
       "contract_class": "SABOTAGE",
       "tier": 1,
       "min_biome": "FOREST",
@@ -259,8 +320,11 @@
       "hp_sacrifice_cost": 1,
       "category": "LICH_GLITCH",
       "benefit_bbcode": "Маяки появляются вдвое ближе.",
+      "benefit_bbcode_en": "Beacons spawn twice as close.",
       "cost_bbcode": "[ПОДМЕНА] Деревья и пол внезапно меняются местами прямо посреди боя.",
+      "cost_bbcode_en": "[SWAP] Trees and floor tiles suddenly swap places mid-fight.",
       "lich_sign_taunt": "Всё не на своих местах. Как и ты.",
+      "lich_sign_taunt_en": "Nothing is in its place. Just like you.",
       "ops": {
         "beacon_distance_mult": 0.5,
         "glitch_random_swaps": true,
@@ -270,6 +334,7 @@
     {
       "id": "glitch_cascade",
       "title": "[СБОЙ: КАСКАД]",
+      "title_en": "[GLITCH: CASCADE]",
       "contract_class": "SABOTAGE",
       "tier": 1,
       "min_biome": "FOREST",
@@ -277,8 +342,11 @@
       "hp_sacrifice_cost": 2,
       "category": "LICH_GLITCH",
       "benefit_bbcode": "Срыв магии Лича восстанавливает +1 здоровья.",
+      "benefit_bbcode_en": "Breaking the Lich's cast restores +1 health.",
       "cost_bbcode": "[КРИТИЧЕСКИЙ_СБОЙ] После срыва Лич впадает в ярость, а глитч-карты выпадают чаще.",
+      "cost_bbcode_en": "[CRITICAL_FAULT] After a break, the Lich flies into a rage and glitch cards appear more often.",
       "lich_sign_taunt": "[КРИТИЧЕСКИЙ_СБОЙ]. Наслаждайся.",
+      "lich_sign_taunt_en": "[CRITICAL_FAULT]. Enjoy.",
       "ops": {
         "heal_on_cast_break": 1,
         "glitch_double_burst": true,
@@ -288,6 +356,7 @@
     {
       "id": "lightning_rod",
       "title": "ГРОМООТВОД",
+      "title_en": "LIGHTNING ROD",
       "contract_class": "SABOTAGE",
       "tier": 1,
       "min_biome": "FOREST",
@@ -295,8 +364,11 @@
       "hp_sacrifice_cost": 1,
       "category": "LICH_GLITCH",
       "benefit_bbcode": "Молния сжигает тварей вдвое сильнее (2 урона).",
+      "benefit_bbcode_en": "Lightning burns creatures twice as hard (2 damage).",
       "cost_bbcode": "Разряд живёт дольше и не угасает в пустоте за краем арены.",
+      "cost_bbcode_en": "The bolt lasts longer and does not fade in the void beyond the arena edge.",
       "lich_sign_taunt": "Держи разряд ближе. Пусть жалит.",
+      "lich_sign_taunt_en": "Keep the bolt close. Let it sting.",
       "ops": {
         "ricochet_enemy_damage_bonus": 1,
         "ricochet_ttl_delta": 4,
@@ -306,6 +378,7 @@
     {
       "id": "grounding",
       "title": "ЗАЗЕМЛЕНИЕ",
+      "title_en": "GROUNDING",
       "contract_class": "PREDATION",
       "tier": 1,
       "min_biome": "FOREST",
@@ -313,8 +386,11 @@
       "hp_sacrifice_cost": 2,
       "category": "COMBAT",
       "benefit_bbcode": "Молния больше не ранит тебя — при касании она отскакивает дальше.",
+      "benefit_bbcode_en": "Lightning no longer harms you — on contact it bounces away.",
       "cost_bbcode": "Разряды угасают вдвое быстрее.",
+      "cost_bbcode_en": "Bolts fade twice as fast.",
       "lich_sign_taunt": "Беги по проводам, смертный.",
+      "lich_sign_taunt_en": "Run along the wires, mortal.",
       "ops": {
         "ricochet_grounded_player": true,
         "ricochet_ttl_delta": -3
@@ -323,6 +399,7 @@
     {
       "id": "bone_cradle",
       "title": "КОЛЫБЕЛЬ КОСТЕЙ",
+      "title_en": "BONE CRADLE",
       "contract_class": "TECTONIC",
       "tier": 1,
       "min_biome": "FOREST",
@@ -330,8 +407,11 @@
       "hp_sacrifice_cost": 0,
       "category": "LANDSCAPE",
       "benefit_bbcode": "",
+      "benefit_bbcode_en": "",
       "cost_bbcode": "Коконы иногда прорастают прямо из нового камня подземелья. Не успеешь растоптать — вылупится крепкая тварь.",
+      "cost_bbcode_en": "Cocoons sometimes sprout from newly grown dungeon stone. Fail to stomp them and a sturdy creature hatches.",
       "lich_sign_taunt": "Камень помнит, как рождаются кости.",
+      "lich_sign_taunt_en": "Stone remembers how bones are born.",
       "ops": {
         "incubator_gen_chance": 0.035
       }
@@ -339,6 +419,7 @@
     {
       "id": "shrapnel_clutch",
       "title": "РАЗРЫВНАЯ КЛАДКА",
+      "title_en": "SHRAPNEL CLUTCH",
       "contract_class": "PREDATION",
       "tier": 1,
       "min_biome": "CASTLE",
@@ -346,8 +427,11 @@
       "hp_sacrifice_cost": 1,
       "category": "COMBAT",
       "benefit_bbcode": "Раздавленный кокон разлетается осколками — ранит (1 урон) и отбрасывает всех тварей вокруг.",
+      "benefit_bbcode_en": "A crushed cocoon bursts into shrapnel — dealing 1 damage and knocking back all nearby creatures.",
       "cost_bbcode": "Созревший кокон выпускает сразу двух тварей.",
+      "cost_bbcode_en": "A matured cocoon hatches two creatures at once.",
       "lich_sign_taunt": "Ломай скорлупу. Осколки найдут всех.",
+      "lich_sign_taunt_en": "Crack the shell. The shards will find everyone.",
       "ops": {
         "incubator_crush_blast": true,
         "incubator_hatch_double": true

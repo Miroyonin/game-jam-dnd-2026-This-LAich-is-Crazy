@@ -14,7 +14,7 @@ static func for_biome(p_biome: CBTypes.Biome) -> CBBiomeProfile:
 	profile.biome = p_biome
 	match p_biome:
 		CBTypes.Biome.FOREST:
-			profile.display_name = "ЛЕС"
+			profile.display_name = CBLocale.pick("ЛЕС", "FOREST")
 			profile.implemented = true
 			profile.unlocked_moves = [
 				CBTypes.LichMove.SWAP_BLOCKS,
@@ -22,7 +22,7 @@ static func for_biome(p_biome: CBTypes.Biome) -> CBBiomeProfile:
 				CBTypes.LichMove.SUMMON_RARE_ENEMY,
 			]
 		CBTypes.Biome.CASTLE:
-			profile.display_name = "ЗАМОК"
+			profile.display_name = CBLocale.pick("ЗАМОК", "CASTLE")
 			profile.implemented = true
 			profile.unlocked_moves = [
 				CBTypes.LichMove.SWAP_BLOCKS,
@@ -32,7 +32,7 @@ static func for_biome(p_biome: CBTypes.Biome) -> CBBiomeProfile:
 				CBTypes.LichMove.PLACE_TRAP,
 			]
 		CBTypes.Biome.DUNGEON:
-			profile.display_name = "ТЕМНИЦА"
+			profile.display_name = CBLocale.pick("ТЕМНИЦА", "DUNGEON")
 			profile.implemented = true
 			profile.unlocked_moves = [
 				CBTypes.LichMove.SWAP_BLOCKS,
@@ -44,7 +44,7 @@ static func for_biome(p_biome: CBTypes.Biome) -> CBBiomeProfile:
 				CBTypes.LichMove.COMPRESS_ARENA,
 			]
 		CBTypes.Biome.BOSS_SANCTUM:
-			profile.display_name = "ЧЕРТОГ ЛИЧА"
+			profile.display_name = CBLocale.pick("ЧЕРТОГ ЛИЧА", "LICH SANCTUM")
 			profile.implemented = true
 			profile.unlocked_moves = []
 	return profile

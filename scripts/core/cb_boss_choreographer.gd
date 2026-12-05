@@ -291,24 +291,24 @@ static func _checker_cells(state: CBWorldState, parity: int) -> Array[Vector2i]:
 static func _phase_start_taunt(phase: int) -> String:
 	match phase:
 		1:
-			return "Р§РµС‚С‹СЂРµ РїРµС‡Р°С‚Рё. РџРѕСЃРјРѕС‚СЂРёРј, С‡РµРіРѕ С‚С‹ СЃС‚РѕРёС€СЊ Р±РµР· РЅРёС…."
+			return CBLocale.pick("Четыре печати. Посмотрим, чего ты стоишь без них.", "Four seals. Let's see what you're worth without them.")
 		2:
-			return "РҐРІР°С‚РёС‚ РїСЂРѕСЃС‚РѕСЂР°. РЁР°РіР°Р№ РїРѕ СѓР·РєРѕР№ РіСЂР°РЅРё!"
+			return CBLocale.pick("Хватит простора. Шагай по узкой грани!", "Enough open space. Walk the narrow edge!")
 		3:
-			return "Р§РµС‚С‹СЂРµ РѕСЃС‚СЂРѕРІР°. РЎРѕР±РµСЂРё СЂРµР·РѕРЅР°РЅСЃ, РµСЃР»Рё СЃРјРѕР¶РµС€СЊ."
+			return CBLocale.pick("Четыре острова. Собери резонанс, если сможешь.", "Four islands. Gather the resonance, if you can.")
 		4:
-			return "РћСЃС‚Р°Р»СЃСЏ Р»РёС€СЊ РїРµСЂРІС‹Р№ РѕР±РµС‚. Р”РµСЂР¶РёСЃСЊ!"
+			return CBLocale.pick("Остался лишь первый обет. Держись!", "Only the first vow remains. Hold on!")
 		_:
-			return "[shake]РЎРёР»С‹... РёСЃСЃСЏРєР°СЋС‚...[/shake]"
+			return CBLocale.pick("[shake]Силы... иссякают...[/shake]", "[shake]My strength... is fading...[/shake]")
 
 
 static func _tear_taunt(phase: int) -> String:
 	match phase:
 		1:
-			return "РўСЊРјР° РўРµРјРЅРёС†С‹ СЂР°Р·РѕСЂРІР°РЅР°!"
+			return CBLocale.pick("Тьма Темницы разорвана!", "The Dungeon's darkness is torn!")
 		2:
-			return "РЎС‚РµРЅС‹ Р—Р°РјРєР° РЅРµ СЃРїР°СЃР»Рё РїРµС‡Р°С‚СЊ!"
+			return CBLocale.pick("Стены Замка не спасли печать!", "The Castle walls couldn't save the seal!")
 		3:
-			return "РќРµС‚! Р”Р°Р¶Рµ Р›РµСЃ РѕС‚СЃС‚СѓРїР°РµС‚!"
+			return CBLocale.pick("Нет! Даже Лес отступает!", "No! Even the Forest retreats!")
 		_:
-			return "РџРµСЂРІС‹Р№ РѕР±РµС‚... СЂР°Р·РѕСЂРІР°РЅ..."
+			return CBLocale.pick("Первый обет... разорван...", "The first vow... is torn...")

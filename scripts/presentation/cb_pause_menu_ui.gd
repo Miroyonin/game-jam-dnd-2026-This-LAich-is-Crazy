@@ -30,6 +30,10 @@ var _all_buttons: Array[Button] = []
 var _font_toggle_btn: Button = null
 var _sound_toggle_btn: Button = null
 var _reset_saves_btn: Button = null
+var _resume_btn: Button = null
+var _open_settings_btn: Button = null
+var _main_menu_btn: Button = null
+var _settings_back_btn: Button = null
 var _reset_confirm_armed: bool = false
 var _active: bool = false
 var _drag_active: bool = false
@@ -94,13 +98,13 @@ func ensure_ui() -> void:
 
 	_main_page.add_child(HSeparator.new())
 
-	_add_xp_button(_main_page, "ПРОДОЛЖИТЬ", func() -> void:
+	_resume_btn = _add_xp_button(_main_page, CBLocale.pick("ПРОДОЛЖИТЬ", "RESUME"), func() -> void:
 		resume_requested.emit()
 	)
-	_add_xp_button(_main_page, "НАСТРОЙКИ", func() -> void:
+	_open_settings_btn = _add_xp_button(_main_page, CBLocale.pick("НАСТРОЙКИ", "SETTINGS"), func() -> void:
 		_show_settings_page(true)
 	)
-	_add_xp_button(_main_page, "ВЫХОД В МЕНЮ", func() -> void:
+	_main_menu_btn = _add_xp_button(_main_page, CBLocale.pick("ВЫХОД В МЕНЮ", "MAIN MENU"), func() -> void:
 		main_menu_requested.emit()
 	)
 
@@ -129,8 +133,8 @@ func ensure_ui() -> void:
 
 	_font_toggle_btn = _add_xp_button(_settings_page, CBUiFonts.get_menu_toggle_label(), _on_toggle_font_pressed)
 	_sound_toggle_btn = _add_xp_button(_settings_page, _get_sound_label(), _on_toggle_sound_pressed)
-	_reset_saves_btn = _add_xp_button(_settings_page, "СБРОСИТЬ СОХРАНЕНИЕ", _on_reset_saves_pressed)
-	_add_xp_button(_settings_page, "НАЗАД", func() -> void:
+	_reset_saves_btn = _add_xp_button(_settings_page, CBLocale.pick("СБРОСИТЬ СОХРАНЕНИЕ", "RESET SAVE DATA"), _on_reset_saves_pressed)
+	_settings_back_btn = _add_xp_button(_settings_page, CBLocale.pick("НАЗАД", "BACK"), func() -> void:
 		_show_settings_page(false)
 	)
 
@@ -183,16 +187,40 @@ func _show_settings_page(show_settings: bool) -> void:
 
 
 func _refresh_settings_labels() -> void:
+	var en: bool = CBLocale.is_en()
+	if _window != null:
+		var win_title: Label = _window.find_child("TitleLabel", false, false) as Label
+		if win_title != null:
+			win_title.text = "Pause.exe" if en else "Пауза.exe"
+	if _main_title_lbl != null:
+		_main_title_lbl.text = "PAUSE" if en else "ПАУЗА"
+	if _resume_btn != null:
+		_resume_btn.text = "RESUME" if en else "ПРОДОЛЖИТЬ"
+	if _open_settings_btn != null:
+		_open_settings_btn.text = "SETTINGS" if en else "НАСТРОЙКИ"
+	if _main_menu_btn != null:
+		_main_menu_btn.text = "MAIN MENU" if en else "ВЫХОД В МЕНЮ"
+	if _hint_lbl != null:
+		_hint_lbl.text = "ESC — return to game" if en else "ESC — вернуться в игру"
+	if _settings_title_lbl != null:
+		_settings_title_lbl.text = "SETTINGS" if en else "НАСТРОЙКИ"
+	if _settings_back_btn != null:
+		_settings_back_btn.text = "BACK" if en else "НАЗАД"
 	if _font_toggle_btn != null:
 		_font_toggle_btn.text = CBUiFonts.get_menu_toggle_label()
 	if _sound_toggle_btn != null:
 		_sound_toggle_btn.text = _get_sound_label()
 	if _reset_saves_btn != null:
-		_reset_saves_btn.text = "ТОЧНО СБРОСИТЬ?" if _reset_confirm_armed else "СБРОСИТЬ СОХРАНЕНИЕ"
+		if _reset_confirm_armed:
+			_reset_saves_btn.text = "CONFIRM RESET?" if en else "ТОЧНО СБРОСИТЬ?"
+		else:
+			_reset_saves_btn.text = "RESET SAVE DATA" if en else "СБРОСИТЬ СОХРАНЕНИЕ"
 
 
 func _get_sound_label() -> String:
 	var muted: bool = AudioServer.is_bus_mute(0)
+	if CBLocale.is_en():
+		return "SOUND: OFF" if muted else "SOUND: ON"
 	return "ЗВУК: ВЫКЛ" if muted else "ЗВУК: ВКЛ"
 
 

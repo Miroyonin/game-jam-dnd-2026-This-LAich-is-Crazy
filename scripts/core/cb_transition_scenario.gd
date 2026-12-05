@@ -122,7 +122,12 @@ class _DebugCorridorScenario extends CBTransitionScenario:
 		return [
 			CBScriptedSequence.step_lock_ui(true, true),
 			CBScriptedSequence.step_camera("CENTER", 0.90, 0.30),
-			CBScriptedSequence.step_lich_say("Коридор испытаний ждёт. Доберись до портала.", CBTypes.VoiceTone.MOCKING, "DRAMATIC_BANNER", false),
+			CBScriptedSequence.step_lich_say(
+				CBLocale.pick("Коридор испытаний ждёт. Доберись до портала.", "The trial corridor awaits. Reach the portal."),
+				CBTypes.VoiceTone.MOCKING,
+				"DRAMATIC_BANNER",
+				false
+			),
 			CBScriptedSequence.step_camera(null, 1.0, 0.25),
 			CBScriptedSequence.step_lock_ui(false, false),
 		]
@@ -530,11 +535,11 @@ class _DungeonCollapseScenario extends CBTransitionScenario:
 			else:
 				_final_1x1_armed = true
 				mv = _make_custom_tear([state.player_pos])
-				taunt_text = "Некуда бежать."
+				taunt_text = CBLocale.pick("Некуда бежать.", "Nowhere left to run.")
 		# Phase 1: Turns 1-3
 		elif _step_count <= 3:
 			if _step_count == 1:
-				taunt_text = "Портала нет. Беги."
+				taunt_text = CBLocale.pick("Портала нет. Беги.", "There is no portal. Run.")
 				mv = CBLichAbilities.build_tear(state, {
 					"gap_width": 1,
 					"bridge_count": 1,
@@ -556,11 +561,11 @@ class _DungeonCollapseScenario extends CBTransitionScenario:
 			if mv == null:
 				mv = _build_outer_slice_tear(state, 5, true)
 			if _step_count == 4:
-				taunt_text = "Меньше пола…"
+				taunt_text = CBLocale.pick("Меньше пола…", "Less floor…")
 			elif _step_count == 6:
-				taunt_text = "Куда теперь?"
+				taunt_text = CBLocale.pick("Куда теперь?", "Where to now?")
 			elif _step_count == 8:
-				taunt_text = "Почти некуда бежать."
+				taunt_text = CBLocale.pick("Почти некуда бежать.", "Almost nowhere to run.")
 
 		if mv == null:
 			mv = _build_outer_slice_tear(state, 4, false)
