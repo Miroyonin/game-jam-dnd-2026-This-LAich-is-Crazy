@@ -575,10 +575,10 @@
 			"pose": "NONE",
 			"lines": {
 				"ru": [
-					"Ломать мои деревья на ходу? Ладно, но за каждую щепку ответишь."
+					"Ломать мои преграды на ходу? Ладно, но за каждый обломок ответишь."
 				],
 				"en": [
-					"Smashing my trees on the go? Fine, you'll answer for every splinter."
+					"Shattering my obstacles on the run? Fine, you'll pay for every shard."
 				]
 			}
 		},
@@ -1069,7 +1069,8 @@
 			"priority": 60,
 			"once_per_run": true,
 			"when": {
-				"event.react_kind": "COMBAT_TREE_HIT_ENEMY"
+				"event.react_kind": "COMBAT_TREE_HIT_ENEMY",
+				"run.biome": "FOREST"
 			},
 			"emotion": "happy",
 			"voice_tone": "MOCKING",
@@ -1907,7 +1908,8 @@
 			"context": "COMBAT_REACT",
 			"priority": 28,
 			"when": {
-				"event.react_kind": "COMBAT_BUMP_OBSTACLE"
+				"event.react_kind": "COMBAT_BUMP_OBSTACLE",
+				"run.biome": "FOREST"
 			},
 			"emotion": "happy",
 			"voice_tone": 0,
@@ -1981,6 +1983,67 @@
 				]
 			},
 			"once_per_run": true
+		},
+		{
+			"id": "combat_bump_pillar_castle",
+			"context": "COMBAT_REACT",
+			"priority": 29,
+			"once_per_run": true,
+			"when": {
+				"event.react_kind": "COMBAT_BUMP_OBSTACLE",
+				"run.biome": "CASTLE"
+			},
+			"emotion": "happy",
+			"voice_tone": 0,
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Тук-тук. Колонна не подвинется, я проверял."
+				],
+				"en": [
+					"Knock knock. The pillar won't budge, I checked."
+				]
+			}
+		},
+		{
+			"id": "combat_bump_pillar_dungeon",
+			"context": "COMBAT_REACT",
+			"priority": 29,
+			"once_per_run": true,
+			"when": {
+				"event.react_kind": "COMBAT_BUMP_OBSTACLE",
+				"run.biome": "DUNGEON"
+			},
+			"emotion": "happy",
+			"voice_tone": 0,
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Камень в темнице упрямее тебя."
+				],
+				"en": [
+					"The dungeon stone is more stubborn than you."
+				]
+			}
+		},
+		{
+			"id": "react_pillar_hit_enemy",
+			"context": "COMBAT_REACT",
+			"priority": 40,
+			"when": {
+				"event.react_kind": "COMBAT_TREE_HIT_ENEMY"
+			},
+			"emotion": "curious",
+			"voice_tone": 0,
+			"pose": "NONE",
+			"lines": {
+				"ru": [
+					"Подставил моего же под колонну. Недурно."
+				],
+				"en": [
+					"Put my own minion under a pillar. Not bad."
+				]
+			}
 		}
 	]
 }
