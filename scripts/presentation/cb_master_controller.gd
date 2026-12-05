@@ -46,11 +46,17 @@ var _camera_director: CBCameraDirector = null
 var _camera_side: int = 0
 var _camera_yaw_deg: float = 0.0
 
-const COMBAT_SPEECH_COOLDOWN_SEC: float = 2.6
-const COMBAT_CONTRACT_PRIORITY_MIN_SEC: float = 1.2
+const COMBAT_SPEECH_COOLDOWN_SEC: float = 4.5
+const COMBAT_CONTRACT_PRIORITY_MIN_SEC: float = 2.2
+const COMBAT_KIND_TURN_COOLDOWNS: Dictionary = {
+	"COMBAT_LICH_ATTACK": 14,
+	"COMBAT_BUMP_OBSTACLE": 12,
+	"COMBAT_CLOSE_CALL": 8,
+}
 var _combat_speech_cd_sec: float = 0.0
 var _combat_speech_last_turn: int = -100
 var _combat_speech_streak: int = 0
+var _combat_last_turn_by_kind: Dictionary = {}
 var _table_poke_ejections: int = 0
 
 
@@ -1210,7 +1216,7 @@ func _can_emit_combat_speech(is_contract_first_react: bool = false) -> bool:
 	if is_contract_first_react:
 		return _combat_speech_cd_sec <= (COMBAT_SPEECH_COOLDOWN_SEC - COMBAT_CONTRACT_PRIORITY_MIN_SEC) and (sequencer.state.turn_index != _combat_speech_last_turn or _combat_speech_streak < 2)
 	var turn_gap: int = sequencer.state.turn_index - _combat_speech_last_turn
-	if turn_gap >= 3:
+	if turn_gap >= 5:
 		_combat_speech_streak = 0
 		return _combat_speech_cd_sec <= 0.0
 	return false
@@ -1276,6 +1282,11 @@ func _try_emit_combat_reaction(events: Array[CBTypes.TurnEvent]) -> bool:
 		if not _can_emit_combat_speech(is_contract_react):
 			continue
 		var kind: String = String(cand["kind"])
+		var min_kind_gap: int = int(COMBAT_KIND_TURN_COOLDOWNS.get(kind, 0))
+		if min_kind_gap > 0 and _combat_last_turn_by_kind.has(kind):
+			var prev_kind_turn: int = int(_combat_last_turn_by_kind[kind])
+			if sequencer.state.turn_index >= prev_kind_turn and (sequencer.state.turn_index - prev_kind_turn) < min_kind_gap:
+				continue
 		var picked: Dictionary = _pick_dialogue("COMBAT_REACT", {"react_kind": kind})
 		var text: String = String(picked.get("text", "")).strip_edges()
 		if text.is_empty():
@@ -1287,6 +1298,7 @@ func _try_emit_combat_reaction(events: Array[CBTypes.TurnEvent]) -> bool:
 		_lich_presence.show_speech(text, tone)
 		_combat_speech_cd_sec = COMBAT_SPEECH_COOLDOWN_SEC
 		_combat_speech_last_turn = sequencer.state.turn_index
+		_combat_last_turn_by_kind[kind] = sequencer.state.turn_index
 		_combat_speech_streak += 1
 		return true
 	return false
