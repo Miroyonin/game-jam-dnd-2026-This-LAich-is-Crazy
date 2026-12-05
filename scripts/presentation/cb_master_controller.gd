@@ -57,6 +57,7 @@ var _combat_speech_cd_sec: float = 0.0
 var _combat_speech_last_turn: int = -100
 var _combat_speech_streak: int = 0
 var _combat_last_turn_by_kind: Dictionary = {}
+var _spoken_taunts_this_run: Dictionary = {}
 var _table_poke_ejections: int = 0
 
 
@@ -688,10 +689,13 @@ func _process_lich_feedback(events: Array[CBTypes.TurnEvent]) -> void:
 			_show_narrative_phase_intro(ev)
 			spoke_this_turn = true
 		elif not ev.taunt.is_empty() and not spoke_this_turn:
+			if sequencer.state.stage == CBTypes.Stage.ON_GAME and _spoken_taunts_this_run.has(ev.taunt):
+				continue
 			var vtone: CBTypes.VoiceTone = CBTypes.VoiceTone.WHISPER if (sequencer.state.stage == CBTypes.Stage.BOSS_FIGHT and sequencer.state.boss_phase >= 5) else CBTypes.VoiceTone.MOCKING
 			_lich_presence.show_speech(ev.taunt, vtone)
 			spoke_this_turn = true
 			if sequencer.state.stage == CBTypes.Stage.ON_GAME:
+				_spoken_taunts_this_run[ev.taunt] = true
 				_combat_speech_cd_sec = COMBAT_SPEECH_COOLDOWN_SEC
 				_combat_speech_last_turn = sequencer.state.turn_index
 		if ev.type == CBTypes.EventType.BOSS_STUN_DROPPED:
@@ -1533,6 +1537,8 @@ func _on_winter_easter_egg_triggered() -> void:
 func _on_menu_start_story() -> void:
 	if _is_transitioning:
 		return
+	_spoken_taunts_this_run.clear()
+	_combat_last_turn_by_kind.clear()
 	if _main_menu_ui != null:
 		_main_menu_ui.hide_menu(false)
 	if _lich_presence != null:

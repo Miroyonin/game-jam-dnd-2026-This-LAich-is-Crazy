@@ -1899,7 +1899,8 @@
 				"en": [
 					"The wall is harder than your forehead. Confirmed."
 				]
-			}
+			},
+			"once_per_run": true
 		},
 		{
 			"id": "combat_bump_2",
@@ -1918,7 +1919,8 @@
 				"en": [
 					"Knock knock. The tree won't answer, I asked."
 				]
-			}
+			},
+			"once_per_run": true
 		},
 		{
 			"id": "combat_lich_atk_1",
@@ -1937,7 +1939,8 @@
 				"en": [
 					"A little redecorating — for coziness."
 				]
-			}
+			},
+			"once_per_run": true
 		},
 		{
 			"id": "combat_lich_atk_2",
@@ -1956,7 +1959,8 @@
 				"en": [
 					"Watch your step. A person-LICH gift."
 				]
-			}
+			},
+			"once_per_run": true
 		},
 		{
 			"id": "combat_lich_atk_3",
@@ -1975,7 +1979,8 @@
 				"en": [
 					"A brilliant move, if I do say so myself."
 				]
-			}
+			},
+			"once_per_run": true
 		}
 	]
 }
