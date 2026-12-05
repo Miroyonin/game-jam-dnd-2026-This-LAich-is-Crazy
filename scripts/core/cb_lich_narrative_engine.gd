@@ -398,9 +398,11 @@ static func _achievement_title(extra_ctx: Dictionary) -> String:
 
 
 static func _voice_tone_value(raw: Variant) -> int:
-	if raw is int:
+	if raw is int or raw is float:
 		return int(raw)
-	var token: String = String(raw).to_upper()
+	if raw == null:
+		return int(CBTypes.VoiceTone.MOCKING)
+	var token: String = str(raw).to_upper()
 	match token:
 		"ANNOYED":
 			return int(CBTypes.VoiceTone.ANNOYED)
